@@ -51,6 +51,8 @@
             <StackPanel Orientation="Horizontal" Spacing="10">
                 <Button Content="Jukebox" Command="{Binding JukeboxCommand}"
                         ToolTip.Tip="Play random songs from the list with lyrics and video, no singing. N skips to the next."/>
+                <Button Content="Party (90 s)" Command="{Binding PartyCommand}"
+                        ToolTip.Tip="Sing about 90 seconds of each random song from the list, starting just before the lyrics, then on to the next. N skips ahead."/>
                 <Button Content="Remove vocals for all songs" Command="{Binding StartBatchCommand}"
                         ToolTip.Tip="Separates every song in the background (about 30 s each on the GPU). It pauses while someone sings and can be stopped and resumed any time."/>
                 <Button Content="{Binding PauseBatchText}" Command="{Binding PauseBatchCommand}" IsVisible="{Binding IsBatchRunning}"/>

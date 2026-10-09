@@ -60,6 +60,7 @@ public sealed class SingStage : Control
     private static readonly IBrush Outline = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0));
     private static readonly IBrush VideoShade = new SolidColorBrush(Color.FromArgb(110, 0, 0, 0));
     private static readonly IBrush Dim = new SolidColorBrush(Color.FromArgb(185, 225, 228, 235));
+    private static readonly IBrush PartySoon = new SolidColorBrush(Color.FromRgb(255, 200, 90));
     private static readonly IBrush TrackBrush = new SolidColorBrush(Color.FromArgb(60, 255, 255, 255));
 
     /// <summary>Per-player colours: player 1 blue, player 2 red.</summary>
@@ -194,6 +195,14 @@ public sealed class SingStage : Control
             double lyricSize = Math.Max(14, h * 0.04 * k);
             DrawPlayer(ctx, s, s.Players[0], new Rect(w * 0.05, h * 0.07, w * 0.90, h * 0.24), lyricsY: h * 0.315, nextY: null, lyricSize, w, h, k, showName: true);
             DrawPlayer(ctx, s, s.Players[1], new Rect(w * 0.05, h * 0.60, w * 0.90, h * 0.24), lyricsY: h * 0.845, nextY: null, lyricSize, w, h, k, showName: true);
+        }
+
+        // Party mode: when the next song comes, brighter in the last ten seconds.
+        if (s.PartyLeftMs is { } left)
+        {
+            int secs = (int)Math.Ceiling(left / 1000);
+            DrawOutlinedText(ctx, $"Party · next song in {secs / 60}:{secs % 60:00}", Math.Max(14, h * 0.022), secs <= 10 ? PartySoon : Dim,
+                new Point(w - 24, 18), alignRight: true, bold: true);
         }
 
         DrawSongProgress(ctx, s, w, h);

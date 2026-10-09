@@ -13,6 +13,7 @@ using Singularity.Karaoke;
 using Singularity.Karaoke.Audio;
 using Singularity.Karaoke.Display;
 using Singularity.Karaoke.Library;
+using Singularity.Karaoke.Party;
 using Singularity.Karaoke.Scoring;
 using Singularity.Services;
 using Singularity.Services.Karaoke;
@@ -40,8 +41,10 @@ public sealed record PlayerSnapshot(
 /// <param name="Map">Where the singing is: for the progress bar and the lane's "not scored" and "other part" labels.</param>
 /// <param name="PositionMs">The song position, in ms.</param>
 /// <param name="MsPerBeat">How long a beat lasts, to turn the lyrics' countdown into seconds.</param>
+/// <param name="PartyLeftMs">Party mode: how long until the next song, in ms; null otherwise.</param>
 public sealed record StageSnapshot(double Beat, IReadOnlyList<PlayerSnapshot> Players, bool Finished, WriteableBitmap? Video, double TextScale,
-    bool VideoAmbient = false, double SongProgress = 0, bool Jukebox = false, SongMap? Map = null, double PositionMs = 0, double MsPerBeat = 0);
+    bool VideoAmbient = false, double SongProgress = 0, bool Jukebox = false, SongMap? Map = null, double PositionMs = 0, double MsPerBeat = 0,
+    double? PartyLeftMs = null);
 
 /// <summary>A singer's line on the results screen.</summary>
 /// <param name="HighScoreText">"New high score!", "3rd best on this song", or empty.</param>
@@ -126,7 +129,7 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
         PauseCommand = new RelayCommand(TogglePause);
         RestartCommand = new RelayCommand(() => { if (_entry is { } e) Start(e, null, jukebox: false); }); // keeps a queued singer's name
         SkipIntroCommand = new RelayCommand(SkipIntro);
-        NextJukeboxCommand = new RelayCommand(() => { if (IsJukebox) PlayNextJukeboxSong(); });
+        NextSongCommand = new RelayCommand(() => { if (IsJukebox || IsParty) PlayNextSong(); });
         CycleVocalsCommand = new RelayCommand(CycleVocals);
         BiggerTextCommand = new RelayCommand(() => TextScale += 0.1);
         SmallerTextCommand = new RelayCommand(() => TextScale -= 0.1);
@@ -276,28 +279,54 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
 
     /// <summary>
     /// Plays a song for listening: lyrics and video, the original vocals, no microphones or scoring; when it
-    /// ends, <see cref="NextJukeboxSong"/> picks the next one.
+    /// ends, <see cref="NextRandomSong"/> picks the next one.
     /// </summary>
     public void StartJukebox(SongEntry entry) => Start(entry, null, jukebox: true);
 
-    /// <summary>Picks the next jukebox song (song select shuffles its list); null ends the jukebox.</summary>
-    public Func<SongEntry?>? NextJukeboxSong { get; set; }
+    /// <summary>
+    /// Party mode: everyone sings about 90 s of each song (<see cref="PartyRound"/>): it starts a few seconds before the
+    /// lyrics and moves on to the next random song, without results in between. Scores don't count for the high scores.
+    /// </summary>
+    public void StartParty(SongEntry entry)
+    {
+        _queuedSinger = null;
+        if (PartyRound.For(entry.Song) is { } clip) Start(entry, clip.StartMs, jukebox: false, clip);
+        else Start(entry, null, jukebox: false, new PartyClip(0, PartyRound.LengthMs)); // no lyrics: 90 s of music
+    }
+
+    /// <summary>Picks the next song for the jukebox and party mode (song select shuffles its list); null ends them.</summary>
+    public Func<SongEntry?>? NextRandomSong { get; set; }
 
     private bool _isJukebox;
     public bool IsJukebox { get => _isJukebox; private set => this.RaiseAndSetIfChanged(ref _isJukebox, value); }
 
-    public ICommand NextJukeboxCommand { get; private set; } = null!;
+    private PartyClip? _party;
 
-    private void PlayNextJukeboxSong()
+    public bool IsParty => _party is not null;
+
+    /// <summary>The jukebox or party mode is on: N moves on to the next song.</summary>
+    public bool HasNextSong => IsJukebox || IsParty;
+
+    public ICommand NextSongCommand { get; private set; } = null!;
+
+    private void PlayNextSong()
     {
-        if (NextJukeboxSong?.Invoke() is { } next) StartJukebox(next);
+        bool party = IsParty;
+        if (NextRandomSong?.Invoke() is { } next)
+        {
+            if (party) StartParty(next);
+            else StartJukebox(next);
+        }
         else Back();
     }
 
-    private void Start(SongEntry entry, double? startMs, bool jukebox)
+    private void Start(SongEntry entry, double? startMs, bool jukebox, PartyClip? party = null)
     {
         StopPlayback();
         IsJukebox = jukebox;
+        _party = party;
+        this.RaisePropertyChanged(nameof(IsParty));
+        this.RaisePropertyChanged(nameof(HasNextSong));
         _entry = entry;
         _resultsShown = false;
         ShowResults = false;
@@ -334,7 +363,7 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
 
         // Only a whole song counts for the high scores: started before the first note (skip intro still does),
         // and sung by people, not by --demo-singer.
-        _countsForHighScores = !Singularity.Configuration.RuntimeOptions.DemoSinger
+        _countsForHighScores = !Singularity.Configuration.RuntimeOptions.DemoSinger && party is null
             && (startMs is not { } from || FirstNoteMs is not { } firstNote || from <= firstNote);
 
         try
@@ -351,6 +380,7 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
 
         if (jukebox) Status = "Jukebox";
         else StartMicrophones(song);
+        if (party is not null) Status = "Party mode · " + Status;
 
         // UltraStar's #VIDEOGAP: video position = audio position + gap.
         if (entry.VideoPath is { } videoPath)
@@ -450,12 +480,14 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
             LogDiagnostics(beat);
 
             bool audioEnded = _audio.IsLoaded && !_audio.IsPlaying && !IsPaused && beat > 0;
-            if (_isJukebox)
+            if (_isJukebox || _party is not null)
             {
-                if (audioEnded && !_finished)
+                // The jukebox plays songs to the end; party mode until the clip ends (or the singing does).
+                bool done = audioEnded || _party is { } clip && (_audio.PositionMs >= clip.EndMs || beat > _lastNoteEndBeat + OutroBeats);
+                if (done && !_finished)
                 {
                     _finished = true;
-                    Avalonia.Threading.Dispatcher.UIThread.Post(PlayNextJukeboxSong);
+                    Avalonia.Threading.Dispatcher.UIThread.Post(PlayNextSong);
                 }
             }
             else if (!_finished && (beat > _lastNoteEndBeat + OutroBeats || audioEnded))
@@ -463,7 +495,7 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
                 _finished = true;
                 foreach (var p in _players) p.Session?.Finish();
             }
-            if (_finished && !_resultsShown && !_isJukebox)
+            if (_finished && !_resultsShown && !_isJukebox && _party is null)
             {
                 _resultsShown = true;
                 var results = _players.Select(Result).ToList();
@@ -483,7 +515,7 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
             if (_map is null || Math.Abs(_map.EndMs - end) > 1) _map = end > 0 ? SongMap.For(song, end) : null;
             if (_map is not null && _unscored is { } unscored) _map.Unscored = unscored;
             return new StageSnapshot(beat, players, _finished, _hasVideoFrame ? _videoBitmap : null, TextScale, _videoAmbient, progress, _isJukebox,
-                _map, _audio.PositionMs, song.MillisecondsPerBeat);
+                _map, _audio.PositionMs, song.MillisecondsPerBeat, _party is { } party ? Math.Max(0, party.EndMs - _audio.PositionMs) : null);
         }
     }
 
@@ -769,6 +801,7 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
         {
             _players.Clear();
             _song = null;
+            _party = null;
         }
         this.RaisePropertyChanged(nameof(IsActive));
     }

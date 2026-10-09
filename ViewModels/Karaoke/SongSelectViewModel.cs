@@ -312,7 +312,8 @@ public sealed class SongSelectViewModel : ReactiveObject
                 || card?.Entry is { IsPlayable: true } e && File.Exists(Path.Combine(e.Folder, Singularity.Contracts.Song.SongPackage.MetadataFileName)));
         PlayCommand = new RelayCommand<SongCardViewModel>(card => { if (card?.Entry.IsPlayable == true) Jukebox(card.Entry); });
         JukeboxCommand = new RelayCommand(() => { if (RandomSong() is { } first) Jukebox(first); });
-        _sing.NextJukeboxSong = RandomSong;
+        PartyCommand = new RelayCommand(() => { if (RandomSong() is { } first) Party90(first); });
+        _sing.NextRandomSong = RandomSong;
     }
 
     public ObservableCollection<SongCardViewModel> Songs { get; } = new();
@@ -556,11 +557,35 @@ public sealed class SongSelectViewModel : ReactiveObject
         _navigation.NavigateTo("Sing");
     }
 
+    /// <summary>Party mode: about 90 s of each random song from the list, starting just before the lyrics.</summary>
+    public ICommand PartyCommand { get; }
+
+    private void Party90(SongEntry entry)
+    {
+        _preview.Stop();
+        _sing.StartParty(entry);
+        _navigation.NavigateTo("Sing");
+    }
+
+    /// <summary>
+    /// A random playable song from the list, not one of the last few played (party mode goes through a song every
+    /// 90 s, so plain chance would bring the same ones back soon).
+    /// </summary>
     private SongEntry? RandomSong()
     {
-        var playable = Songs.Where(c => c.Entry.IsPlayable).ToList();
-        return playable.Count == 0 ? null : playable[Random.Shared.Next(playable.Count)].Entry;
+        var playable = Songs.Where(c => c.Entry.IsPlayable).Select(c => c.Entry).ToList();
+        if (playable.Count == 0) return null;
+        int keepOut = Math.Min(_recentlyPlayed.Count, playable.Count / 2);
+        var recent = _recentlyPlayed.TakeLast(keepOut).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var fresh = playable.Where(e => !recent.Contains(e.Folder)).ToList();
+        var pick = fresh[Random.Shared.Next(fresh.Count)];
+        _recentlyPlayed.Add(pick.Folder);
+        if (_recentlyPlayed.Count > RecentlyPlayedLimit) _recentlyPlayed.RemoveAt(0);
+        return pick;
     }
+
+    private const int RecentlyPlayedLimit = 50;
+    private readonly List<string> _recentlyPlayed = new();
 
     /// <summary>Scans once, the first time the page is shown.</summary>
     public Task EnsureLoadedAsync() => _loaded ? Task.CompletedTask : LoadAsync();

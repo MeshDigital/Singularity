@@ -67,7 +67,7 @@
                         <Button Content="&#x2190; Back" Command="{Binding BackCommand}"/>
                         <Button Content="Pause" Command="{Binding PauseCommand}"/>
                         <Button Content="Skip intro (S)" Command="{Binding SkipIntroCommand}" IsVisible="{Binding CanSkipIntro}"/>
-                        <Button Content="Next song (N)" Command="{Binding NextJukeboxCommand}" IsVisible="{Binding IsJukebox}"/>
+                        <Button Content="Next song (N)" Command="{Binding NextSongCommand}" IsVisible="{Binding HasNextSong}"/>
                         <Button Content="{Binding VocalsText}" Command="{Binding CycleVocalsCommand}" ToolTip.Tip="Original vocals: off, quiet guide, or full (V)"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" IsVisible="{Binding !IsOnProjector}">

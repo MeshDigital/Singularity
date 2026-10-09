@@ -36,6 +36,7 @@ Sources: UltraStar Deluxe and UltraStar Play.
 - [ ] Group by edition, genre, folder
 - [ ] Playlists (reuse ORBIT playlists)
 - [x] Jukebox mode (play with lyrics, no singing; random next song, N skips)
+- [x] Party (90 s) mode: sing ~90 s of each random song, starting 5 s before the lyrics, finishing the line in progress; N skips
 
 **Singing**
 - [ ] 1–6 players: 2 work (two microphones, or a two-mic adapter split left and right)
