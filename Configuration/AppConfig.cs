@@ -39,6 +39,9 @@ public class AppConfig
     /// <summary>Original vocals while singing, when the song has separated stems: Off, Guide (quiet) or Full.</summary>
     public string KaraokeVocals { get; set; } = "Off";
 
+    /// <summary>The singers' microphones through the speakers, over the song: Off, Low, Mid or Loud.</summary>
+    public string KaraokeMicMonitor { get; set; } = "Off";
+
     /// <summary>How close to the note singing has to be: Easy (2 semitones), Medium (1) or Hard (exact).</summary>
     public string KaraokeDifficulty { get; set; } = "Medium";
 

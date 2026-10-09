@@ -189,6 +189,8 @@ public sealed class KaraokeSettingsViewModel : ReactiveObject
 
     public string[] VocalsOptions { get; } = { "Off", "Guide", "Full" };
 
+    public string[] MicMonitorOptions { get; } = Enum.GetNames<Singularity.Karaoke.Audio.MicMonitorLevel>();
+
     public string[] Difficulties { get; } = { "Easy", "Medium", "Hard" };
 
     /// <summary>Names on the high scores.</summary>
@@ -211,6 +213,17 @@ public sealed class KaraokeSettingsViewModel : ReactiveObject
     {
         get => _config.KaraokeVocals is "Guide" or "Full" ? _config.KaraokeVocals : "Off";
         set => Set(v => _config.KaraokeVocals = v, value ?? "Off");
+    }
+
+    /// <summary>The microphones through the speakers, over the song (also M on the Sing page).</summary>
+    public string MicMonitor
+    {
+        get => _sing.MicMonitor.ToString();
+        set
+        {
+            if (Enum.TryParse<Singularity.Karaoke.Audio.MicMonitorLevel>(value, out var level)) _sing.MicMonitor = level;
+            this.RaisePropertyChanged();
+        }
     }
 
     public double TextScale

@@ -161,6 +161,11 @@
                         <ComboBox Grid.Column="1" ItemsSource="{Binding VocalsOptions}" SelectedItem="{Binding Vocals}" MinWidth="140"/>
                     </Grid>
                     <TextBlock Classes="hint" Margin="0,-6,0,0" Text="For songs with removed vocals: Off for real karaoke, Guide plays them quietly. V switches while singing."/>
+                    <Grid ColumnDefinitions="220,Auto">
+                        <TextBlock Classes="label" Text="Microphones through the speakers"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding MicMonitorOptions}" SelectedItem="{Binding MicMonitor}" MinWidth="140"/>
+                    </Grid>
+                    <TextBlock Classes="hint" Margin="0,-6,0,0" TextWrapping="Wrap" Text="Hear the singers over the song. Use handheld or headset mics: a laptop's built-in mic next to its speakers will howl. M switches while singing."/>
                     <Grid ColumnDefinitions="220,240,Auto">
                         <TextBlock Classes="label" Text="Text size on the stage"/>
                         <Slider Grid.Column="1" Minimum="0.75" Maximum="2" SmallChange="0.05" LargeChange="0.25" Value="{Binding TextScale}"/>

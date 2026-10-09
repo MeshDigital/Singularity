@@ -131,6 +131,7 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
         SkipIntroCommand = new RelayCommand(SkipIntro);
         NextSongCommand = new RelayCommand(() => { if (IsJukebox || IsParty) PlayNextSong(); });
         CycleVocalsCommand = new RelayCommand(CycleVocals);
+        CycleMicMonitorCommand = new RelayCommand(() => MicMonitor = MicMonitor == MicMonitorLevel.Loud ? MicMonitorLevel.Off : MicMonitor + 1);
         BiggerTextCommand = new RelayCommand(() => TextScale += 0.1);
         SmallerTextCommand = new RelayCommand(() => TextScale -= 0.1);
     }
@@ -203,6 +204,32 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
     {
         _audio.VocalsVolume = IsJukebox ? 1f : VocalsMode switch { "Full" => 1f, "Guide" => 0.3f, _ => 0f };
         this.RaisePropertyChanged(nameof(VocalsText));
+    }
+
+    // ── Microphones through the speakers ──────────────────────────────────
+    public ICommand CycleMicMonitorCommand { get; }
+
+    /// <summary>How loud the singers' microphones play over the song (saved); applies at once.</summary>
+    public MicMonitorLevel MicMonitor
+    {
+        get => Enum.TryParse<MicMonitorLevel>(_config.KaraokeMicMonitor, out var level) ? level : MicMonitorLevel.Off;
+        set
+        {
+            if (value == MicMonitor) return;
+            _config.KaraokeMicMonitor = value.ToString();
+            _ = _configManager.SaveAsync(_config);
+            ApplyMicMonitor();
+            this.RaisePropertyChanged();
+        }
+    }
+
+    /// <summary>Button text: the current microphone level.</summary>
+    public string MicMonitorText => $"Mic: {MicMonitor.ToString().ToLowerInvariant()}";
+
+    private void ApplyMicMonitor()
+    {
+        _audio.MicVolume = IsJukebox ? 0f : Singularity.Karaoke.Audio.MicMonitor.VolumeOf(MicMonitor);
+        this.RaisePropertyChanged(nameof(MicMonitorText));
     }
 
     public string Title { get => _title; private set => this.RaiseAndSetIfChanged(ref _title, value); }
@@ -397,6 +424,7 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
         AnalyseVocals(entry, song);
 
         ApplyVocals();
+        ApplyMicMonitor();
         IsPaused = false;
         _audio.Play();
         this.RaisePropertyChanged(nameof(IsActive));
@@ -429,6 +457,7 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
                 {
                     var player = p;
                     p.Session = new SingerSession(song, p.Voice, capture.SampleRate, Difficulty, _config.KaraokeMicLatencyMs);
+                    p.SampleRate = capture.SampleRate;
                     p.Session.Scorer.BeatJudged += judged => { if (judged.Hit) player.Hits.Add(judged); };
                     if (_reference is { } reference) p.Session.UseReference(reference);
                     p.Session.Scorer.LineCompleted += line => { player.LastLine = line; player.LastLineBeat = song.MsToBeat(_audio.PositionMs); };
@@ -445,12 +474,16 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
         lock (_sync)
         {
             if (IsPaused) return;
-            foreach (var p in players)
+            for (int i = 0; i < players.Count; i++)
             {
+                var p = players[i];
                 if (p.Session is null) continue;
                 if (p.Mono.Length < block.Frames) p.Mono = new float[block.Frames];
                 int count = block.Extract(p.Mic.Channel, p.Mono);
                 p.Session.Push(p.Mono.AsSpan(0, count), block.TimeMs);
+                // Through the speakers too; two singers on one mic are heard once.
+                if (!players.Take(i).Any(q => q.Session is not null && q.Mic.Channel == p.Mic.Channel))
+                    _audio.MonitorMic(p.Mic.Player, p.Mono.AsSpan(0, count), p.SampleRate);
             }
         }
     }
@@ -869,5 +902,6 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
         public LineResult? LastLine { get; set; }
         public double LastLineBeat { get; set; }
         public float[] Mono { get; set; } = Array.Empty<float>();
+        public int SampleRate { get; set; }
     }
 }

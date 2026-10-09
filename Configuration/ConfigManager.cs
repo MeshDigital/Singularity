@@ -208,6 +208,7 @@ public class ConfigManager
                 KaraokeMic2Channel = config["Karaoke:Mic2Channel"] ?? "Right",
                 KaraokeStageScreen = config["Karaoke:StageScreen"] ?? "",
                 KaraokeVocals = config["Karaoke:Vocals"] ?? "Off",
+                KaraokeMicMonitor = config["Karaoke:MicMonitor"] is "Low" or "Mid" or "Loud" ? config["Karaoke:MicMonitor"]! : "Off",
                 KaraokeDifficulty = config["Karaoke:Difficulty"] is "Easy" or "Hard" ? config["Karaoke:Difficulty"]! : "Medium",
                 KaraokePlayer1Name = string.IsNullOrWhiteSpace(config["Karaoke:Player1Name"]) ? "Player 1" : config["Karaoke:Player1Name"]!.Trim(),
                 KaraokePlayer2Name = string.IsNullOrWhiteSpace(config["Karaoke:Player2Name"]) ? "Player 2" : config["Karaoke:Player2Name"]!.Trim(),
@@ -428,6 +429,7 @@ public class ConfigManager
         iniContent.AppendLine($"Mic2Channel = {config.KaraokeMic2Channel}");
         iniContent.AppendLine($"StageScreen = {config.KaraokeStageScreen}");
         iniContent.AppendLine($"Vocals = {config.KaraokeVocals}");
+        iniContent.AppendLine($"MicMonitor = {config.KaraokeMicMonitor}");
         iniContent.AppendLine($"Difficulty = {config.KaraokeDifficulty}");
         iniContent.AppendLine($"Player1Name = {config.KaraokePlayer1Name}");
         iniContent.AppendLine($"Player2Name = {config.KaraokePlayer2Name}");
