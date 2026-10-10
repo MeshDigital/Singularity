@@ -11,14 +11,23 @@ public sealed record MicAssignment(int Player, string DeviceId, MicChannel Chann
     /// <summary>Identifies the capture device; players sharing one (a two-mic adapter) share one capture.</summary>
     public string DeviceKey => DeviceId ?? "";
 
-    /// <summary>The configured singers: player 1 always, player 2 when enabled.</summary>
+    /// <summary>The most singers at once.</summary>
+    public const int MaxPlayers = 3;
+
+    /// <summary>The configured singers: player 1 always, players 2 and 3 when enabled (numbered as set up, so P3 stays P3).</summary>
     public static IReadOnlyList<MicAssignment> FromConfig(AppConfig config)
     {
         var players = new List<MicAssignment> { new(1, config.KaraokeMicDeviceId ?? "", Parse(config.KaraokeMicChannel)) };
-        if (config.KaraokeMic2Enabled && RuntimeOptions.Players != 1) // dev: --players 1 sings alone for this run
-            players.Add(new MicAssignment(2, config.KaraokeMic2DeviceId ?? "", Parse(config.KaraokeMic2Channel)));
-        else if (RuntimeOptions.Players >= 2)
-            players.Add(players[0] with { Player = 2 }); // dev: --players 2
+        // dev: --players N sings with N singers for this run; a player who isn't set up shares player 1's mic.
+        int? forced = RuntimeOptions.Players;
+        void Add(int player, bool enabled, string? deviceId, string? channel)
+        {
+            if (forced is { } n && player > n) return;
+            if (enabled) players.Add(new MicAssignment(player, deviceId ?? "", Parse(channel)));
+            else if (forced is not null) players.Add(players[0] with { Player = player });
+        }
+        Add(2, config.KaraokeMic2Enabled, config.KaraokeMic2DeviceId, config.KaraokeMic2Channel);
+        Add(3, config.KaraokeMic3Enabled, config.KaraokeMic3DeviceId, config.KaraokeMic3Channel);
         return players;
     }
 

@@ -13,25 +13,43 @@
                 <TextBlock Text="{Binding Status}" Foreground="#9AA"/>
             </StackPanel>
 
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <RadioButton Content="Player 1" GroupName="player" IsChecked="{Binding IsPlayer1}"/>
-                <RadioButton Content="Player 2" GroupName="player" IsChecked="{Binding IsPlayer2}"/>
-                <CheckBox Content="Two singers" IsChecked="{Binding Player2Enabled}" Margin="24,0,0,0"/>
-            </StackPanel>
-
-            <StackPanel Spacing="6" IsEnabled="{Binding PlayerSettingsEnabled}">
-                <TextBlock Text="Microphone" FontWeight="SemiBold"/>
+            <!-- One row per singer: everything to set up a mic, and a meter to see which mic is whose. -->
+            <StackPanel Spacing="10">
+                <TextBlock Text="Singers" FontWeight="SemiBold"/>
+                <ItemsControl ItemsSource="{Binding Players}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PlayerMicRow">
+                            <StackPanel Spacing="4" Margin="0,0,0,10">
+                                <Grid ColumnDefinitions="28,110,Auto,Auto,150,Auto">
+                                    <CheckBox IsChecked="{Binding Enabled}" IsEnabled="{Binding CanSwitchOff}" VerticalAlignment="Center"
+                                              ToolTip.Tip="This player sings"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Title}" Foreground="{Binding Colour}" FontWeight="Bold" FontSize="16" VerticalAlignment="Center"/>
+                                    <ComboBox Grid.Column="2" ItemsSource="{Binding Devices}" SelectedItem="{Binding Device}" Width="320"
+                                              IsEnabled="{Binding Enabled}" ToolTip.Tip="Input device"/>
+                                    <ComboBox Grid.Column="3" ItemsSource="{Binding Channels}" SelectedItem="{Binding Channel}" Width="150" Margin="8,0,0,0"
+                                              IsEnabled="{Binding Enabled}" ToolTip.Tip="Which channel of the device: Left or Right for one of two mics on an adapter"/>
+                                    <ProgressBar Grid.Column="4" Minimum="0" Maximum="1" Value="{Binding Level}" Height="12" Margin="12,0,0,0"
+                                                 Foreground="{Binding Colour}" VerticalAlignment="Center" ToolTip.Tip="Live level: sing into a mic to see whose it is"/>
+                                    <RadioButton Grid.Column="5" GroupName="tested" Content="Test" IsChecked="{Binding IsTested}" Margin="12,0,0,0"
+                                                 ToolTip.Tip="Show this mic's note and pitch below, and use it for the click test"/>
+                                </Grid>
+                                <TextBlock Text="{Binding Warning}" IsVisible="{Binding HasWarning}" Foreground="#FFB347" FontSize="12"
+                                           TextWrapping="Wrap" Margin="138,0,0,0"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 <StackPanel Orientation="Horizontal" Spacing="12">
-                    <ComboBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}" MinWidth="420"/>
-                    <ComboBox ItemsSource="{Binding Channels}" SelectedItem="{Binding SelectedChannel}" MinWidth="110"/>
+                    <Button Content="Two-mic adapter: player 1 Left, player 2 Right" Command="{Binding TwoMicAdapterCommand}"
+                            ToolTip.Tip="For a SingStar USB adapter or wireless dongle (set to 2 channels in Windows): uses player 1's device for both, one mic on each channel."/>
                 </StackPanel>
                 <TextBlock TextWrapping="Wrap" Foreground="#889" FontSize="12"
-                           Text="Two separate microphones: give each player their own device (channel Mix). A two-mic karaoke adapter is one stereo device: player 1 Left, player 2 Right."/>
+                           Text="Sing into each mic in turn: its player's bar moves. A SingStar USB adapter or wireless dongle is one device with two mics: set it to 2 channels in Windows, then player 1 Left and player 2 Right (the button above). A separate USB mic: its own device, Both."/>
             </StackPanel>
 
             <!-- Level: sing or speak 10-20 cm from the mic; it should pass the gate line clearly. -->
             <StackPanel Spacing="6">
-                <TextBlock Text="Input level" FontWeight="SemiBold"/>
+                <TextBlock Text="Tested mic: input level" FontWeight="SemiBold"/>
                 <Grid Height="14" Width="420" HorizontalAlignment="Left">
                     <ProgressBar Minimum="0" Maximum="1" Value="{Binding LevelFraction}" Height="14"/>
                 </Grid>

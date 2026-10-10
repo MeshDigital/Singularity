@@ -48,25 +48,37 @@ public sealed record StageSnapshot(double Beat, IReadOnlyList<PlayerSnapshot> Pl
 
 /// <summary>A singer's line on the results screen.</summary>
 /// <param name="HighScoreText">"New high score!", "3rd best on this song", or empty.</param>
-/// <param name="Player">1 or 2: picks the singer's lane colour.</param>
+/// <param name="Player">1 to 3: picks the singer's lane colour.</param>
 public sealed record PlayerResult(string Name, int Score, string Title, string Notes, string Golden, string LineBonus, string Lines,
     string HighScoreText = "", int Player = 1)
 {
     public bool HasHighScore => HighScoreText.Length > 0;
 
-    /// <summary>The singer's colour on the stage (blue, red), for the card's accent and score meter.</summary>
-    public Avalonia.Media.IBrush Accent => new Avalonia.Media.SolidColorBrush(Player == 2
-        ? Avalonia.Media.Color.FromRgb(255, 90, 100) : Avalonia.Media.Color.FromRgb(60, 170, 255));
+    /// <summary>The singer's colour on the stage, for the card's accent and score meter.</summary>
+    public Avalonia.Media.IBrush Accent => new Avalonia.Media.SolidColorBrush(PlayerColours.Of(Player));
 
     /// <summary>The score meter's width: the score out of 10,000 on a 320 px track.</summary>
     public double MeterWidth => Math.Clamp(Score / 10_000.0, 0, 1) * MeterTrack;
     public const double MeterTrack = 320;
 }
 
+/// <summary>Each singer's colour on the stage and the results: player 1 blue, player 2 red, player 3 green.</summary>
+public static class PlayerColours
+{
+    private static readonly Avalonia.Media.Color[] Colours =
+    {
+        Avalonia.Media.Color.FromRgb(60, 170, 255),
+        Avalonia.Media.Color.FromRgb(255, 90, 100),
+        Avalonia.Media.Color.FromRgb(110, 220, 100),
+    };
+
+    public static Avalonia.Media.Color Of(int player) => Colours[(Math.Max(1, player) - 1) % Colours.Length];
+}
+
 /// <summary>
-/// The sing screen for one or two singers: plays the song, scores each microphone, and gives the
-/// stage a snapshot per frame. In a duet, player 1 sings voice P1 and player 2 voice P2. With a solo
-/// song, both sing the same part. Each capture device is opened once, so two players on one two-mic
+/// The sing screen for one to three singers: plays the song, scores each microphone, and gives the
+/// stage a snapshot per frame. In a duet, player 1 sings voice P1 and player 2 voice P2 (a third singer joins P1).
+/// With a solo song, everyone sings the same part. Each capture device is opened once, so two players on one two-mic
 /// adapter share a capture and are split by channel. Microphone audio arrives on capture threads;
 /// all scoring state is guarded by one lock and the UI only reads snapshots. Positions come from
 /// <see cref="SingAudioEngine.PositionMs"/>, the device's played-sample clock, never from frame timing.
@@ -380,7 +392,7 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
             foreach (var mic in mics)
             {
                 // Duet: each singer their own part. Solo song: everyone sings the one part.
-                int voice = song.IsDuet ? Math.Min(mic.Player - 1, song.Voices.Count - 1) : 0;
+                int voice = song.IsDuet ? (mic.Player - 1) % song.Voices.Count : 0;
                 _players.Add(new Player(mic, voice, song));
             }
             _lastNoteEndBeat = _players.Select(p => p.Voice).Distinct()
@@ -561,7 +573,12 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
 
     public string TopScoresTitle => $"Best on this song · {Difficulty}";
 
-    private string SingerName(int player) => player == 2 ? _config.KaraokePlayer2Name : _queuedSinger ?? _config.KaraokePlayer1Name;
+    private string SingerName(int player) => player switch
+    {
+        2 => _config.KaraokePlayer2Name,
+        3 => _config.KaraokePlayer3Name,
+        _ => _queuedSinger ?? _config.KaraokePlayer1Name,
+    };
 
     /// <summary>Keeps the score when it makes the song's top ten; says how it placed.</summary>
     private bool _countsForHighScores;

@@ -22,7 +22,7 @@ public sealed record MicDevice(string Id, string Name)
 }
 
 /// <summary>
-/// Mic setup for up to two singers: each picks a device and a channel (Mix for an ordinary mic,
+/// Mic setup for up to three singers: each picks a device and a channel (Mix for an ordinary mic,
 /// Left/Right for the two sides of a two-mic karaoke adapter). The selected player's input is
 /// monitored live (level, recognised note, pitch trail), and the click test measures its latency.
 /// Isolates "does the mic work" from anything chart- or timing-related.
@@ -57,8 +57,9 @@ public sealed class MicSetupViewModel : ReactiveObject, IDisposable
     private string _status = "";
 
     public MicSetupViewModel(MicrophoneCapture mic, LatencyCalibrationRunner calibration, ConfigManager configManager, AppConfig config,
-        ILogger<MicSetupViewModel> logger)
+        ILogger<MicSetupViewModel> logger, ILoggerFactory loggers)
     {
+        _loggers = loggers;
         _mic = mic;
         _calibration = calibration;
         _configManager = configManager;
@@ -67,71 +68,169 @@ public sealed class MicSetupViewModel : ReactiveObject, IDisposable
         _latencyMs = config.KaraokeMicLatencyMs;
         CalibrateCommand = new AsyncRelayCommand(CalibrateAsync, () => !IsCalibrating);
         _mic.SamplesCaptured += OnSamples;
+        TwoMicAdapterCommand = new RelayCommand(UseTwoMicAdapter);
+        Players = Enumerable.Range(1, MicAssignment.MaxPlayers).Select(p => new PlayerMicRow(this, p)).ToList();
     }
 
+    private readonly ILoggerFactory _loggers;
+
     public List<MicDevice> Devices { get; private set; } = new();
-    public IReadOnlyList<MicChannel> Channels { get; } = Enum.GetValues<MicChannel>();
+
+    /// <summary>The channel choices, named for what they mean.</summary>
+    public static IReadOnlyList<ChannelOption> ChannelOptions { get; } = new[]
+    {
+        new ChannelOption(MicChannel.Mix, "Both (one mic)"),
+        new ChannelOption(MicChannel.Left, "Left (mic 1)"),
+        new ChannelOption(MicChannel.Right, "Right (mic 2)"),
+    };
 
     // ── Players ────────────────────────────────────────────────────────────
 
-    public bool IsPlayer1 { get => _player == 1; set { if (value) SelectPlayer(1); } }
-    public bool IsPlayer2 { get => _player == 2; set { if (value) SelectPlayer(2); } }
+    /// <summary>One row per singer: on/off, device, channel, and a live level meter.</summary>
+    public IReadOnlyList<PlayerMicRow> Players { get; private set; } = Array.Empty<PlayerMicRow>();
 
-    public bool Player2Enabled
+    /// <summary>The player whose mic the note readout, pitch trail and click test use.</summary>
+    public int TestedPlayer
     {
-        get => _config.KaraokeMic2Enabled;
+        get => _player;
         set
         {
-            if (_config.KaraokeMic2Enabled == value) return;
-            _config.KaraokeMic2Enabled = value;
-            Save();
-            this.RaisePropertyChanged();
-            this.RaisePropertyChanged(nameof(PlayerSettingsEnabled));
-        }
-    }
-
-    /// <summary>Player 2's device and channel only matter once player 2 is enabled.</summary>
-    public bool PlayerSettingsEnabled => _player == 1 || Player2Enabled;
-
-    public MicDevice? SelectedDevice
-    {
-        get => Devices.FirstOrDefault(d => d.Id == CurrentDeviceId) ?? Devices.FirstOrDefault();
-        set
-        {
-            if (value is null || value.Id == CurrentDeviceId) return;
-            if (_player == 1) _config.KaraokeMicDeviceId = value.Id;
-            else _config.KaraokeMic2DeviceId = value.Id;
-            Save();
-            this.RaisePropertyChanged();
+            if (_player == value) return;
+            _player = value;
+            foreach (var row in Players) row.RaisePropertyChanged(nameof(PlayerMicRow.IsTested));
             StartMonitoring();
         }
     }
 
-    public MicChannel SelectedChannel
+    internal bool IsEnabled(int player) => player switch { 2 => _config.KaraokeMic2Enabled, 3 => _config.KaraokeMic3Enabled, _ => true };
+
+    internal string DeviceIdOf(int player) => (player switch { 1 => _config.KaraokeMicDeviceId, 2 => _config.KaraokeMic2DeviceId, _ => _config.KaraokeMic3DeviceId }) ?? "";
+
+    /// <summary>The player's device; an empty id is the Windows default, listed first.</summary>
+    internal MicDevice? DeviceOf(int player) => Devices.FirstOrDefault(d => d.Id == DeviceIdOf(player)) ?? Devices.FirstOrDefault();
+
+    internal MicChannel ChannelOf(int player) =>
+        MicAssignment.Parse(player switch { 1 => _config.KaraokeMicChannel, 2 => _config.KaraokeMic2Channel, _ => _config.KaraokeMic3Channel });
+
+    internal void SetEnabled(int player, bool enabled)
     {
-        get => MicAssignment.Parse(_player == 1 ? _config.KaraokeMicChannel : _config.KaraokeMic2Channel);
-        set
-        {
-            if (value == SelectedChannel) return;
-            if (_player == 1) _config.KaraokeMicChannel = value.ToString();
-            else _config.KaraokeMic2Channel = value.ToString();
-            Save();
-            this.RaisePropertyChanged();
-            StartMonitoring();
-        }
+        if (player == 1 || IsEnabled(player) == enabled) return;
+        if (player == 2) _config.KaraokeMic2Enabled = enabled;
+        else _config.KaraokeMic3Enabled = enabled;
+        Changed(player);
     }
 
-    private string CurrentDeviceId => (_player == 1 ? _config.KaraokeMicDeviceId : _config.KaraokeMic2DeviceId) ?? "";
-
-    private MicAssignment Current => new(_player, SelectedDevice?.Id ?? "", SelectedChannel);
-
-    private void SelectPlayer(int player)
+    internal void SetDevice(int player, string id)
     {
-        if (_player == player) return;
-        _player = player;
-        foreach (var name in new[] { nameof(IsPlayer1), nameof(IsPlayer2), nameof(SelectedDevice), nameof(SelectedChannel), nameof(PlayerSettingsEnabled) })
-            this.RaisePropertyChanged(name);
-        StartMonitoring();
+        if (id == DeviceIdOf(player)) return;
+        switch (player)
+        {
+            case 1: _config.KaraokeMicDeviceId = id; break;
+            case 2: _config.KaraokeMic2DeviceId = id; break;
+            default: _config.KaraokeMic3DeviceId = id; break;
+        }
+        Changed(player);
+    }
+
+    internal void SetChannel(int player, MicChannel channel)
+    {
+        if (channel == ChannelOf(player)) return;
+        switch (player)
+        {
+            case 1: _config.KaraokeMicChannel = channel.ToString(); break;
+            case 2: _config.KaraokeMic2Channel = channel.ToString(); break;
+            default: _config.KaraokeMic3Channel = channel.ToString(); break;
+        }
+        Changed(player);
+    }
+
+    /// <summary>A two-mic adapter (a SingStar USB dongle set to 2 channels): player 1 Left and player 2 Right on player 1's device.</summary>
+    public ICommand TwoMicAdapterCommand { get; private set; } = null!;
+
+    private void UseTwoMicAdapter()
+    {
+        _config.KaraokeMic2DeviceId = DeviceOf(1)?.Id ?? "";
+        _config.KaraokeMicChannel = MicChannel.Left.ToString();
+        _config.KaraokeMic2Channel = MicChannel.Right.ToString();
+        _config.KaraokeMic2Enabled = true;
+        Changed(1);
+        Changed(2);
+    }
+
+    private void Changed(int player)
+    {
+        Save();
+        Players.FirstOrDefault(r => r.Player == player)?.RaiseAll();
+        if (player == _player) StartMonitoring();
+        StartMeters();
+    }
+
+    private MicAssignment Current => new(_player, DeviceOf(_player)?.Id ?? "", ChannelOf(_player));
+
+    // ── Level meters: every enabled player at once, so you can sing into a mic and see whose it is ──
+
+    private readonly Dictionary<string, MicrophoneCapture> _meters = new();
+
+    private void StartMeters()
+    {
+        StopMeters();
+        if (IsCalibrating) return;
+        foreach (var group in Players.Where(r => r.Enabled).GroupBy(r => DeviceOf(r.Player)?.Id ?? ""))
+        {
+            var capture = new MicrophoneCapture(_loggers.CreateLogger<MicrophoneCapture>());
+            var meterClock = Stopwatch.StartNew();
+            if (!capture.Start(() => meterClock.Elapsed.TotalMilliseconds, group.Key))
+            {
+                capture.Dispose();
+                foreach (var row in group) row.DeviceChannels = 0;
+                continue;
+            }
+            var rows = group.ToList();
+            foreach (var row in rows) row.DeviceChannels = capture.Channels;
+            float[] mono = Array.Empty<float>();
+            capture.SamplesCaptured += block =>
+            {
+                if (mono.Length < block.Frames) mono = new float[block.Frames];
+                foreach (var row in rows)
+                {
+                    int n = block.Extract(row.ChannelValue, mono);
+                    float peak = 0;
+                    for (int i = 0; i < n; i++) peak = Math.Max(peak, Math.Abs(mono[i]));
+                    row.ReportPeak(peak);
+                }
+            };
+            _meters[group.Key] = capture;
+        }
+        UpdateWarnings();
+        _refresh ??= new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Render, (_, _) => Refresh());
+        _refresh.Start();
+    }
+
+    private void StopMeters()
+    {
+        foreach (var capture in _meters.Values) capture.Dispose();
+        _meters.Clear();
+    }
+
+    /// <summary>What could go wrong with each row: a mono device split into Left/Right, two singers on one mic.</summary>
+    private void UpdateWarnings()
+    {
+        foreach (var row in Players)
+        {
+            string? warning = null;
+            if (row.Enabled)
+            {
+                var channel = ChannelOf(row.Player);
+                var device = DeviceOf(row.Player)?.Id ?? "";
+                var twin = Players.FirstOrDefault(o => o.Player < row.Player && o.Enabled && (DeviceOf(o.Player)?.Id ?? "") == device
+                    && (ChannelOf(o.Player) == channel || ChannelOf(o.Player) == MicChannel.Mix || channel == MicChannel.Mix));
+                if (row.DeviceChannels == 1 && channel != MicChannel.Mix)
+                    warning = "Windows gives this device one channel, so Left and Right are the same. For a two-mic adapter, set it to 2 channels in Windows Sound settings (Recording > the device > Properties > Advanced).";
+                else if (twin is not null)
+                    warning = $"Same microphone as player {twin.Player}: pick another device, or Left and Right of a two-mic adapter.";
+            }
+            row.Warning = warning;
+        }
     }
 
     // ── Live readout ───────────────────────────────────────────────────────
@@ -158,7 +257,7 @@ public sealed class MicSetupViewModel : ReactiveObject, IDisposable
 
     public string CalibrationText { get => _calibrationText; private set => this.RaiseAndSetIfChanged(ref _calibrationText, value); }
 
-    /// <summary>Saved input latency, ms (shared by both players); editable by hand as well as by the click test.</summary>
+    /// <summary>Saved input latency, ms (shared by all players); editable by hand as well as by the click test.</summary>
     public double LatencyMs
     {
         get => _latencyMs;
@@ -204,8 +303,9 @@ public sealed class MicSetupViewModel : ReactiveObject, IDisposable
             Devices = new();
         }
         this.RaisePropertyChanged(nameof(Devices));
-        this.RaisePropertyChanged(nameof(SelectedDevice));
+        foreach (var row in Players) row.RaiseAll();
         StartMonitoring();
+        StartMeters();
     }
 
     /// <summary>Called when the page is hidden: releases the microphone.</summary>
@@ -213,6 +313,7 @@ public sealed class MicSetupViewModel : ReactiveObject, IDisposable
     {
         _refresh?.Stop();
         _refresh = null;
+        StopMeters();
         if (!IsCalibrating) _mic.Stop();
         lock (_sync) _stream = null;
     }
@@ -262,6 +363,7 @@ public sealed class MicSetupViewModel : ReactiveObject, IDisposable
 
     private void Refresh()
     {
+        foreach (var row in Players) row.UpdateLevel();
         PitchEstimate p;
         lock (_sync) p = _latest;
         LevelDb = p.LevelDb;
@@ -312,6 +414,7 @@ public sealed class MicSetupViewModel : ReactiveObject, IDisposable
         {
             IsCalibrating = false;
             StartMonitoring();
+            StartMeters();
         }
     }
 
@@ -319,5 +422,103 @@ public sealed class MicSetupViewModel : ReactiveObject, IDisposable
     {
         _mic.SamplesCaptured -= OnSamples;
         Deactivate();
+    }
+}
+
+/// <summary>A channel choice with a name that says what it is for.</summary>
+public sealed record ChannelOption(MicChannel Value, string Name)
+{
+    public override string ToString() => Name;
+}
+
+/// <summary>One singer's row in mic setup: on/off, device, channel, a live level meter and any warning.</summary>
+public sealed class PlayerMicRow : ReactiveObject
+{
+    private readonly MicSetupViewModel _owner;
+    private float _peak; // the loudest sample since the last UI update (capture thread)
+    private double _level;
+    private string? _warning;
+
+    public PlayerMicRow(MicSetupViewModel owner, int player)
+    {
+        _owner = owner;
+        Player = player;
+    }
+
+    public int Player { get; }
+    public string Title => $"Player {Player}";
+    public Avalonia.Media.IBrush Colour => new Avalonia.Media.SolidColorBrush(PlayerColours.Of(Player));
+
+    /// <summary>Player 1 always sings; 2 and 3 can be switched off.</summary>
+    public bool CanSwitchOff => Player > 1;
+
+    public bool Enabled
+    {
+        get => _owner.IsEnabled(Player);
+        set => _owner.SetEnabled(Player, value);
+    }
+
+    public List<MicDevice> Devices => _owner.Devices;
+
+    public MicDevice? Device
+    {
+        get => _owner.DeviceOf(Player);
+        set { if (value is not null) _owner.SetDevice(Player, value.Id); }
+    }
+
+    public IReadOnlyList<ChannelOption> Channels => MicSetupViewModel.ChannelOptions;
+
+    public ChannelOption Channel
+    {
+        get => Channels.First(c => c.Value == ChannelValue);
+        set { if (value is not null) _owner.SetChannel(Player, value.Value); }
+    }
+
+    internal MicChannel ChannelValue => _owner.ChannelOf(Player);
+
+    /// <summary>This row's mic drives the note readout, the pitch trail and the click test below.</summary>
+    public bool IsTested
+    {
+        get => _owner.TestedPlayer == Player;
+        set { if (value) _owner.TestedPlayer = Player; }
+    }
+
+    /// <summary>The live input level, 0..1 over -60..0 dBFS.</summary>
+    public double Level { get => _level; private set => this.RaiseAndSetIfChanged(ref _level, value); }
+
+    /// <summary>How many channels Windows gives the device (0 = not open).</summary>
+    internal int DeviceChannels { get; set; }
+
+    public string? Warning
+    {
+        get => _warning;
+        internal set
+        {
+            this.RaiseAndSetIfChanged(ref _warning, value);
+            this.RaisePropertyChanged(nameof(HasWarning));
+        }
+    }
+
+    public bool HasWarning => _warning is not null;
+
+    internal void ReportPeak(float peak)
+    {
+        if (peak > _peak) _peak = peak;
+    }
+
+    /// <summary>UI thread: shows the loudest sample since the last update; falls back slowly, like a VU meter.</summary>
+    internal void UpdateLevel()
+    {
+        float peak = _peak;
+        _peak = 0;
+        double db = peak > 0 ? 20 * Math.Log10(peak) : -90;
+        double target = Enabled ? Math.Clamp((db + 60) / 60, 0, 1) : 0;
+        Level = target >= Level ? target : Math.Max(target, Level - 0.04);
+    }
+
+    internal void RaiseAll()
+    {
+        foreach (var name in new[] { nameof(Enabled), nameof(Devices), nameof(Device), nameof(Channel), nameof(IsTested) })
+            this.RaisePropertyChanged(name);
     }
 }

@@ -196,6 +196,7 @@ public sealed class KaraokeSettingsViewModel : ReactiveObject
     /// <summary>Names on the high scores.</summary>
     public string Player1Name { get => _config.KaraokePlayer1Name; set => Set(v => _config.KaraokePlayer1Name = string.IsNullOrWhiteSpace(v) ? "Player 1" : v.Trim(), value); }
     public string Player2Name { get => _config.KaraokePlayer2Name; set => Set(v => _config.KaraokePlayer2Name = string.IsNullOrWhiteSpace(v) ? "Player 2" : v.Trim(), value); }
+    public string Player3Name { get => _config.KaraokePlayer3Name; set => Set(v => _config.KaraokePlayer3Name = string.IsNullOrWhiteSpace(v) ? "Player 3" : v.Trim(), value); }
 
     /// <summary>How close singing must be to count (also on the Sing page).</summary>
     public string Difficulty

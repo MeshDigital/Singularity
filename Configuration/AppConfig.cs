@@ -33,6 +33,14 @@ public class AppConfig
 
     public string KaraokeMic2Channel { get; set; } = "Right";
 
+    /// <summary>Whether a third singer plays (e.g. a USB mic next to a two-mic SingStar adapter).</summary>
+    public bool KaraokeMic3Enabled { get; set; }
+
+    /// <summary>Player 3's device; may share a device with another player on another channel.</summary>
+    public string KaraokeMic3DeviceId { get; set; } = "";
+
+    public string KaraokeMic3Channel { get; set; } = "Mix";
+
     /// <summary>Display the sing stage goes full screen on ("x,y" of its desktop position); empty = the main window.</summary>
     public string KaraokeStageScreen { get; set; } = "";
 
@@ -45,9 +53,10 @@ public class AppConfig
     /// <summary>How close to the note singing has to be: Easy (2 semitones), Medium (1) or Hard (exact).</summary>
     public string KaraokeDifficulty { get; set; } = "Medium";
 
-    /// <summary>Singer names for the high scores (player 1 and 2).</summary>
+    /// <summary>Singer names for the high scores (players 1 to 3).</summary>
     public string KaraokePlayer1Name { get; set; } = "Player 1";
     public string KaraokePlayer2Name { get; set; } = "Player 2";
+    public string KaraokePlayer3Name { get; set; } = "Player 3";
 
     /// <summary>Size of everything drawn on the sing stage (lyrics, scores, ratings, notes), 0.75-2.0.</summary>
     public double KaraokeTextScale { get; set; } = 1.0;

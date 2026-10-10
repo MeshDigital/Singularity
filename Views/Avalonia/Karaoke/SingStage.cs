@@ -15,8 +15,10 @@ namespace Singularity.Views.Avalonia.Karaoke;
 /// <summary>
 /// Draws the sing screen. With one singer: a note lane in the upper half and the lyrics below it.
 /// With two: player 1's lane and lyrics in the top third, player 2's in the bottom third, and the
-/// video visible between them. Each player gets their own colour, score, pitch marker and line
-/// ratings. The stage redraws once per display refresh (TopLevel.RequestAnimationFrame) from the
+/// video visible between them. With three, the singers of one part share a lane: on a solo song one
+/// lane with the line and the next one below it, on a duet a lane per part. In a shared lane each
+/// note fills in as one stripe per singer. Each player gets their own colour, score, pitch marker
+/// and line ratings. The stage redraws once per display refresh (TopLevel.RequestAnimationFrame) from the
 /// view model's snapshot. Every position derives from the audio device clock in that snapshot, so a
 /// late frame shows the right moment instead of drifting.
 ///
@@ -63,10 +65,10 @@ public sealed class SingStage : Control
     private static readonly IBrush PartySoon = new SolidColorBrush(Color.FromRgb(255, 200, 90));
     private static readonly IBrush TrackBrush = new SolidColorBrush(Color.FromArgb(60, 255, 255, 255));
 
-    /// <summary>Per-player colours: player 1 blue, player 2 red.</summary>
-    private static readonly Color[] PlayerColours = { Color.FromRgb(60, 170, 255), Color.FromRgb(255, 90, 100) };
+    private static Color ColourOf(int player) => PlayerColours.Of(player);
 
-    private static Color ColourOf(int player) => PlayerColours[(player - 1) % PlayerColours.Length];
+    /// <summary>The lyric wipe in a lane several singers share: no one singer's colour.</summary>
+    private static readonly Color SharedLyricColour = Color.FromRgb(255, 225, 140);
 
     private bool _attached;
 
@@ -184,7 +186,23 @@ public sealed class SingStage : Control
             DrawSongProgress(ctx, s, w, h);
             return;
         }
-        if (s.Players.Count == 1)
+        if (s.Players.Count >= 3)
+        {
+            // Three singers: the singers of one part share its lane.
+            var parts = s.Players.GroupBy(p => p.Voice).OrderBy(g => g.Key).Select(g => (IReadOnlyList<PlayerSnapshot>)g.ToList()).ToList();
+            if (parts.Count == 1)
+            {
+                DrawSharedLane(ctx, s, parts[0], new Rect(w * 0.05, h * 0.10, w * 0.90, h * 0.50), lyricsY: h * 0.68, nextY: h * 0.68 + h * 0.075 * k + 12,
+                    lyricSize: Math.Max(16, h * 0.055 * k), w, h, k);
+            }
+            else
+            {
+                double lyricSize = Math.Max(14, h * 0.04 * k);
+                DrawSharedLane(ctx, s, parts[0], new Rect(w * 0.05, h * 0.07, w * 0.90, h * 0.24), lyricsY: h * 0.315, nextY: null, lyricSize, w, h, k);
+                DrawSharedLane(ctx, s, parts[1], new Rect(w * 0.05, h * 0.60, w * 0.90, h * 0.24), lyricsY: h * 0.845, nextY: null, lyricSize, w, h, k);
+            }
+        }
+        else if (s.Players.Count == 1)
         {
             DrawPlayer(ctx, s, s.Players[0], new Rect(w * 0.05, h * 0.10, w * 0.90, h * 0.50), lyricsY: h * 0.68, nextY: h * 0.68 + h * 0.075 * k + 12,
                 lyricSize: Math.Max(16, h * 0.055 * k), w, h, k, showName: false);
@@ -214,7 +232,7 @@ public sealed class SingStage : Control
         var colour = ColourOf(p.Player);
         var colourBrush = new SolidColorBrush(colour);
         ctx.DrawRectangle(LaneBrush, LaneBorder, new RoundedRect(lane, 14), new BoxShadows(new BoxShadow { Blur = 24, Color = Color.FromArgb(90, 0, 0, 0), OffsetY = 6 }));
-        if (p.Lane is { } layout) DrawLane(ctx, lane, layout, CentreFor(p.Player, layout), s.Beat, p, colour, k, _trails.GetValueOrDefault(p.Player));
+        if (p.Lane is { } layout) DrawLane(ctx, lane, layout, CentreFor(p.Player, layout), s.Beat, new[] { p }, k);
 
         double scoreSize = Math.Max(18, h * 0.034 * k), ratingSize = Math.Max(18, h * 0.03 * k);
         int shownScore = (int)Math.Round(_shownScores.GetValueOrDefault(p.Player, p.Score));
@@ -229,6 +247,37 @@ public sealed class SingStage : Control
 
         DrawLyrics(ctx, w, p.Lyrics, lyricsY, nextY, lyricSize, colour, s.MsPerBeat);
         DrawMicLevel(ctx, p, new Point(lane.Right - 160, lane.Bottom + 8));
+    }
+
+    /// <summary>
+    /// A lane the singers of one part share: the part's notes once, every singer's sung stripes and pitch dot, their
+    /// scores stacked at the top right (each with its line rating beside it), and the part's lyrics once.
+    /// </summary>
+    private void DrawSharedLane(DrawingContext ctx, StageSnapshot s, IReadOnlyList<PlayerSnapshot> singers, Rect lane, double lyricsY, double? nextY,
+        double lyricSize, double w, double h, double k)
+    {
+        var first = singers[0];
+        ctx.DrawRectangle(LaneBrush, LaneBorder, new RoundedRect(lane, 14), new BoxShadows(new BoxShadow { Blur = 24, Color = Color.FromArgb(90, 0, 0, 0), OffsetY = 6 }));
+        if (first.Lane is { } layout) DrawLane(ctx, lane, layout, CentreFor(first.Player, layout), s.Beat, singers, k);
+
+        double scoreSize = Math.Max(16, h * 0.03 * k), ratingSize = Math.Max(16, h * 0.026 * k);
+        var labels = singers.Select(p => $"P{p.Player}  {(int)Math.Round(_shownScores.GetValueOrDefault(p.Player, p.Score)):N0}").ToList();
+        double labelWidth = labels.Max(l => Text(l, scoreSize, Brushes.White, BoldFont).Width);
+        for (int i = 0; i < singers.Count; i++)
+        {
+            var p = singers[i];
+            double y = lane.Top + 10 + i * scoreSize * 1.25;
+            DrawOutlinedText(ctx, labels[i], scoreSize, new SolidColorBrush(ColourOf(p.Player)), new Point(lane.Right - 18, y), alignRight: true, bold: true);
+            if (p.LastLine is { } line && p.LastLineAgeBeats is >= 0 and < RatingBeats)
+                DrawRating(ctx, line.Rating, p.LastLineAgeBeats, ratingSize, new Point(lane.Right - 18 - labelWidth - scoreSize * 0.8, y + (scoreSize - ratingSize) / 2));
+        }
+
+        if (LaneNote(s, first) is { } note)
+            DrawOutlinedText(ctx, note, Math.Max(13, h * 0.02 * k), Dim, new Point(lane.Center.X, lane.Top + 10), center: true);
+
+        DrawLyrics(ctx, w, first.Lyrics, lyricsY, nextY, lyricSize, singers.Count == 1 ? ColourOf(first.Player) : SharedLyricColour, s.MsPerBeat);
+        for (int i = 0; i < singers.Count; i++)
+            DrawMicLevel(ctx, singers[i], new Point(lane.Right - 160 - (singers.Count - 1 - i) * 176, lane.Bottom + 8)); // P1 first, left to right
     }
 
     /// <summary>
@@ -258,8 +307,11 @@ public sealed class SingStage : Control
         GradientStops = { new GradientStop(Color.FromArgb(0, 0, 0, 0), 0.45), new GradientStop(Color.FromArgb(215, 0, 0, 0), 1.0) },
     };
 
-    private static void DrawLane(DrawingContext ctx, Rect lane, NoteLaneLayout layout, double centre, double beat, PlayerSnapshot p, Color colour, double k,
-        List<(double Beat, double Midi)>? trail)
+    /// <summary>
+    /// A lane: pitch guides, the line's notes, what each singer sang, the cursor, and each singer's pitch. One singer's
+    /// sung parts fill the whole note; with several, each fills a stripe of it in their own colour.
+    /// </summary>
+    private void DrawLane(DrawingContext ctx, Rect lane, NoteLaneLayout layout, double centre, double beat, IReadOnlyList<PlayerSnapshot> singers, double k)
     {
         // One semitone is the same height on every line; a bar is about a semitone tall.
         double semitone = (lane.Height - 32) / layout.Span;
@@ -307,22 +359,27 @@ public sealed class SingStage : Control
                 ctx.DrawRectangle(NoteBrush, NoteEdge, shape);
         }
 
-        // What was sung, filled in and glowing; adjacent beats of one note join into one bar. In tune it is the
-        // singer's colour (gold on golden notes); sharp it turns amber and sits a little higher, flat it turns
-        // cyan and sits a little lower, by how far off it was.
+        // What was sung, filled in and glowing; adjacent beats of one note join into one bar. Sharp sits a little
+        // higher, flat a little lower, by how far off it was. One singer: in tune it is their colour (gold on golden
+        // notes), sharp amber, flat cyan. Several: always the singer's own colour, so the stripes tell them apart.
         int firstStart = layout.Notes.FirstOrDefault()?.StartBeat ?? int.MinValue;
-        foreach (var run in Runs(p.HitBeats.Where(h => h.Note.StartBeat >= firstStart)))
+        double stripe = barH / singers.Count;
+        for (int i = 0; i < singers.Count; i++)
         {
-            var tint = run.Tune switch
+            var colour = ColourOf(singers[i].Player);
+            foreach (var run in Runs(singers[i].HitBeats.Where(h => h.Note.StartBeat >= firstStart)))
             {
-                Intonation.Sharp => SharpColour,
-                Intonation.Flat => FlatColour,
-                _ => run.Note.IsGolden ? Color.FromRgb(255, 210, 60) : colour,
-            };
-            double lift = Math.Clamp(run.Offset, -0.5, 0.5) * semitone;
-            var rect = new Rect(X(layout.XFor(run.From)), PitchY(run.Note.MidiTone) - lift - barH / 2, beatWidth * (run.To - run.From + 1) + 0.5, barH);
-            var glow = new BoxShadows(new BoxShadow { Blur = barH * (run.Note.IsGolden ? 1.6 : 1.2), Color = Color.FromArgb(160, tint.R, tint.G, tint.B) });
-            ctx.DrawRectangle(new SolidColorBrush(tint), null, new RoundedRect(rect, barH / 2), glow);
+                var tint = singers.Count > 1 ? colour : run.Tune switch
+                {
+                    Intonation.Sharp => SharpColour,
+                    Intonation.Flat => FlatColour,
+                    _ => run.Note.IsGolden ? Color.FromRgb(255, 210, 60) : colour,
+                };
+                double lift = Math.Clamp(run.Offset, -0.5, 0.5) * semitone;
+                var rect = new Rect(X(layout.XFor(run.From)), PitchY(run.Note.MidiTone) - lift - barH / 2 + i * stripe, beatWidth * (run.To - run.From + 1) + 0.5, stripe);
+                var glow = new BoxShadows(new BoxShadow { Blur = barH * (run.Note.IsGolden ? 1.6 : 1.2), Color = Color.FromArgb(160, tint.R, tint.G, tint.B) });
+                ctx.DrawRectangle(new SolidColorBrush(tint), null, new RoundedRect(rect, stripe / 2), glow);
+            }
         }
 
         double cursorX = X(Math.Clamp(layout.XFor(beat), 0, 1));
@@ -334,7 +391,15 @@ public sealed class SingStage : Control
         };
         ctx.DrawRectangle(cursorBrush, null, new Rect(cursorX - 1, lane.Top + 6, 2, lane.Height - 12));
 
-        // The singer's pitch over the last beats: a fading trail into a glowing dot.
+        foreach (var p in singers) DrawPitch(ctx, p, layout, beat, cursorX, barH, X, PitchY);
+    }
+
+    /// <summary>The singer's pitch over the last beats: a fading trail into a glowing dot at the cursor.</summary>
+    private void DrawPitch(DrawingContext ctx, PlayerSnapshot p, NoteLaneLayout layout, double beat, double cursorX, double barH,
+        Func<double, double> X, Func<double, double> PitchY)
+    {
+        var colour = ColourOf(p.Player);
+        var trail = _trails.GetValueOrDefault(p.Player);
         if (trail is { Count: > 0 })
         {
             double dot = barH * 0.55;
@@ -488,8 +553,8 @@ public sealed class SingStage : Control
 
     /// <summary>A thin line along the bottom: how far through the song.</summary>
     /// <summary>
-    /// The song's progress along the bottom, as a map of the singing: each singer's stretches in their colour (two
-    /// singers: P1 on the top half, P2 on the bottom), a duet partner's part in grey when one singer sings a duet,
+    /// The song's progress along the bottom, as a map of the singing: each singer's stretches in their colour (several
+    /// singers: one band each, P1 on top), a duet partner's part in grey when one singer sings a duet,
     /// unscored vocals (backing vocals, ad-libs) as faint white, and the part already played dimmed behind a playhead.
     /// The gap before the next coloured stretch is the time until there is something to sing.
     /// </summary>
@@ -515,11 +580,12 @@ public sealed class SingStage : Control
         Spans(map.Unscored, UnscoredBrush, track.Top, barH);
         if (s.Players.Count >= 2)
         {
-            for (int i = 0; i < 2; i++)
+            int n = s.Players.Count;
+            for (int i = 0; i < n; i++)
             {
                 var p = s.Players[i];
                 if (p.Voice < map.Voices.Count)
-                    Spans(map.Voices[p.Voice], new SolidColorBrush(ColourOf(p.Player)), track.Top + i * barH / 2, barH / 2);
+                    Spans(map.Voices[p.Voice], new SolidColorBrush(ColourOf(p.Player)), track.Top + i * barH / n, barH / n);
             }
         }
         else if (s.Players.Count == 1 && s.Players[0].Voice < map.Voices.Count)

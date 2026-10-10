@@ -605,7 +605,7 @@ public sealed class SongSelectViewModel : ReactiveObject
         {
             var result = await _library.ScanAsync();
             // One card per song; charts of the same song are its versions.
-            var clusters = await Task.Run(() => SongClusters.Build(result.Songs, _library.TierOf, twoPlayers: _config.KaraokeMic2Enabled));
+            var clusters = await Task.Run(() => SongClusters.Build(result.Songs, _library.TierOf, twoPlayers: _config.KaraokeMic2Enabled || _config.KaraokeMic3Enabled));
             _all = clusters.Select(c => new SongCardViewModel(c, e => _stems.Find(e) is not null, _library.IsNew, _library.CheckOf)
             {
                 BestScore = _highScores?.Best(Singularity.Karaoke.Scoring.HighScoreTable.SongKey(c.Artist, c.Title))?.Score,
