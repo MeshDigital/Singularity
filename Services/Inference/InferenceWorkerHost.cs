@@ -230,6 +230,9 @@ public sealed class InferenceWorkerHost : IAsyncDisposable
             throw new InferenceWorkerException($"Cannot start the inference worker '{_options.PythonExecutable}': {ex.Message}", inner: ex);
         }
 
+        // Below the game: an AI job may run while someone sings, and must not make the song or the stage stutter.
+        SystemInfoHelper.ConfigureProcessPriority(process, ProcessPriorityClass.BelowNormal);
+
         var job = WindowsJobObject.TryCreateKillOnClose();
         if (job is not null && !job.TryAssign(process))
         {

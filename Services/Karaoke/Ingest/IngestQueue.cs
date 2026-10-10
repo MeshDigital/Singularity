@@ -40,8 +40,9 @@ public sealed record IngestItem(
 /// <summary>
 /// The import list and its AI step: songs are added as their download starts, and each downloaded one
 /// is turned into a song folder by the <see cref="KaraokePackager"/>, one at a time (the AI uses the
-/// GPU). While someone sings the queue is held: the song being built is stopped and starts over
-/// afterwards, so the game keeps the GPU to itself.
+/// GPU). While someone sings the queue is held: no new song starts, but the one being built finishes (its
+/// worker runs at low priority, so singing stays smooth). Stopping it instead meant it started over after
+/// every song, so at a party, where one song follows the next, it never finished and blocked the list.
 /// </summary>
 public sealed class IngestQueue
 {
@@ -112,14 +113,10 @@ public sealed class IngestQueue
         Changed?.Invoke();
     }
 
-    /// <summary>Stops the song being built (it starts over on <see cref="Release"/>) and starts no new one.</summary>
+    /// <summary>Starts no new song until <see cref="Release"/>; the one being built finishes.</summary>
     public void Hold()
     {
-        lock (_lock)
-        {
-            _held = true;
-            _current?.Cancel();
-        }
+        lock (_lock) _held = true;
     }
 
     public void Release()
@@ -189,7 +186,7 @@ public sealed class IngestQueue
         }
         catch (Exception) when (cts.IsCancellationRequested)
         {
-            // Held for singing (however the stopped stage reports it): back to the front of the line.
+            // Stopped (however the stopped stage reports it): back to the front of the line.
             lock (_lock) _pending.AddFirst((key, source));
             Update(key, x => x with { State = IngestState.InQueue, Stage = null, Progress = 0 });
         }
