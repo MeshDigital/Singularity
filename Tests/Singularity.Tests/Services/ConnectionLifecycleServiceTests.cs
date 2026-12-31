@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Singularity.Models;
 using Singularity.Services;
+using Singularity.Views;
 using Xunit;
 
 namespace Singularity.Tests.Services;
@@ -46,6 +47,48 @@ public class ConnectionLifecycleServiceTests
     }
 
     // ── tests ─────────────────────────────────────────────────────────────
+
+    // #329: connect timeouts are not evictions by a competing login.
+    private static void Evict(EventBusService bus) =>
+        bus.Publish(new SoulseekConnectionStatusEvent("disconnecting", "me", "UNKNOWN_UNPLANNED_DROP_LOGGED_IN"));
+
+    [Fact]
+    public async Task ConnectTimeouts_AfterOneEviction_AreNotCountedAsEvictions_AndEndTheConflict()
+    {
+        var (service, bus, soulseek) = CreateService();
+        service.AutoReconnectEnabled = false;
+        Evict(bus);
+        Assert.Equal(1, service.EvictionCount);
+        Assert.True(service.InLoginConflict);
+
+        soulseek.Setup(s => s.ConnectAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new System.Net.Sockets.SocketException(10060));
+        for (var i = 0; i < 3; i++)
+            await service.RequestConnectAsync("password");
+
+        Assert.Equal(1, service.EvictionCount);   // still one real eviction, not "3 evictions"
+        Assert.False(service.InLoginConflict);    // the server didn't answer: normal network backoff applies
+    }
+
+    [Fact]
+    public async Task RealEvictions_AddUpAcrossLogins()
+    {
+        var (service, bus, soulseek) = CreateService();
+        for (var i = 0; i < ConnectionLifecycleService.EvictionEscalationThreshold; i++)
+        {
+            await DriveToLoggedIn(service, bus, soulseek); // a login in between must not reset the count
+            Evict(bus);
+        }
+        Assert.Equal(ConnectionLifecycleService.EvictionEscalationThreshold, service.EvictionCount);
+    }
+
+    [Fact]
+    public void NetworkFailures_AreRecognisedThroughWrappers()
+    {
+        Assert.True(ConnectionLifecycleService.IsNetworkFailure(new InvalidOperationException("x", new System.Net.Sockets.SocketException(10061))));
+        Assert.True(ConnectionLifecycleService.IsNetworkFailure(new TimeoutException()));
+        Assert.False(ConnectionLifecycleService.IsNetworkFailure(new InvalidOperationException("login refused")));
+    }
 
     [Fact]
     public async Task RequestConnectAsync_WhenDisconnected_TransitionsToConnecting()
@@ -244,6 +287,33 @@ public class ConnectionLifecycleServiceTests
         Assert.Equal(ConnectionLifecycleState.LoggedIn, service.CurrentState);
         // No new transition events published
         Assert.Empty(captured);
+
+        service.Dispose();
+        eventBus.Dispose();
+    }
+
+    [Fact]
+    public async Task KickedEvent_WhenLoggedInWithAutoReconnect_PausesReconnectAndNotifiesPlainly()
+    {
+        var (service, eventBus, soulseek) = CreateService();
+        service.AutoReconnectEnabled = true;
+        var notifications = new List<NotificationEvent>();
+        eventBus.GetEvent<NotificationEvent>().Subscribe(n => notifications.Add(n));
+
+        await DriveToLoggedIn(service, eventBus, soulseek);
+        soulseek.Invocations.Clear();
+
+        eventBus.Publish(new SoulseekConnectionStatusEvent("kicked", "test", "kicked from server"));
+        eventBus.Publish(new SoulseekStateChangedEvent("Disconnected", false));
+
+        Assert.Equal(ConnectionLifecycleState.CoolingDown, service.CurrentState);
+        Assert.Contains(notifications, n =>
+            n.Type == NotificationType.Warning &&
+            n.Message.Contains("same account", StringComparison.OrdinalIgnoreCase) &&
+            n.Message.Contains("paused", StringComparison.OrdinalIgnoreCase));
+
+        await Task.Delay(100);
+        soulseek.Verify(s => s.ConnectAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
 
         service.Dispose();
         eventBus.Dispose();

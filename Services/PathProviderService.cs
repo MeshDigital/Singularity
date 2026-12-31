@@ -27,26 +27,53 @@ public class PathProviderService
     }
 
     /// <summary>
-    /// Gets the full path for a track using either the custom template or default Artist/Album structure.
+    /// <summary>
+    /// Computes the target path for a track without creating any directories on disk.
     /// </summary>
-    public string GetTrackPath(Track track)
+    public string ResolveTrackPath(Track track)
     {
         var template = _config.NameFormat;
         if (string.IsNullOrWhiteSpace(template))
         {
-            // Fallback to legacy hardcoded structure: Artist/Album/Title.ext
-            return GetTrackPath(track.Artist ?? "Unknown", track.Album ?? "Unknown", track.Title ?? "Unknown", track.GetExtension());
+            return ResolveTrackPath(track.Artist ?? "Unknown", track.Album ?? "Unknown", track.Title ?? "Unknown", track.GetExtension());
         }
 
-        var formatted = _fileNameFormatter.Format(template, track);
+        var formatted = _fileNameFormatter.FormatTemplate(template, track);
         var extension = track.GetExtension();
-        
-        // Handle potential subfolders in template (e.g. "{artist}/{title}")
+
+        // FormatTemplate delegates to PathTemplateEngine, which already sanitises each
+        // segment and drops empty ones. Split on the folder separators and combine.
         var segments = formatted.Split(new[] { '/', '\\' }, StringSplitOptions.RemoveEmptyEntries);
-        var safeSegments = segments.Select(Slugify).ToArray();
-        
-        var relativePath = Path.Combine(safeSegments) + "." + extension;
-        var fullPath = ResolveWithinDownloadDirectory(relativePath);
+
+        if (segments.Length == 0)
+        {
+            // Every template token evaluated empty — fall back to the default structure
+            // instead of writing a hidden ".flac" into the download root.
+            return ResolveTrackPath(track.Artist ?? "Unknown", track.Album ?? "Unknown", track.Title ?? "Unknown", extension);
+        }
+
+        var relativePath = Path.Combine(segments) + "." + extension;
+        return ResolveWithinDownloadDirectory(relativePath);
+    }
+
+    /// <summary>Computes the legacy Artist/Album/Title.ext path without creating directories on disk.</summary>
+    public string ResolveTrackPath(string artist, string album, string title, string extension)
+    {
+        var safeArtist = Slugify(artist);
+        var safeAlbum = Slugify(album);
+        var safeTitle = Slugify(title);
+
+        var fileName = string.IsNullOrWhiteSpace(extension) ? safeTitle : $"{safeTitle}.{extension}";
+        return ResolveWithinDownloadDirectory(Path.Combine(safeArtist, safeAlbum, fileName));
+    }
+
+    /// <summary>
+    /// Gets the full path for a track using either the custom template or default Artist/Album structure,
+    /// ensuring the target directory exists.
+    /// </summary>
+    public string GetTrackPath(Track track)
+    {
+        var fullPath = ResolveTrackPath(track);
 
         // Ensure directory exists
         var directory = Path.GetDirectoryName(fullPath);
@@ -60,11 +87,7 @@ public class PathProviderService
     /// </summary>
     public string GetTrackPath(string artist, string album, string title, string extension)
     {
-        var safeArtist = Slugify(artist);
-        var safeAlbum = Slugify(album);
-        var safeTitle = Slugify(title);
-
-        var fullPath = ResolveWithinDownloadDirectory(Path.Combine(safeArtist, safeAlbum, $"{safeTitle}.{extension}"));
+        var fullPath = ResolveTrackPath(artist, album, title, extension);
 
         // Ensure directory exists
         var directory = Path.GetDirectoryName(fullPath);

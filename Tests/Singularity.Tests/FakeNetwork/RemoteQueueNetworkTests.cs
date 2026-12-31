@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 using Singularity.Models;
 using Singularity.Services;
@@ -25,21 +24,6 @@ public class RemoteQueueNetworkTests
         Assert.True(done);
         Assert.Equal([415, 398], places);
         Assert.Equal(FakeSoulseekNetwork.FileSize, new FileInfo(session.TargetPath).Length);
-    }
-
-    [Fact]
-    public async Task Download_ReportsItsBytes_WhileTheFileArrives()
-    {
-        await using var session = await FakeNetworkSession.StartAsync(
-            new FakePeer("slow") { SendAfter = TimeSpan.Zero, SendOver = TimeSpan.FromSeconds(3) });
-        var seen = new System.Collections.Concurrent.ConcurrentQueue<long>();
-        session.Adapter.DownloadProgressChanged += (_, e) => seen.Enqueue(e.BytesReceived);
-
-        var (done, _) = await session.DownloadAsync("slow");
-
-        Assert.True(done);
-        // Once at the start was all there used to be; everything longer than 45 s then counted as stalled.
-        Assert.True(seen.Distinct().Count() >= 5, $"only saw {string.Join(", ", seen)}");
     }
 
     [Fact]

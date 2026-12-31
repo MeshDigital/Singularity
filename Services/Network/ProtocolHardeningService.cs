@@ -73,7 +73,9 @@ public class ProtocolHardeningService
         // 3. Length enforcement (Soulseek limit is typically around 80-100 chars, but shorter is safer)
         if (sanitized.Length > 80)
         {
-            sanitized = sanitized.Substring(0, 80).Trim();
+            // Cut at a word boundary: half a word matches nothing.
+            var lastSpace = sanitized.LastIndexOf(' ', 80);
+            sanitized = (lastSpace > 0 ? sanitized[..lastSpace] : sanitized[..80]).Trim();
         }
 
         if (sanitized != query)

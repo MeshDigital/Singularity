@@ -1,0 +1,65 @@
+using System.IO;
+using Microsoft.Extensions.Logging.Abstractions;
+using Singularity.Configuration;
+using Singularity.Models;
+using Singularity.Services;
+using Xunit;
+
+namespace Singularity.Tests.Services;
+
+/// <summary>#341: download naming templates with '/' or '\' must build sub-folders, not flatten to one file.</summary>
+public class PathProviderServiceTests
+{
+    private static readonly string DownloadDir = Path.Combine(Path.GetTempPath(), "singularity-tests", "music");
+
+    private static Track MakeTrack(string artist, string album, string title, string filename = "track.flac") =>
+        new() { Artist = artist, Album = album, Title = title, Filename = filename };
+
+    private static PathProviderService MakeService(string nameFormat, string? downloadDir = null) =>
+        new(new AppConfig { NameFormat = nameFormat, DownloadDirectory = downloadDir ?? DownloadDir },
+            new FileNameFormatter(),
+            NullLogger<PathProviderService>.Instance);
+
+    [Fact]
+    public void GetTrackPath_NestedTemplate_BuildsSubfolders()
+    {
+        var path = MakeService("{artist}/{album}/{title}").GetTrackPath(MakeTrack("Artist", "Album", "Title"));
+
+        Assert.Equal(Path.Combine(DownloadDir, "Artist", "Album", "Title.flac"), path);
+    }
+
+    [Fact]
+    public void GetTrackPath_EmptySegment_IsDropped()
+    {
+        var path = MakeService("{artist}/{album}/{title}").GetTrackPath(MakeTrack("Artist", "", "Title"));
+
+        Assert.Equal(Path.Combine(DownloadDir, "Artist", "Title.flac"), path);
+    }
+
+    [Fact]
+    public void GetTrackPath_TraversalSegment_CannotEscapeDownloadDir()
+    {
+        var path = MakeService("{artist}/../{title}").GetTrackPath(MakeTrack("Artist", "Album", "Title"));
+
+        Assert.StartsWith(DownloadDir + Path.DirectorySeparatorChar, path, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("..", path);
+    }
+
+    [Fact]
+    public void GetTrackPath_FlatDefaultTemplate_IsUnchanged()
+    {
+        var path = MakeService("{artist|filename} - {title}").GetTrackPath(MakeTrack("Artist", "Album", "Title"));
+
+        Assert.Equal(Path.Combine(DownloadDir, "Artist - Title.flac"), path);
+    }
+
+    [Fact]
+    public void GetTrackPath_AllTokensEmpty_FallsBackToDefaultStructure()
+    {
+        // #391: every token empty (and no filename to fall back to) → default Artist/Album/Title,
+        // never a hidden ".flac" in the download root.
+        var path = MakeService("{artist}/{album}/{title}").GetTrackPath(MakeTrack("", "", "", filename: ""));
+
+        Assert.Equal(Path.Combine(DownloadDir, "Unknown", "Unknown", "Unknown"), path);
+    }
+}
