@@ -141,7 +141,22 @@ public sealed class KaraokeIngestService : IDisposable
     /// </summary>
     public async Task<string?> ImportAsync(string input)
     {
-        input = input.Trim();
+        LastNotice = null;
+        try
+        {
+            return await ImportCoreAsync(input.Trim());
+        }
+        catch (ImportSourceException ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    /// <summary>Something to know about the last import that worked, e.g. that Spotify only showed the first 100 songs.</summary>
+    public string? LastNotice { get; private set; }
+
+    private async Task<string?> ImportCoreAsync(string input)
+    {
         if (YouTubeSong.IdOf(input) is { } youTubeId) return await ImportYouTubeAsync(youTubeId);
         if (_spotify.CanHandle(input))
         {
@@ -320,6 +335,7 @@ public sealed class KaraokeIngestService : IDisposable
         foreach (var track in result.AlreadyDownloaded)
             if (await EnqueueIfNewAsync(track, DetailsFor(track.TrackUniqueHash), includeImported: true)) made++;
         LastImport = (result.Queued.Count, made);
+        LastNotice = result.Notice;
         _logger.LogInformation("Karaoke import of {Link}: {Queued} to download, {Present} already downloaded ({Made} becoming songs, the rest already are)",
             link, result.Queued.Count, result.AlreadyDownloaded.Count, made);
         return null;

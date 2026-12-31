@@ -182,8 +182,17 @@ public class ImportOrchestrator
     /// Import directly to library/downloader without preview UI.
     /// Useful for background syncing or "Import All" scenarios.
     /// </summary>
-    public async Task SilentImportAsync(IImportProvider provider, string input) =>
-        await SilentImportWithResultAsync(provider, input);
+    public async Task SilentImportAsync(IImportProvider provider, string input)
+    {
+        try
+        {
+            await SilentImportWithResultAsync(provider, input);
+        }
+        catch (ImportSourceException)
+        {
+            // Logged and shown already; the next playlist of a "sync all" still gets its turn.
+        }
+    }
 
     /// <summary>
     /// <see cref="SilentImportAsync"/>, also telling the caller what happened: the job ids the tracks
@@ -216,6 +225,7 @@ public class ImportOrchestrator
 
                 string sourceTitle = provider.Name;
                 string sourceType = provider.Name;
+                string? notice = null;
                 var incomingTracks = new System.Collections.Generic.List<PlaylistTrack>();
 
                 // Stream all incoming tracks from the provider
@@ -226,6 +236,8 @@ public class ImportOrchestrator
 
                     if (!string.IsNullOrEmpty(batch.SourceType) && sourceType == provider.Name)
                         sourceType = batch.SourceType;
+
+                    notice ??= batch.Notice;
 
                     foreach (var t in batch.Tracks)
                     {
@@ -393,9 +405,15 @@ public class ImportOrchestrator
 
                 var jobIds = new HashSet<Guid> { newJobId };
                 if (existingJob != null) jobIds.Add(existingJob.Id);
-                return new SilentImportResult(jobIds, tracksToQueue, alreadyDownloaded);
+                return new SilentImportResult(jobIds, tracksToQueue, alreadyDownloaded, notice);
             }
             return null;
+        }
+        catch (ImportSourceException ex)
+        {
+            _logger.LogWarning(ex, "Silent import: {Input} couldn't be read", input);
+            _notificationService.Show("Import Error", ex.Message, Views.NotificationType.Error);
+            throw; // the caller has the user's page, and can say why
         }
         catch (APIException apiEx) when (apiEx.Response?.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
@@ -641,4 +659,5 @@ public class ImportOrchestrator
 public sealed record SilentImportResult(
     IReadOnlyCollection<Guid> JobIds,
     IReadOnlyList<PlaylistTrack> Queued,
-    IReadOnlyList<PlaylistTrack> AlreadyDownloaded);
+    IReadOnlyList<PlaylistTrack> AlreadyDownloaded,
+    string? Notice = null);

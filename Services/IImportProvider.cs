@@ -66,4 +66,13 @@ public class ImportBatchResult
     /// pasted tracklist), so the user can navigate back to it later. Null when none was found.
     /// </summary>
     public string? SourceUrl { get; set; }
+
+    /// <summary>Something the user should know about what was read (e.g. only the first 100 songs); null when all is well.</summary>
+    public string? Notice { get; set; }
+}
+
+/// <summary>A source couldn't be read at all; the message is written for the user.</summary>
+public sealed class ImportSourceException : System.Exception
+{
+    public ImportSourceException(string message, System.Exception? inner = null) : base(message, inner) { }
 }

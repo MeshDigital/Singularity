@@ -135,7 +135,8 @@
                             <TextBlock Text="Soulseek"/>
                         </StackPanel>
                     </Button>
-                    <Button Classes="status" Command="{Binding NavigateSettingsCommand}" ToolTip.Tip="Spotify: click to open Settings">
+                    <Button Classes="status" Command="{Binding NavigateSettingsCommand}" ToolTip.Tip="Spotify account connected: click to open Settings"
+                            IsVisible="{Binding ConnectionViewModel.IsSpotifyConnected}">
                         <StackPanel Orientation="Horizontal" Spacing="7">
                             <Ellipse Fill="{Binding ConnectionViewModel.IsSpotifyConnected, Converter={StaticResource BoolToColorConverter}}"/>
                             <TextBlock Text="Spotify"/>
