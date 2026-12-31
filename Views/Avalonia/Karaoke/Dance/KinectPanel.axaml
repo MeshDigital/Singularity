@@ -20,7 +20,7 @@
                         <StackPanel Grid.Column="2" Spacing="4">
                             <TextBlock Text="{Binding Found}" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding Fix}" IsVisible="{Binding HasFix}" TextWrapping="Wrap" Foreground="#FFB347"/>
-                            <Button Content="Open Microsoft's download page" IsVisible="{Binding HasLink}" CommandParameter="{Binding Link}"
+                            <Button Content="{Binding LinkText}" IsVisible="{Binding HasLink}" CommandParameter="{Binding Link}"
                                     Command="{Binding $parent[ItemsControl].((vm:KinectSetupViewModel)DataContext).OpenLinkCommand}"/>
                         </StackPanel>
                     </Grid>
