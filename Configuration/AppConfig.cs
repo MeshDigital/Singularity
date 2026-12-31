@@ -59,6 +59,10 @@ public class AppConfig
     /// <summary>The singers stand where the Kinect doesn't see them, so all six people it can follow may dance.</summary>
     public bool KaraokeSingersOutOfView { get; set; }
 
+    /// <summary>Where the dancers on screen are: Sides, Behind (the notes) or Panel; and how they are drawn: Costumes, Neon or Shadow.</summary>
+    public string KaraokeDancerPlace { get; set; } = "Sides";
+    public string KaraokeDancerLook { get; set; } = "Costumes";
+
     /// <summary>Singer names for the high scores (players 1 to 3).</summary>
     public string KaraokePlayer1Name { get; set; } = "Player 1";
     public string KaraokePlayer2Name { get; set; } = "Player 2";

@@ -2,14 +2,18 @@ namespace Singularity.Karaoke.Dance;
 
 /// <summary>A dancer as the stage shows them.</summary>
 /// <param name="LastRatingAgeMs">Since the last judged pose, in song time.</param>
-public sealed record DancerView(bool Present, DanceRating LastRating, double LastRatingAgeMs, double Accuracy);
+/// <param name="LastWasGold">The last judged pose was a gold move.</param>
+public sealed record DancerView(bool Present, DanceRating LastRating, double LastRatingAgeMs, double Accuracy, bool LastWasGold = false);
 
 /// <summary>A singer's dancers and the points they earned the singer so far.</summary>
 public sealed record DanceTeamView(int Lead, int Bonus, IReadOnlyList<DancerView> Dancers);
 
 /// <summary>Everything the dance panel draws for a frame.</summary>
 /// <param name="Upcoming">The next poses, soonest first; a pose stays for a moment after its beat.</param>
-public sealed record DanceView(DancePose Coach, IReadOnlyList<DanceHit> Upcoming, double PositionMs, IReadOnlyList<DanceTeamView> Teams);
+/// <param name="Trailing">The coach a moment ago, for hair and cloth that follow the body.</param>
+/// <param name="BeatPhase">0 on a beat, towards 1 just before the next.</param>
+/// <param name="Style">Picks the costumes (<see cref="DanceRoutine.Style"/>).</param>
+public sealed record DanceView(DancePose Coach, DancePose Trailing, double BeatPhase, int Style, IReadOnlyList<DanceHit> Upcoming, double PositionMs, IReadOnlyList<DanceTeamView> Teams);
 
 /// <summary>
 /// Dancing to one song: follows the line-up, judges every dancer on every pose, and adds up what each singer gets.
@@ -50,7 +54,7 @@ public sealed class DanceSession
     {
         (_routine, _lineup, _endMs) = (routine, lineup, endMs);
         _next = routine.NextIndex(startMs);
-        _total = Math.Max(0, routine.NextIndex(endMs) - _next);
+        _total = routine.Hits.Skip(_next).Take(Math.Max(0, routine.NextIndex(endMs) - _next)).Sum(h => h.Weight);
         _dancers = lineup.Slots.Select(s => new Dancer(s)).ToList();
     }
 
@@ -72,8 +76,8 @@ public sealed class DanceSession
             {
                 var judged = d.Scorer.Judge(hit);
                 d.Last = judged;
-                d.Credit += judged.Credit;
-                d.Judged++;
+                d.Credit += judged.Credit * hit.Weight;
+                d.Judged += hit.Weight;
             }
             _next++;
         }
@@ -89,8 +93,8 @@ public sealed class DanceSession
     {
         var coming = new List<DanceHit>();
         for (int i = _routine.NextIndex(songMs - 400); i < _routine.Hits.Count && _routine.Hits[i].TimeMs < songMs + PreviewMs; i++) coming.Add(_routine.Hits[i]);
-        return new DanceView(_routine.At(songMs), coming, songMs, _dancers.GroupBy(d => d.Slot.Lead)
+        return new DanceView(_routine.At(songMs), _routine.At(songMs - 110), _routine.BeatPhase(songMs), _routine.Style, coming, songMs, _dancers.GroupBy(d => d.Slot.Lead)
             .Select(g => new DanceTeamView(g.Key, BonusOf(g.Key), g.Select(d => new DancerView(d.Slot.IsTaken,
-                d.Last?.Rating ?? DanceRating.Miss, d.Last is { } l ? songMs - l.Hit.TimeMs : double.MaxValue, d.Judged > 0 ? d.Credit / d.Judged : 0)).ToList())).ToList());
+                d.Last?.Rating ?? DanceRating.Miss, d.Last is { } l ? songMs - l.Hit.TimeMs : double.MaxValue, d.Judged > 0 ? d.Credit / d.Judged : 0, d.Last?.Hit.IsGold == true)).ToList())).ToList());
     }
 }

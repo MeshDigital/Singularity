@@ -215,6 +215,8 @@ public class ConfigManager
                 KaraokeDifficulty = config["Karaoke:Difficulty"] is "Easy" or "Hard" ? config["Karaoke:Difficulty"]! : "Medium",
                 KaraokeDancers = int.TryParse(config["Karaoke:Dancers"], out var dancers) ? Math.Clamp(dancers, 0, 3) : 0,
                 KaraokeSingersOutOfView = bool.TryParse(config["Karaoke:SingersOutOfView"], out var outOfView) && outOfView,
+                KaraokeDancerPlace = config["Karaoke:DancerPlace"] is "Behind" or "Panel" ? config["Karaoke:DancerPlace"]! : "Sides",
+                KaraokeDancerLook = config["Karaoke:DancerLook"] is "Neon" or "Shadow" ? config["Karaoke:DancerLook"]! : "Costumes",
                 KaraokePlayer1Name = string.IsNullOrWhiteSpace(config["Karaoke:Player1Name"]) ? "Player 1" : config["Karaoke:Player1Name"]!.Trim(),
                 KaraokePlayer2Name = string.IsNullOrWhiteSpace(config["Karaoke:Player2Name"]) ? "Player 2" : config["Karaoke:Player2Name"]!.Trim(),
                 KaraokePlayer3Name = string.IsNullOrWhiteSpace(config["Karaoke:Player3Name"]) ? "Player 3" : config["Karaoke:Player3Name"]!.Trim(),
@@ -442,6 +444,8 @@ public class ConfigManager
         iniContent.AppendLine($"Difficulty = {config.KaraokeDifficulty}");
         iniContent.AppendLine($"Dancers = {config.KaraokeDancers}");
         iniContent.AppendLine($"SingersOutOfView = {config.KaraokeSingersOutOfView}");
+        iniContent.AppendLine($"DancerPlace = {config.KaraokeDancerPlace}");
+        iniContent.AppendLine($"DancerLook = {config.KaraokeDancerLook}");
         iniContent.AppendLine($"Player1Name = {config.KaraokePlayer1Name}");
         iniContent.AppendLine($"Player2Name = {config.KaraokePlayer2Name}");
         iniContent.AppendLine($"Player3Name = {config.KaraokePlayer3Name}");

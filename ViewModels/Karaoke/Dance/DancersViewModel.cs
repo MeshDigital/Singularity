@@ -39,6 +39,19 @@ public sealed class DancersViewModel : ReactiveObject, IDisposable
         }
     }
 
+    /// <summary>In the order of <see cref="DancerPlace"/>.</summary>
+    public string[] Places { get; } = { "Left and right, over the video", "Large, behind the notes", "In a panel on the right" };
+
+    public int Place { get => (int)_dancers.Place; set { if (value >= 0) _dancers.Place = (DancerPlace)value; } }
+
+    /// <summary>In the order of <see cref="DancerLook"/>.</summary>
+    public string[] Looks { get; } = { "In costume", "Neon", "Shadow" };
+
+    public int Look { get => (int)_dancers.Look; set { if (value >= 0) _dancers.Look = (DancerLook)value; } }
+
+    /// <summary>Record someone's own dance in the next song.</summary>
+    public bool RecordNext { get => _dancers.RecordNext; set => _dancers.RecordNext = value; }
+
     public bool IsOn => _dancers.PerSinger > 0;
 
     /// <summary>What the button says.</summary>
@@ -85,7 +98,7 @@ public sealed class DancersViewModel : ReactiveObject, IDisposable
     /// <summary>The number of singers can change on the Microphone page.</summary>
     public void Refresh()
     {
-        foreach (var name in new[] { nameof(Selected), nameof(IsOn), nameof(ButtonText), nameof(HasLimit), nameof(LimitText), nameof(SensorText), nameof(SingersOutOfView) })
+        foreach (var name in new[] { nameof(Selected), nameof(IsOn), nameof(ButtonText), nameof(HasLimit), nameof(LimitText), nameof(SensorText), nameof(SingersOutOfView), nameof(RecordNext) })
             this.RaisePropertyChanged(name);
     }
 }

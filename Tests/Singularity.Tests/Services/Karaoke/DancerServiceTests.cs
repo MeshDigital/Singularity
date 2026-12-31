@@ -15,10 +15,12 @@ public class DancerServiceTests
         {
             var manager = new ConfigManager(path);
             Assert.Equal(0, new AppConfig().KaraokeDancers);
-            await manager.SaveAsync(new AppConfig { KaraokeDancers = 2, KaraokeSingersOutOfView = true });
+            await manager.SaveAsync(new AppConfig { KaraokeDancers = 2, KaraokeSingersOutOfView = true, KaraokeDancerPlace = "Behind", KaraokeDancerLook = "Neon" });
             var loaded = new ConfigManager(path).Load();
             Assert.Equal(2, loaded.KaraokeDancers);
             Assert.True(loaded.KaraokeSingersOutOfView);
+            using var dancers = new DancerService(loaded, manager, NullLoggerFactory.Instance);
+            Assert.Equal((DancerPlace.Behind, DancerLook.Neon), (dancers.Place, dancers.Look));
         }
         finally
         {

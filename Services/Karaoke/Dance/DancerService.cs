@@ -12,9 +12,15 @@ using Singularity.Services.Audio;
 
 namespace Singularity.Services.Karaoke.Dance;
 
+/// <summary>Where the dancers on screen are: at either side over the video, large behind the notes, or in a panel of their own.</summary>
+public enum DancerPlace { Sides, Behind, Panel }
+
+/// <summary>How the dancers on screen are drawn.</summary>
+public enum DancerLook { Costumes, Neon, Shadow }
+
 /// <summary>What the dance panel shows: the dance, or why there is none yet.</summary>
 /// <param name="Dance">Null while the moves are being made (a second or so at the start of a song).</param>
-public sealed record DanceFrame(DanceView? Dance, BodySourceState Sensor, int PeopleSeen);
+public sealed record DanceFrame(DanceView? Dance, BodySourceState Sensor, int PeopleSeen, DancerPlace Place, DancerLook Look, bool Recording = false);
 
 /// <summary>
 /// Background dancers for the sing screen: the settings, the sensor, and the dance of the song being sung. Self-contained:
@@ -44,9 +50,13 @@ public sealed class DancerService : IDisposable
     private UltraStarSong? _song;
     private bool _menuOpen;
     private int _peopleSeen;
+    private DanceRecorder? _recorder;
+    private readonly string _recordings;
 
-    public DancerService(AppConfig config, ConfigManager configManager, ILoggerFactory loggers)
+    /// <param name="recordingsFolder">Where people's own dances are kept; null for the app's data folder.</param>
+    public DancerService(AppConfig config, ConfigManager configManager, ILoggerFactory loggers, string? recordingsFolder = null)
     {
+        _recordings = recordingsFolder ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Singularity", "dances");
         (_config, _configManager, _loggers) = (config, configManager, loggers);
         _logger = loggers.CreateLogger<DancerService>();
         _linger = new Timer(_ => { lock (_sync) StopIfIdle(); });
@@ -76,6 +86,39 @@ public sealed class DancerService : IDisposable
             _config.KaraokeSingersOutOfView = value;
             _ = _configManager.SaveAsync(_config);
         }
+    }
+
+    /// <summary>Where the dancers on screen are; saved, and changes a song that is on at once.</summary>
+    public DancerPlace Place
+    {
+        get => Enum.TryParse<DancerPlace>(_config.KaraokeDancerPlace, out var place) ? place : DancerPlace.Sides;
+        set
+        {
+            if (value == Place) return;
+            _config.KaraokeDancerPlace = value.ToString();
+            _ = _configManager.SaveAsync(_config);
+        }
+    }
+
+    /// <summary>How the dancers on screen are drawn; saved.</summary>
+    public DancerLook Look
+    {
+        get => Enum.TryParse<DancerLook>(_config.KaraokeDancerLook, out var look) ? look : DancerLook.Costumes;
+        set
+        {
+            if (value == Look) return;
+            _config.KaraokeDancerLook = value.ToString();
+            _ = _configManager.SaveAsync(_config);
+        }
+    }
+
+    /// <summary>The next song records the first person to hold both hands up, instead of judging dancers. For one song.</summary>
+    public bool RecordNext { get; set; }
+
+    private string RecordingOf(UltraStarSong song)
+    {
+        string name = string.Concat($"{song.Artist} - {song.Title}".Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)).Trim(' ', '.');
+        return Path.Combine(_recordings, (name.Length > 120 ? name[..120] : name) + ".dance.json");
     }
 
     public int Singers => MicAssignment.FromConfig(_config).Count;
@@ -137,7 +180,14 @@ public sealed class DancerService : IDisposable
             _peopleSeen = bodies.Count;
             if (_song is null) return;
             _lineup?.Update(bodies, Environment.TickCount64);
-            if (!_paused()) _session?.Add(bodies, _clock());
+            if (_paused()) return;
+            if (_recorder is { } recorder)
+            {
+                if (_lineup?.Slots.FirstOrDefault(s => s.IsTaken) is { } slot && bodies.FirstOrDefault(b => b.Id == slot.BodyId) is { } dancer)
+                    recorder.Add(_clock() - DanceSession.SensorDelayMs, dancer);
+                return;
+            }
+            _session?.Add(bodies, _clock());
         }
     }
 
@@ -160,7 +210,9 @@ public sealed class DancerService : IDisposable
             var wanted = (string.Join(",", leads), perSinger);
             if (_lineup is null || _lineupFor != wanted) (_lineup, _lineupFor) = (new DancerLineup(leads, perSinger), wanted);
             StartSensor();
-            if (_routine is { } known && ReferenceEquals(known.Song, song))
+            _recorder = RecordNext ? new DanceRecorder() : null;
+            RecordNext = false;
+            if (_recorder is null && _routine is { } known && ReferenceEquals(known.Song, song))
             {
                 _session = new DanceSession(known.Routine, _lineup, startMs + 2000, endMs);
                 return true;
@@ -169,6 +221,7 @@ public sealed class DancerService : IDisposable
         _ = Task.Run(() =>
         {
             var routine = MakeRoutine(song, audioPath, endMs);
+            if (Recorded(song) is { } recording) routine = routine.With(recording);
             lock (_sync)
             {
                 if (!ReferenceEquals(_song, song) || _lineup is null) return;
@@ -177,6 +230,41 @@ public sealed class DancerService : IDisposable
             }
         });
         return true;
+    }
+
+    private DanceRecording? Recorded(UltraStarSong song)
+    {
+        try
+        {
+            string path = RecordingOf(song);
+            return File.Exists(path) ? DanceRecording.FromJson(File.ReadAllText(path)) : null;
+        }
+        catch (IOException ex)
+        {
+            _logger.LogWarning(ex, "Dance: couldn't read the recorded dance");
+            return null;
+        }
+    }
+
+    /// <summary>Keeps what was danced, when it is long enough; the routine in memory is out of date then.</summary>
+    private void SaveRecording(UltraStarSong song, DanceRecorder recorder)
+    {
+        if (recorder.Finish() is not { } recording)
+        {
+            _logger.LogInformation("Dance: nothing recorded ({Seconds:0} s)", recorder.LengthMs / 1000);
+            return;
+        }
+        try
+        {
+            Directory.CreateDirectory(_recordings);
+            File.WriteAllText(RecordingOf(song), recording.ToJson(song));
+            _routine = null;
+            _logger.LogInformation("Dance: recorded {Seconds:0} s", (recording.EndMs - recording.StartMs) / 1000);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Dance: couldn't save the recorded dance");
+        }
     }
 
     private DanceRoutine MakeRoutine(UltraStarSong song, string audioPath, double endMs)
@@ -223,8 +311,14 @@ public sealed class DancerService : IDisposable
         lock (_sync)
         {
             if (_song is null) return null;
+            if (_recorder is { } recorder)
+            {
+                // The dancers on screen do what the person does.
+                var live = new DanceView(recorder.Latest, recorder.Latest, _routine?.Routine.BeatPhase(songMs) ?? 0, _routine?.Routine.Style ?? 0, Array.Empty<DanceHit>(), songMs, Array.Empty<DanceTeamView>());
+                return new DanceFrame(live, Sensor, PeopleSeen, Place, Look, Recording: true);
+            }
             if (!_paused()) _session?.Advance(songMs);
-            return new DanceFrame(_session?.View(songMs), Sensor, PeopleSeen);
+            return new DanceFrame(_session?.View(songMs), Sensor, PeopleSeen, Place, Look);
         }
     }
 
@@ -234,7 +328,8 @@ public sealed class DancerService : IDisposable
         lock (_sync)
         {
             if (_song is null) return;
-            (_song, _session) = (null, null);
+            if (_recorder is { } recorder) SaveRecording(_song, recorder);
+            (_song, _session, _recorder) = (null, null, null);
             if (!_menuOpen) _linger.Change(LingerMs, Timeout.Infinite);
         }
     }

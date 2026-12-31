@@ -180,8 +180,17 @@ runtime), each singer can have 1, 2 or 3 background dancers who earn them extra 
 
 - **Join:** stand 2 to 4 metres in front of the Kinect and hold both hands above your head for a second. With several
   singers, player 1's dancers stand on the left as you face the screen, the last player's on the right.
-- **Dance:** copy the coach beside the stage as if it were your mirror image. The coming poses slide towards the ring;
-  be in the pose when it gets there. Your right arm is orange, your left arm blue.
+- **Dance:** copy the dancers on screen as if they were your mirror image; both do the same. The coming poses slide
+  towards the ring; be in the pose when it gets there. Your right glove is orange, your left one blue. The light around
+  the dancers flares up when you hit a pose, in the singer's colour when there are one or two singers.
+- **Gold moves:** up to four times in a song a pose comes up in gold. It counts four times as much.
+- **Your own dance:** tick *Record my own dance in the next song*, start the song, hold both hands up and dance. From
+  then on that is the song's routine, for as much of it as you danced (at least 15 seconds); the dancers on screen move
+  the way you did. Recording again replaces it. Only the angles of your arms, legs and body are kept, in
+  `%APPDATA%\Singularity\dances`; delete the song's file there to get Singularity's own moves back.
+- **On screen:** choose where the dancers are: left and right over the video (the notes and words move in to make room),
+  large behind the notes, or in a panel on the right. And how they look: in costume, neon or shadow. Every song has its
+  own pair out of five crews.
 - **Points:** a singer's dancers together earn up to 1,000 points on top of the 10,000 for singing, shared equally
   between the places, so an empty place earns nothing. Standing still earns next to nothing. The score includes the
   dancers' points; high scores are kept for the singing alone.
@@ -190,7 +199,8 @@ runtime), each singer can have 1, 2 or 3 background dancers who earn them extra 
   have 3 each and three 2 each. Six people side by side need a wide room.
 
 Singularity makes the moves itself for every song, on the song's own beat, and always the same ones for the same song, so
-you can learn a routine. The Kinect's pictures are never read, only where people's joints are, and nothing is stored.
+you can learn a routine. Repeated lines get the same moves, kept for them; fuller music gets livelier moves; and words
+like *heart*, *fly*, *you* or *hands* (also in Dutch, German, French and Spanish) are acted out when they are sung. The Kinect's pictures are never read, only where people's joints are, and nothing is stored unless you record a dance.
 
 ## 4. The projector
 

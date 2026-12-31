@@ -41,6 +41,13 @@ public static class DanceMoves
         Move("Slow wave", MoveEnergy.Calm,
             (0, Stand(150, 125, 150, 185, 8)), (2, Stand(150, 185, 150, 125, -8)), (4, Stand(150, 125, 150, 185, 8)), (6, Stand(150, 185, 150, 125, -8))),
 
+        Move("Moonrise", MoveEnergy.Calm,
+            (0, Wide(45, 20, 45, 20, 6)), (2, Wide(90, 60, 90, 60, -6)), (4, Wide(130, 170, 130, 170, 6)), (6, Wide(90, 60, 90, 60, -6))),
+        Move("Lean and look", MoveEnergy.Calm,
+            (0, StepRight(50, -45, 80, 165, 12)), (2, Stand(50, -45, 50, -45)), (4, StepLeft(80, 165, 50, -45, -12)), (6, Stand(50, -45, 50, -45))),
+        Move("Tide", MoveEnergy.Calm,
+            (0, StepRight(-20, -60, 85, 70, 8)), (2, StepRight(-40, -80, 135, 130, 10)), (4, StepLeft(85, 70, -20, -60, -8)), (6, StepLeft(135, 130, -40, -80, -10))),
+
         Move("Point and pull", MoveEnergy.Medium,
             (0, StepRight(45, -60, 95, 95, 4)), (2, Stand(45, -60, 60, -70)), (4, StepRight(45, -60, 140, 140, 6)), (6, Stand(45, -60, 60, -70))),
         Move("Hips and shoulders", MoveEnergy.Medium,
@@ -52,6 +59,15 @@ public static class DanceMoves
         Move("Night out", MoveEnergy.Medium,
             (0, StepRight(50, -45, 140, 140, 6)), (2, StepRight(50, -45, 35, -65, -4)), (4, StepRight(50, -45, 140, 140, 6)), (6, StepRight(50, -45, 35, -65, -4))),
 
+        Move("Robot", MoveEnergy.Medium,
+            (0, Stand(90, 180, 90, 0)), (2, Stand(90, 0, 90, 180)), (4, Stand(90, 180, 90, 180)), (6, Stand(90, 0, 90, 0))),
+        Move("Brush it off", MoveEnergy.Medium,
+            (0, StepRight(60, -110, 25, 15, -6)), (2, StepRight(100, 80, 25, 15, 4)), (4, StepLeft(25, 15, 60, -110, 6)), (6, StepLeft(25, 15, 100, 80, -4))),
+        Move("Archer", MoveEnergy.Medium,
+            (0, Wide(95, -90, 92, 92, 0)), (2, Wide(120, 120, 60, 60, -8)), (4, Wide(92, 92, 95, -90, 0)), (6, Wide(60, 60, 120, 120, 8))),
+        Move("Box step", MoveEnergy.Medium,
+            (0, StepRight(50, 140, 50, 140, 6)), (2, StepLeft(120, 30, 120, 30, -6)), (4, StepRight(50, 140, 50, 140, 6)), (6, Low(50, -60, 50, -60))),
+
         Move("Raise the roof", MoveEnergy.Lively,
             (0, Low(95, 175, 95, 175)), (1, Wide(155, 175, 155, 175)), (2, Low(95, 175, 95, 175)), (3, Wide(155, 175, 155, 175)),
             (4, Low(95, 175, 95, 175)), (5, Wide(155, 175, 155, 175)), (6, Wide(90, 90, 90, 90))),
@@ -61,6 +77,12 @@ public static class DanceMoves
             (0, StepRight(50, -100, 150, 160, 6)), (2, StepLeft(150, 160, 50, -100, -6)), (4, StepRight(50, -100, 95, 95, 4)), (6, StepLeft(95, 95, 50, -100, -4))),
         Move("Clap above", MoveEnergy.Lively,
             (0, Wide(165, 200, 165, 200)), (2, Wide(90, 90, 90, 90)), (4, Wide(165, 200, 165, 200)), (6, Wide(20, 10, 20, 10))),
+        Move("Big X", MoveEnergy.Lively,
+            (0, Low(30, -80, 30, -80)), (2, Wide(145, 145, 145, 145)), (4, Low(30, -80, 30, -80)), (6, StepRight(40, 40, 150, 150, 8))),
+        Move("Helicopter", MoveEnergy.Lively,
+            (0, StepRight(50, -45, 160, 215, 0)), (2, StepRight(50, -45, 130, 100, 6)), (4, StepLeft(160, 215, 50, -45, 0)), (6, StepLeft(130, 100, 50, -45, -6))),
+        Move("Drop and rise", MoveEnergy.Lively,
+            (0, Low(60, 100, 60, 100)), (2, Low(20, 60, 20, 60)), (4, Stand(160, 175, 160, 175)), (6, Wide(100, 165, 100, 165))),
         Move("Lightning", MoveEnergy.Lively,
             (0, StepRight(45, 45, 140, 140, 8)), (2, StepLeft(140, 140, 45, 45, -8)), (4, Low(90, 175, 90, 175)), (6, Wide(150, 160, 150, 160))),
     };

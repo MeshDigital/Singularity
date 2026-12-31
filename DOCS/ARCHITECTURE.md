@@ -200,7 +200,7 @@ accuracy against the human chart is 0.77 for A, 0.70 for B and 0.61 for "needs c
   the background (held while singing, resumable, keeps the PC awake). `SingAudioEngine` mixes instrumental and
   vocals at the chosen level.
 - **Background dancers.** `Singularity.Karaoke/Dance` is the game (no device code), `Services/Karaoke/Dance` the
-  sensor and the glue, `Views/Avalonia/Karaoke/Dance` the panel beside the stage. The sing screen only calls
+  sensor and the glue, `Views/Avalonia/Karaoke/Dance` what is on screen. The sing screen only calls
   `DancerService.Begin`, `Frame`, `BonusOf` and `End`.
   - *Sensor.* `KinectBodySource` calls the installed Kinect runtime (`Kinect20.dll`) through COM interfaces declared in
     that file: nothing of Microsoft's is shipped or needed to build. Joints only, no pictures. It runs while a song with
@@ -210,7 +210,13 @@ accuracy against the human chart is 0.77 for A, 0.70 for B and 0.61 for "needs c
   - *Moves.* `BeatTracker` finds the beats in the instrumental (tempo from onset autocorrelation at 85-170 a minute, beats
     by dynamic programming), because a chart's #BPM is only a note grid. `DanceRoutine` lays eight-count moves of
     `DanceMoves` on them: seeded by artist and title, the same words get the same move, livelier where the music is
-    fuller. The moves are Singularity's own; none come from a dance game.
+    fuller, a chorus keeps up to two moves for itself. `WordGestures` replaces the arms of a pose where a word that can
+    be shown is sung (two per eight counts at most). The moves are Singularity's own; none come from a dance game.
+  - *Recorded dances.* `DanceRecorder` turns one person's joints into poses seen from the front; `DanceRoutine.With` plays
+    them back as they were danced and judges the pose on every second beat. The AIST++ dance motions were considered
+    and left out: AIST's terms ask for a commercial agreement when their output goes into a product.
+  - *On screen.* `DancerArt` draws the characters as shapes from a pose, so there are no image files and any pose works.
+    `DancePanel` lies over `SingStage` and sets its `SideRoom` (sides), `Behind` (between video and notes) or margin (panel).
   - *Scoring.* `DancerScorer` compares limb directions (independent of height and distance): full within 25 degrees, none
     from 75; half for the best moment within 250 ms, half for being there on the beat; multiplied by how much of the
     movement was really made. `DanceSession` turns it into at most 1,000 points per singer. The thresholds were set with

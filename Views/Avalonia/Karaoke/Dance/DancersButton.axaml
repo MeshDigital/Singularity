@@ -10,11 +10,19 @@
                 <StackPanel Width="340" Spacing="10" Margin="6">
                     <TextBlock Text="Background dancers" FontSize="16" FontWeight="Bold"/>
                     <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" HorizontalAlignment="Stretch"/>
+                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" IsVisible="{Binding IsOn}">
+                        <TextBlock Text="On screen" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Places}" SelectedIndex="{Binding Place}" HorizontalAlignment="Stretch"/>
+                        <TextBlock Grid.Row="1" Text="Look" VerticalAlignment="Center" Margin="0,8,12,0"/>
+                        <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Looks}" SelectedIndex="{Binding Look}" HorizontalAlignment="Stretch" Margin="0,8,0,0"/>
+                    </Grid>
                     <CheckBox Content="The singers stand out of the Kinect's view" IsChecked="{Binding SingersOutOfView}" IsVisible="{Binding IsOn}"/>
+                    <CheckBox Content="Record my own dance in the next song" IsChecked="{Binding RecordNext}" IsVisible="{Binding IsOn}"
+                              ToolTip.Tip="Sing or play the song and dance to it: from then on, that is the song's routine. Recording again replaces it."/>
                     <TextBlock Text="{Binding LimitText}" IsVisible="{Binding HasLimit}" Foreground="#FFB347" FontSize="12" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding SensorText}" IsVisible="{Binding IsOn}" Foreground="#9BD" FontSize="12" TextWrapping="Wrap"/>
                     <TextBlock Foreground="#889" FontSize="12" TextWrapping="Wrap"
-                               Text="Dancers join by holding both hands above their head for a second. Copy the coach on the beat, like in a mirror: a singer's dancers together earn them up to 1,000 extra points. Make room around you."/>
+                               Text="Dancers join by holding both hands above their head for a second. Copy the dancers on the beat, like in a mirror: a singer's dancers together earn them up to 1,000 extra points. Make room around you."/>
                 </StackPanel>
             </Flyout>
         </Button.Flyout>

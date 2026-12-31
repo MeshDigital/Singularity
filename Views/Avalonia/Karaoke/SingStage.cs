@@ -72,6 +72,15 @@ public sealed class SingStage : Control
 
     private bool _attached;
 
+    /// <summary>The share of the width kept free at either side of the notes and words, with the video showing (background dancers).</summary>
+    public double SideRoom { get; set; }
+
+    /// <summary>Draws between the video and the notes, on the whole stage.</summary>
+    public Action<DrawingContext, Size>? Behind { get; set; }
+
+    /// <summary>There is a lane at the top and one at the bottom, instead of one lane.</summary>
+    public bool HasTwoLanes => _frame is { Players: { Count: > 1 } players } && (players.Count == 2 || players.Any(p => p.Voice != players[0].Voice));
+
     /// <summary>Per player: the recent pitch readings (beat, MIDI) for the trail, and the score as shown (counting up).</summary>
     private readonly Dictionary<int, List<(double Beat, double Midi)>> _trails = new();
     private readonly Dictionary<int, double> _shownScores = new();
@@ -186,6 +195,23 @@ public sealed class SingStage : Control
             DrawSongProgress(ctx, s, w, h);
             return;
         }
+        Behind?.Invoke(ctx, new Size(w, h));
+        using (ctx.PushTransform(Matrix.CreateTranslation(w * SideRoom, 0)))
+            DrawSingers(ctx, s, w * (1 - 2 * SideRoom), h, k);
+
+        // Party mode: when the next song comes, brighter in the last ten seconds.
+        if (s.PartyLeftMs is { } left)
+        {
+            int secs = (int)Math.Ceiling(left / 1000);
+            DrawOutlinedText(ctx, $"Party · next song in {secs / 60}:{secs % 60:00}", Math.Max(14, h * 0.022), secs <= 10 ? PartySoon : Dim,
+                new Point(w - 24, 18), alignRight: true, bold: true);
+        }
+
+        DrawSongProgress(ctx, s, w, h);
+    }
+
+    private void DrawSingers(DrawingContext ctx, StageSnapshot s, double w, double h, double k)
+    {
         if (s.Players.Count >= 3)
         {
             // Three singers: the singers of one part share its lane.
@@ -214,16 +240,6 @@ public sealed class SingStage : Control
             DrawPlayer(ctx, s, s.Players[0], new Rect(w * 0.05, h * 0.07, w * 0.90, h * 0.24), lyricsY: h * 0.315, nextY: null, lyricSize, w, h, k, showName: true);
             DrawPlayer(ctx, s, s.Players[1], new Rect(w * 0.05, h * 0.60, w * 0.90, h * 0.24), lyricsY: h * 0.845, nextY: null, lyricSize, w, h, k, showName: true);
         }
-
-        // Party mode: when the next song comes, brighter in the last ten seconds.
-        if (s.PartyLeftMs is { } left)
-        {
-            int secs = (int)Math.Ceiling(left / 1000);
-            DrawOutlinedText(ctx, $"Party · next song in {secs / 60}:{secs % 60:00}", Math.Max(14, h * 0.022), secs <= 10 ? PartySoon : Dim,
-                new Point(w - 24, 18), alignRight: true, bold: true);
-        }
-
-        DrawSongProgress(ctx, s, w, h);
     }
 
     private void DrawPlayer(DrawingContext ctx, StageSnapshot s, PlayerSnapshot p, Rect lane, double lyricsY, double? nextY,
@@ -463,13 +479,21 @@ public sealed class SingStage : Control
     /// <summary>From this long before a line, a "Next line in N" countdown in seconds shows above it.</summary>
     private const double CountdownFromMs = 2500;
 
+    /// <summary>The text size at which a line fits the width; the wanted size when it does already.</summary>
+    private static double Fitting(string line, double size, double w)
+    {
+        double width = Text(line, size, Unsung).WidthIncludingTrailingWhitespace;
+        return width > w * 0.96 ? size * w * 0.96 / width : size;
+    }
+
     private static void DrawLyrics(DrawingContext ctx, double w, LyricsFrame lyrics, double y, double? nextY, double size, Color colour,
         double msPerBeat = 0)
     {
-
+        double nextSize = lyrics.Next is { } coming ? Fitting(coming.Text, size * 0.7, w) : 0;
         var sung = new SolidColorBrush(colour);
         if (lyrics.Current is { } line)
         {
+            size = Fitting(string.Concat(line.Syllables.Select(sy => sy.Text)), size, w);
             var parts = line.Syllables.Select(sy => (sy, Text(sy.Text, size, Unsung))).ToArray();
             double total = parts.Sum(p => p.Item2.WidthIncludingTrailingWhitespace);
             double x = (w - total) / 2;
@@ -512,7 +536,7 @@ public sealed class SingStage : Control
         }
 
         if (nextY is { } ny && lyrics.Next is { } next)
-            DrawOutlinedText(ctx, next.Text, size * 0.7, Dim, new Point(w / 2, ny), center: true);
+            DrawOutlinedText(ctx, next.Text, nextSize, Dim, new Point(w / 2, ny), center: true);
     }
 
     /// <summary>How many beats a line rating stays up.</summary>

@@ -26,11 +26,9 @@
             </Image>
         </Grid>
 
-        <!-- With background dancers, their coach and scores stand beside the stage. -->
-        <Grid ColumnDefinitions="*,Auto">
-            <k:SingStage ClipToBounds="True"/>
-            <dance:DancePanel Name="Dance" Grid.Column="1" IsVisible="{Binding HasDancers}"/>
-        </Grid>
+        <!-- Background dancers lie over the stage, which makes room for them (DancePanel). -->
+        <k:SingStage Name="Stage" ClipToBounds="True"/>
+        <dance:DancePanel Name="Dance" IsVisible="{Binding HasDancers}" IsHitTestVisible="False"/>
 
         <StackPanel Margin="24,16" VerticalAlignment="Top" HorizontalAlignment="Left" IsVisible="{Binding IsOnProjector}">
             <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="Bold"/>

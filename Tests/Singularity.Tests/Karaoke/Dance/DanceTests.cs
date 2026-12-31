@@ -107,6 +107,46 @@ public class DanceTests
     }
 
     [Fact]
+    public void SungWords_AreActedOut_OnTheBeatTheyAreSungOn_AndNeverTwiceInARow()
+    {
+        var notes = new List<UltraStarNote>();
+        for (int line = 0; line < 8; line++)
+        {
+            int at = line * 32;
+            foreach (var s in new[] { "Come", " fly", "~", "ing", " with", " me", " my", " heart" }) { notes.Add(new(NoteType.Regular, at, 3, 60, s)); at += 4; }
+            notes.Add(UltraStarNote.LineBreak(at - 1));
+        }
+        var song = new UltraStarSong { Title = "T", Artist = "A", Bpm = 120, GapMs = 1000, AudioFile = "a.mp3", Voices = new[] { new UltraStarVoice(notes) } };
+        Assert.Equal(new[] { "flying", "me", "my", "heart" }, WordGestures.In(song).Take(4).Select(g => g.Word));
+        var hits = DanceRoutine.Create(song, Beats()).Hits;
+        Assert.Contains(hits, h => h.Word == "flying");
+        Assert.All(hits.Zip(hits.Skip(1)), p => Assert.False(p.First.Word.Length > 0 && p.Second.Word.Length > 0));
+        Assert.All(hits.Where(h => h.Word.Length > 0), h => Assert.Contains(WordGestures.In(song), g => g.Word == h.Word && Math.Abs(g.TimeMs - h.TimeMs) <= 501));
+    }
+
+    [Fact]
+    public void ALongSong_UsesManyMoves_AndKeepsTheChorusApart()
+    {
+        var notes = new List<UltraStarNote>();
+        for (int line = 0; line < 32; line++)
+        {
+            int at = line * 32;
+            string text = line % 8 >= 6 ? "everybody dance tonight" : $"verse {(char)('a' + line)} goes over there";
+            foreach (var w in text.Split(' ')) { notes.Add(new(NoteType.Regular, at, 3, 60, " " + w)); at += 4; }
+            notes.Add(UltraStarNote.LineBreak(at));
+        }
+        foreach (var title in new[] { "One", "Two", "Three" })
+        {
+            var song = new UltraStarSong { Title = title, Artist = "A", Bpm = 120, GapMs = 1000, AudioFile = "a.mp3", Voices = new[] { new UltraStarVoice(notes) } };
+            var blocks = DanceRoutine.Create(song, Enumerable.Range(0, 300).Select(i => i * 500.0).ToArray(), ms => ms % 7000).Hits.GroupBy(h => (int)((h.TimeMs - 1000) / 4000)).ToList();
+            string Name(int block) => blocks.First(b => b.Key == block).First().Move.Replace(" (other side)", "");
+            Assert.True(Enumerable.Range(0, 32).Select(Name).Distinct().Count() >= 9);
+            Assert.All(new[] { 14, 22, 30 }, b => Assert.Equal(Name(6), Name(b)));
+            Assert.DoesNotContain(Name(6), Enumerable.Range(8, 6).Select(Name));
+        }
+    }
+
+    [Fact]
     public void Coach_IsInThePoseOnTheBeat()
     {
         var routine = DanceRoutine.Create(Song(), Beats());
@@ -202,6 +242,52 @@ public class DanceTests
     {
         var routine = DanceRoutine.Create(Song(), Beats());
         Assert.InRange(Bonus(routine, routine.At, places: 2), 480, 500);
+    }
+
+    [Fact]
+    public void GoldMoves_AreFew_FarApart_AndWorthMore()
+    {
+        var routine = DanceRoutine.Create(Song(), Beats());
+        var gold = routine.Hits.Where(h => h.IsGold).ToList();
+        Assert.InRange(gold.Count, 1, 4);
+        Assert.All(gold.Zip(gold.Skip(1)), p => Assert.True(p.Second.TimeMs - p.First.TimeMs >= 25_000));
+        // Standing still at one gold move costs more than at one other pose.
+        int Skipping(DanceHit hit) => Bonus(routine, ms => Math.Abs(ms - hit.TimeMs) < 900 ? DancePose.Rest : routine.At(ms));
+        Assert.True(Skipping(gold[0]) < Skipping(routine.Hits.Last(h => !h.IsGold)) - 15);
+    }
+
+    // ── Someone's own dance ────────────────────────────────────────────────
+
+    private static DanceRecording Record(DanceRoutine danced, double from, double to)
+    {
+        var recorder = new DanceRecorder();
+        for (double ms = from; ms < to; ms += 33.3) recorder.Add(ms, DemoBodySource.BodyIn(danced.At(ms), 1));
+        return recorder.Finish()!;
+    }
+
+    [Fact]
+    public void ARecordedDance_BecomesTheRoutine_WhereItWasDanced()
+    {
+        var made = DanceRoutine.Create(Song(), Beats());
+        var danced = DanceRoutine.Create(Song("Another"), Beats());
+        var recording = DanceRecording.FromJson(Record(danced, 5000, 30_000).ToJson(Song()))!;
+        var routine = made.With(recording);
+        Assert.True(routine.IsRecorded);
+        foreach (double ms in new[] { 9000.0, 15_500, 24_000 })
+            for (int l = 0; l < 4; l++) Assert.InRange(DancePose.AngleBetween(routine.At(ms), danced.At(ms), (Limb)l), 0, 25);
+        Assert.Equal(made.Hits.Where(h => h.TimeMs > 31_000).Select(h => h.Pose), routine.Hits.Where(h => h.TimeMs > 31_000).Select(h => h.Pose));
+        Assert.InRange(Bonus(routine, routine.At), 900, 1000);
+        Assert.InRange(Bonus(routine, _ => DancePose.Rest), 0, 60);
+    }
+
+    [Fact]
+    public void ATooShortRecording_OrABrokenFile_IsNothing()
+    {
+        var recorder = new DanceRecorder();
+        for (double ms = 0; ms < 5000; ms += 33) recorder.Add(ms, DemoBodySource.BodyIn(DancePose.Rest, 1));
+        Assert.Null(recorder.Finish());
+        Assert.Null(DanceRecording.FromJson("{}"));
+        Assert.Null(DanceRecording.FromJson("not json"));
     }
 
     // ── Line-up ────────────────────────────────────────────────────────────
