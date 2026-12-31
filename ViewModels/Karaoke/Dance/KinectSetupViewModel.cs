@@ -21,6 +21,7 @@ public sealed class KinectCheckRow(KinectCheck check)
     public bool HasFix => check.Fix is not null;
     public string? Link => check.Link;
     public bool HasLink => check.Link is not null;
+    public string LinkText => check.Link == KinectCheckup.SoundSettings ? "Open the recording devices" : "Open Microsoft's download page";
     public string Mark => check.Result switch { CheckResult.Good => "✓", CheckResult.Problem => "!", CheckResult.Busy => "…", _ => "–" };
     public string Colour => check.Result switch { CheckResult.Good => "#5BDB98", CheckResult.Problem => "#FFB95C", CheckResult.Busy => "#7CC4FF", _ => "#9A92A8" };
 }
@@ -36,7 +37,8 @@ public sealed class KinectSetupViewModel : ReactiveObject, IDisposable
     private DispatcherTimer? _refresh;
     private KinectFacts? _facts;
     private bool _reading;
-    private int _ticks;
+    private int _ticks, _dropouts;
+    private bool _wasWatching;
     private IReadOnlyList<KinectCheck> _checks = Array.Empty<KinectCheck>();
 
     public KinectSetupViewModel(DancerService dancers) : this(dancers, KinectHardware.Read) { }
@@ -47,7 +49,8 @@ public sealed class KinectSetupViewModel : ReactiveObject, IDisposable
         ToggleCommand = new RelayCommand(() => { if (IsRunning) Stop(); else Start(); });
         OpenLinkCommand = new RelayCommand<string>(url =>
         {
-            if (url is not null) Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            if (url == KinectCheckup.SoundSettings) Process.Start("control.exe", "mmsys.cpl,,1");
+            else if (url is not null) Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
         });
     }
 
@@ -70,7 +73,7 @@ public sealed class KinectSetupViewModel : ReactiveObject, IDisposable
         _dancers.SetSetupOpen(true);
         _refresh = new DispatcherTimer(TimeSpan.FromMilliseconds(66), DispatcherPriority.Background, (_, _) => Tick());
         _refresh.Start();
-        _ticks = 0;
+        (_ticks, _dropouts, _wasWatching) = (0, 0, false);
         Tick();
         this.RaisePropertyChanged(nameof(IsRunning));
         this.RaisePropertyChanged(nameof(ToggleText));
@@ -89,6 +92,9 @@ public sealed class KinectSetupViewModel : ReactiveObject, IDisposable
 
     private void Tick()
     {
+        bool watching = _dancers.Sensor == BodySourceState.Watching;
+        if (_wasWatching && !watching) _dropouts++;
+        _wasWatching = watching;
         People = _dancers.People;
         this.RaisePropertyChanged(nameof(People));
         if (_ticks++ % 8 != 0) return;       // the text twice a second
@@ -114,7 +120,7 @@ public sealed class KinectSetupViewModel : ReactiveObject, IDisposable
     private void Show()
     {
         if (_facts is null) return;
-        var checks = KinectCheckup.Evaluate(_facts, _dancers.Sensor, _dancers.FramesPerSecond, _dancers.PeopleSeen);
+        var checks = KinectCheckup.Evaluate(_facts, _dancers.Sensor, _dancers.FramesPerSecond, _dancers.PeopleSeen, _dropouts);
         if (checks.SequenceEqual(_checks)) return; // or buttons would be replaced while they are clicked
         _checks = checks;
         Rows = checks.Select(c => new KinectCheckRow(c)).ToList();

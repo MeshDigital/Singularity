@@ -30,5 +30,15 @@ public class KinectCheckupTests
     }
 
     [Fact]
+    public void AKinectThatKeepsStopping_PointsAtTheMicrophonesEnhancements()
+    {
+        foreach (var state in new[] { BodySourceState.Watching, BodySourceState.Starting })
+        {
+            var check = KinectCheckup.Evaluate(Fine, state, 30, 1, dropouts: 2)[^1];
+            Assert.Equal((CheckResult.Problem, KinectCheckup.SoundSettings), (check.Result, check.Link));
+        }
+    }
+
+    [Fact]
     public void ReadingTheHardware_NeverThrows() => Assert.NotNull(KinectHardware.Read());
 }

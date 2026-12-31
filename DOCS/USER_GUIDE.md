@@ -72,6 +72,9 @@ Each song then goes through these steps, which you can follow on **Add songs** a
 
 Songs are made one at a time, and the AI pauses while someone is singing so the game keeps the GPU.
 
+Unfinished songs go on by themselves the next time Singularity starts. When there are more than 10, they wait instead:
+**Make them now** on *Add songs* starts them. New songs you add are made as usual.
+
 **Other ways in:**
 
 - **Every download becomes a karaoke song** (on by default): songs downloaded from Search or elsewhere are made into
@@ -281,6 +284,7 @@ profiles).
 | No AI charts, no vocal removal | Settings → System shows whether the AI worker is installed; **Set up AI worker…** there installs it (several GB) |
 | No music videos | Settings → System shows whether yt-dlp is installed; *Find the music video* must be on |
 | "No Kinect found" | The Kinect needs its own power supply and a USB 3 port, and takes up to 10 seconds to wake up. *Check the Kinect* on the Microphone page says what is wrong |
+| The Kinect stops every few seconds | Windows' audio enhancements on the Kinect's microphone: in the recording devices, open *Microphone Array (Xbox NUI Sensor)*, *Advanced*, and untick *Enable audio enhancements* |
 | A dancer keeps losing their place | Stand further back and apart: someone hidden behind another dancer isn't seen |
 | The video is dimmed | It's a different version of the song (another edit, a long intro), so it plays as a backdrop instead of in sync |
 | A Spotify link isn't recognised | Connect Spotify in Settings, or paste the songs as `Artist - Title` |

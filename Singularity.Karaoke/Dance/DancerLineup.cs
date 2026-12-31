@@ -45,6 +45,7 @@ public sealed class DancerLineup
     private readonly Dictionary<ulong, double> _handsUpSince = new();
 
     private readonly SingerSpotter _singers;
+    private double? _lastMs;
 
     /// <param name="leads">The singers by player number, in the order they are on screen.</param>
     /// <param name="singers">Who was already seen to be a singer.</param>
@@ -67,6 +68,13 @@ public sealed class DancerLineup
     /// <summary>Follows everyone in view at a moment of a steady clock (not the song's, which can jump).</summary>
     public void Update(IReadOnlyList<Body> bodies, double nowMs)
     {
+        if (_lastMs is { } last && nowMs - last > 500)
+        {
+            // The sensor itself was away for a moment: nobody left, so that time doesn't count.
+            foreach (var slot in Slots) slot.LastSeenMs += nowMs - last;
+            _handsUpSince.Clear();
+        }
+        _lastMs = nowMs;
         _singers.Update(bodies, nowMs, id => Slots.Any(s => s.BodyId == id));
         foreach (var slot in Slots)
         {

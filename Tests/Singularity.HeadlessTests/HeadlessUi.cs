@@ -105,6 +105,7 @@ public sealed class HeadlessUi
         services.AddSingleton(new Singularity.Karaoke.Party.SongRequests(Path.Combine(root, "song-requests.json")));
         services.AddSingleton(sp => new HighScoreStore(sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<HighScoreStore>>(), Path.Combine(root, "highscores.json")));
         services.AddSingleton(new StemStore(Path.Combine(root, "stems")));
+        services.AddSingleton(sp => ActivatorUtilities.CreateInstance<Singularity.Services.Karaoke.Ingest.KaraokeIngestService>(sp, Path.Combine(root, "ingest-pending.json")));
         Services = services.BuildServiceProvider();
         typeof(App).GetProperty(nameof(App.Services))!.SetValue(Application.Current, Services);
         WaitFor(Services.GetRequiredService<DatabaseService>().InitAsync());

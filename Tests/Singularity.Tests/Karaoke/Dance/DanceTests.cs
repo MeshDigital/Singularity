@@ -342,6 +342,15 @@ public class DanceTests
     }
 
     [Fact]
+    public void WhenTheSensorItselfStopsForAMoment_DancersKeepTheirPlace()
+    {
+        var lineup = new DancerLineup(new[] { 1 }, 1);
+        Hold(lineup, 0, 1000, Person(5, 0, up: true));
+        Hold(lineup, 7000, 7100, Person(8, 0.1f)); // six seconds without a single frame, then new numbers
+        Assert.Equal(8ul, lineup.Slots[0].BodyId);
+    }
+
+    [Fact]
     public void ABodyWithHandsAtRest_IsNotRaisingThem()
     {
         Assert.False(Person(1, 0).HandsUp);
