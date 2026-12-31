@@ -39,10 +39,10 @@ public sealed class KinectInstaller(SetupDownloader downloader)
         {
             var driver = await FetchAsync(work, progress, ct).ConfigureAwait(false);
             progress.Report(new SetupProgress("Say yes to Windows' question", Bytes, Bytes));
-            // What "Install" in the file's right-click menu runs.
-            using var process = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "InfDefaultInstall.exe"))
+            // Hands the driver to Windows as "Install" in the file's right-click menu does, without a box to click away.
+            using var process = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "pnputil.exe"))
             {
-                Arguments = $"\"{driver}\"", UseShellExecute = true, Verb = "runas",
+                Arguments = $"/add-driver \"{driver}\" /install", UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden,
             });
             if (process is not null) await process.WaitForExitAsync(ct).ConfigureAwait(false);
             if (!IsDriverStored) throw new SetupException("Windows didn't install the Kinect software. Try again, or follow the steps on Microsoft's page.");
