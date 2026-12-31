@@ -79,7 +79,6 @@
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
-    <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.23.0" />
     <PackageReference Include="NAudio" Version="2.2.1" />
     <PackageReference Include="NWaves" Version="0.9.6" />
     <PackageReference Include="QRCoder" Version="1.8.0" />
@@ -180,13 +179,8 @@
     <Content Remove="Tools\**\*.cs" />
     <!-- A dev tool with its own build output, not something the app ships. -->
     <Content Remove="Tools\ChartBench\**" />
-    <!-- Only the Demucs stem model is used at runtime; any other files a fetch left in the
-         (git-ignored) models folder are not shipped. -->
+    <!-- Model files left in the (git-ignored) models folder are not shipped. -->
     <Content Remove="Tools\Essentia\models\**" />
-    <Content Include="Tools\Essentia\models\demucs-4s.onnx" Condition="Exists('Tools\Essentia\models\demucs-4s.onnx')">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
     <Content Remove="Data\**\*.cs" />
   </ItemGroup>
 

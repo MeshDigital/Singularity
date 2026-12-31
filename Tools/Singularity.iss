@@ -56,7 +56,7 @@ Name: "mediatools"; Description: "Install yt-dlp and FFmpeg with winget (for mus
 
 [Files]
 ; Everything dotnet publish produced, recursively — Singularity.exe, appsettings.json, Data/, Tools/,
-; LatoFont/, onnx runtime natives, icons — all of it, preserving folder structure exactly.
+; LatoFont/, icons — all of it, preserving folder structure exactly.
 Source: "..\artifacts\alpha\win-x64\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]

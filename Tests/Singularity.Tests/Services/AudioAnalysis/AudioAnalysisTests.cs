@@ -5,7 +5,6 @@ using Xunit;
 using Singularity.Data.Entities;
 using Singularity.Data.Essentia;
 using Singularity.Services.Audio;
-using Singularity.Services.Audio.Separation;
 using Singularity.Services.AudioAnalysis;
 
 namespace Singularity.Tests.Services.AudioAnalysis
@@ -100,39 +99,5 @@ namespace Singularity.Tests.Services.AudioAnalysis
                     KeyKrumhansl = new KeyData { Key = "X", Scale = "major", Strength = 0.0f },
                 }
             };
-    }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // DemucsModelManager tests (Issue 3.1 / #28)
-    // ─────────────────────────────────────────────────────────────────────────
-
-    public class DemucsModelManagerTests
-    {
-        [Fact]
-        public void ModelTag_WhenMissing_ReturnsPlaceholder()
-        {
-            var mgr = new DemucsModelManager(customModelPath: "/nonexistent/path/demucs.onnx");
-            Assert.StartsWith("demucs-4s-missing", mgr.ModelTag);
-        }
-
-        [Fact]
-        public void IsAvailable_WhenMissing_ReturnsFalse()
-        {
-            var mgr = new DemucsModelManager(customModelPath: "/nonexistent/path/demucs.onnx");
-            Assert.False(mgr.IsAvailable);
-        }
-
-        [Fact]
-        public void ModelFileName_IsCorrect()
-        {
-            Assert.Equal("demucs-4s.onnx", DemucsModelManager.ModelFileName);
-        }
-
-        [Fact]
-        public void GetUserModelDirectory_ReturnsExistingDirectory()
-        {
-            string dir = DemucsModelManager.GetUserModelDirectory();
-            Assert.True(System.IO.Directory.Exists(dir));
-        }
     }
 }
