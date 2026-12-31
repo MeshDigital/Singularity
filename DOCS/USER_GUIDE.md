@@ -23,7 +23,7 @@ Then open **Settings** and work through the cards from the top.
 | Account | What it's for | Without it |
 |---|---|---|
 | **Soulseek** | Downloading songs | You can only use songs you already have, or audio files on your PC |
-| **Spotify** | Adding songs from Spotify links | Paste songs as `Artist - Title` instead |
+| **Spotify** (optional) | Your private playlists | Public Spotify songs, albums and playlists work from their link, no login needed |
 | **USDB** ([usdb.animux.de](https://usdb.animux.de)) | Charts made by people, used before the AI makes one | Every new song gets an AI chart |
 
 Enter the Soulseek username and press **Connect**; it asks for the password the first time. Tick *Connect when
@@ -56,7 +56,8 @@ them off in the Windows sound settings.
 Open **Add songs** and paste one of:
 
 - a Spotify **song** link: becomes a single song in your library;
-- a Spotify **album** or **playlist** link: every song in it;
+- a Spotify **album** or **playlist** link: every song in it (a playlist must be public; without a login Spotify shows
+  only its first 100 songs);
 - a **YouTube** link: the sound and the video both come from that video, without Soulseek;
 - songs as text, one per line: `Queen - Bohemian Rhapsody`.
 
@@ -292,7 +293,7 @@ profiles).
 | The Kinect stops every few seconds | Windows' audio enhancements on the Kinect's microphone: in the recording devices, open *Microphone Array (Xbox NUI Sensor)*, *Advanced*, and untick *Enable audio enhancements* |
 | A dancer keeps losing their place | Stand further back and apart: someone hidden behind another dancer isn't seen |
 | The video is dimmed | It's a different version of the song (another edit, a long intro), so it plays as a backdrop instead of in sync |
-| A Spotify link isn't recognised | Connect Spotify in Settings, or paste the songs as `Artist - Title` |
+| A Spotify link can't be read | Make the playlist public (playlists Spotify made just for you can't be read), or paste the songs as `Artist - Title` |
 | The window closed but Singularity still runs | Closing hides it to the tray (downloads carry on); use the tray icon's **Exit** to quit |
 
 ## 7. Where things are kept

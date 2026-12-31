@@ -123,7 +123,7 @@ Optional, for the full experience:
 | For | You need |
 |---|---|
 | Downloading songs | A Soulseek account (Settings → Accounts) |
-| Spotify links | A Spotify developer app (client id and secret) or a Spotify login |
+| Spotify links | Nothing: public songs, albums and playlists need no login or app ID |
 | Community charts | A [USDB](https://usdb.animux.de) account (Settings → Accounts) |
 | AI charts and vocal removal | The Python inference worker: the setup page at the first start (later: Settings → System → **Check and install…**), or `inference/setup.ps1` (Python 3.11, an NVIDIA GPU with 8 GB recommended); see [inference/README.md](inference/README.md) |
 | Music videos | [yt-dlp](https://github.com/yt-dlp/yt-dlp) and FFmpeg: the same setup page, or `winget install yt-dlp.yt-dlp` |

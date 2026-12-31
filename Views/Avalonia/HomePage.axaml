@@ -204,7 +204,7 @@
                                     <StackPanel Grid.Column="1" Spacing="1" HorizontalAlignment="Right">
                                         <TextBlock Text="Spotify" FontSize="10" Foreground="#808080" HorizontalAlignment="Right"/>
                                         <TextBlock Text="ACTIVE" IsVisible="{Binding IsSpotifyConnected}" FontSize="12" FontWeight="Bold" Foreground="#1DB954"/>
-                                        <TextBlock Text="OFFLINE" IsVisible="{Binding !IsSpotifyConnected}" FontSize="12" FontWeight="Bold" Foreground="#FF5252"/>
+                                        <TextBlock Text="PUBLIC LINKS" IsVisible="{Binding !IsSpotifyConnected}" FontSize="12" FontWeight="Bold" Foreground="#808080"/>
                                     </StackPanel>
                                 </Grid>
 

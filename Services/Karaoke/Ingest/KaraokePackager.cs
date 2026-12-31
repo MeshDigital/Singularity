@@ -307,7 +307,7 @@ public sealed class KaraokePackager
             }
 
             string? cover = null;
-            if (source.CoverUrl is { Length: > 0 } coverUrl)
+            if ((source.CoverUrl is { Length: > 0 } known ? known : await SpotifyCoverUrlAsync(source.TrackId, ct)) is { } coverUrl)
             {
                 try
                 {
@@ -419,6 +419,25 @@ public sealed class KaraokePackager
                 try { await videoDownload; } catch (Exception) { /* cancelled */ }
             }
             TryDelete(staging);
+        }
+    }
+
+    /// <summary>The song's cover from Spotify's public preview (oEmbed): a playlist's public page doesn't carry its songs' covers.</summary>
+    private async Task<string?> SpotifyCoverUrlAsync(string? trackId, CancellationToken ct)
+    {
+        const string prefix = "spotify:track:";
+        if (trackId?.StartsWith(prefix, StringComparison.Ordinal) != true) return null;
+        try
+        {
+            var json = await _media.DownloadAsync($"https://open.spotify.com/oembed?url=https://open.spotify.com/track/{trackId[prefix.Length..]}", ct);
+            if (json is not { Length: > 0 }) return null;
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            return doc.RootElement.TryGetProperty("thumbnail_url", out var url) ? url.GetString() : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            _logger.LogDebug(ex, "Ingest: no cover from Spotify for {TrackId}", trackId);
+            return null;
         }
     }
 
