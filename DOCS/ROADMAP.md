@@ -85,7 +85,8 @@ Done after 0.1.0-alpha:
 
 Still open:
 
-- [ ] **Licence file** (needs the owner's choice), and later a code-signing certificate so SmartScreen doesn't warn.
+- [x] **Licence file**: GPL-3.0.
+- [ ] A code-signing certificate, so SmartScreen doesn't warn.
 
 ### Integrations (days each)
 
@@ -123,9 +124,6 @@ Still open:
 - **Party modes**: teams, rounds, duel, blind, until-5000.
 
 ### Known issues
-
-- When a download is slow, the download center starts the same file from a second peer as a backup; both can write to
-  the same `.part` file for a moment ("being used by another process" in the log). The file finishes correctly.
 
 - The default song folder `D:\KARAOKE\songs` is a fixed guess; other machines choose theirs in Settings.
 - Songs queued from "Make karaoke songs from my downloads" before 0.1.0-alpha weren't saved; click it again once.
