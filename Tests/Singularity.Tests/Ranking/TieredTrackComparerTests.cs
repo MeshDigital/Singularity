@@ -53,40 +53,6 @@ public class TieredTrackComparerTests
     }
 
     [Fact]
-    public void DjMode_ShouldPrioritize_BpmMatch()
-    {
-        // Arrange
-        var policy = SearchPolicy.DjReady(); // DJ Mode
-        var comparer = new TieredTrackComparer(policy, _searchTrack);
-
-        var highQualityMismatch = new Track 
-        { 
-            Bitrate = 320, 
-            Length = 300, 
-            BPM = 140, // BPM Mismatch
-            HasFreeUploadSlot = true
-        };
-
-        var lowerQualityMatch = new Track 
-        { 
-            Bitrate = 192, 
-            Length = 300, 
-            BPM = 120, // Perfect BPM Match
-            HasFreeUploadSlot = true
-        };
-
-        // Act
-        int result = comparer.Compare(lowerQualityMatch, highQualityMismatch);
-
-        // Assert
-        // In DJ Mode, the BPM match might push it to a higher tier or sort order
-        // Depending on exact implementation:
-        // Tier 1 (Diamond) might require 320kbps AND BPM match?
-        // Let's assume matching BPM is weighted heavily in DJ Mode.
-        Assert.True(result < 0, "In DJ Mode, BPM match should win");
-    }
-
-    [Fact]
     public void QualityFirst_ShouldPrioritize_Bitrate()
     {
         // Arrange

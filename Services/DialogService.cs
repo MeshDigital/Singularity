@@ -302,4 +302,47 @@ public class DialogService : IDialogService
                 await dialog.ShowDialog(owner);
         });
     }
+
+    public async Task ShowFeedbackDialogAsync()
+    {
+        await Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            var services = (Application.Current as App)?.Services;
+            var owner = GetOwnerWindow();
+            if (services?.GetService(typeof(Diagnostics.FeedbackReportService)) is not Diagnostics.FeedbackReportService reports || owner is null)
+            {
+                Serilog.Log.Error("Send feedback isn't available: there is no main window or report service");
+                return;
+            }
+            var logger = services.GetService(typeof(Microsoft.Extensions.Logging.ILogger<ViewModels.Diagnostics.FeedbackDialogViewModel>)) as Microsoft.Extensions.Logging.ILogger
+                ?? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+            if (!owner.IsVisible) owner.Show(); // from the error list while the window is hidden
+
+            // Before the dialog opens, so the picture shows the problem rather than the dialog.
+            var screenshot = CaptureWindowPng(owner);
+            using var vm = new ViewModels.Diagnostics.FeedbackDialogViewModel(reports, logger, screenshot);
+            await new Views.Avalonia.Dialogs.FeedbackDialog(vm).ShowDialog(owner);
+        });
+    }
+
+    private static byte[]? CaptureWindowPng(Window window)
+    {
+        try
+        {
+            var scaling = window.RenderScaling;
+            var size = new PixelSize(
+                Math.Max(1, (int)(window.Bounds.Width * scaling)),
+                Math.Max(1, (int)(window.Bounds.Height * scaling)));
+            using var bitmap = new Avalonia.Media.Imaging.RenderTargetBitmap(size, new Vector(96 * scaling, 96 * scaling));
+            bitmap.Render(window);
+            using var stream = new System.IO.MemoryStream();
+            bitmap.Save(stream);
+            return stream.ToArray();
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "Send feedback: couldn't screenshot the main window; continuing without one");
+            return null;
+        }
+    }
 }

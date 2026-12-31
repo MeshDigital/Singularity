@@ -297,6 +297,11 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
 
         // Keep UI visibility state consistent with persisted soft-clear flag.
         IsClearedFromDownloadCenter = Model.IsClearedFromDownloadCenter;
+        if (!string.IsNullOrWhiteSpace(model.ChosenSource?.Username))
+        {
+            PeerName = model.ChosenSource.Username;
+            LastPeerName = model.ChosenSource.Username;
+        }
 
         // Initialize Commands
         PlayCommand = ReactiveCommand.Create(PlayTrack, this.WhenAnyValue(x => x.IsCompleted));
@@ -357,6 +362,16 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
             await _downloadManager.HardRetryTrack(GlobalId),
             this.WhenAnyValue(x => x.IsFailed, x => x.IsStalled, (f, s) => f || s));
 
+        // Plan S13: only other formats were found and the profile takes only lossless: offer the MP3 for this track.
+        GetMp3Command = ReactiveCommand.CreateFromTask(
+            async () => { await _downloadManager.GetTheMp3Async(GlobalId); },
+            this.WhenAnyValue(x => x.State, x => x.FailureEnum, (_, _) => CanGetMp3));
+
+        // Plan S12: leave this peer's queue; the next saved source, or a new search, takes over.
+        TryAnotherSourceCommand = ReactiveCommand.Create(
+            () => { _downloadManager.TryAnotherSource(GlobalId); },
+            this.WhenAnyValue(x => x.State, s => s == PlaylistTrackState.Queued));
+
         ForceStartCommand = ReactiveCommand.CreateFromTask(async () => 
             await _downloadManager.ForceStartTrack(GlobalId),
             this.WhenAnyValue(x => x.State, s => s == PlaylistTrackState.Pending || s == PlaylistTrackState.Stalled || s == PlaylistTrackState.Paused));
@@ -373,7 +388,10 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
             this.WhenAnyValue(x => x.IsFailed));
             
         // Subscribe to Events with Rx Scheduler for Thread Safety
+        // Filtered before ObserveOn: every row sees every event, so without it each state change
+        // queued one UI-thread job per row in the list.
         _eventBus.GetEvent<TrackStateChangedEvent>()
+            .Where(e => IsSameTrackId(e.TrackGlobalId))
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(OnStateChanged)
             .DisposeWith(_disposables);
@@ -381,11 +399,13 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
         _eventBus.GetEvent<TrackProgressChangedEvent>()
             .Where(e => IsSameTrackId(e.TrackGlobalId))
             .Sample(TimeSpan.FromMilliseconds(250)) // Throttle: ~4 events/sec to prevent UI thread starvation
+            .Timestamp() // before ObserveOn: a busy UI thread handles several at once, and the speed needs when they came
             .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(OnProgressChanged)
+            .Subscribe(e => OnProgressChanged(e.Value, e.Timestamp.UtcDateTime))
             .DisposeWith(_disposables);
 
         _eventBus.GetEvent<TrackMetadataUpdatedEvent>()
+            .Where(e => IsSameTrackId(e.TrackGlobalId))
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(OnMetadataUpdated)
             .DisposeWith(_disposables);
@@ -429,9 +449,20 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
             .ObserveOn(RxApp.MainThreadScheduler)
             .Subscribe(e =>
             {
+                if (!string.IsNullOrWhiteSpace(e.PeerUsername))
+                {
+                    PeerName = e.PeerUsername;
+                    LastPeerName = e.PeerUsername;
+                }
                 RemoteQueuePosition = e.Position;
                 this.RaisePropertyChanged(nameof(StatusText));
             })
+            .DisposeWith(_disposables);
+
+        _eventBus.GetEvent<TrackSearchSentEvent>()
+            .Where(e => IsSameTrackId(e.TrackHash))
+            .ObserveOn(RxApp.MainThreadScheduler)
+            .Subscribe(_ => SearchSent = true)
             .DisposeWith(_disposables);
 
         // Fix: Subscribe to granular search status events for live console updates
@@ -445,9 +476,11 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
          _lastProgressTime = DateTime.MinValue;
 
          // Initialize Ghost Stall Timer (active UI polling for inactive downloads)
-         // Checks every second if an active download has stalled
-         _ghostStallTimer = new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, GhostStallCheck_Tick);
-         _ghostStallTimer.Start();
+         // Checks every second if an active download has stalled. Runs only while this row is
+         // downloading (see State): a list of a few thousand finished rows must not tick at all.
+         _ghostStallTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
+         _ghostStallTimer.Tick += GhostStallCheck_Tick;
+         if (_state == PlaylistTrackState.Downloading) _ghostStallTimer.Start();
          Disposable.Create(() => _ghostStallTimer.Stop()).DisposeWith(_disposables);
 
          // Phase 0: Load artwork via Proxy
@@ -616,9 +649,25 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
             {
                 var previousState = _state;
                 this.RaiseAndSetIfChanged(ref _state, value);
+                QueuedSince = value == PlaylistTrackState.Queued ? QueuedSince ?? DateTime.UtcNow : null;
+
+                if (value == PlaylistTrackState.Downloading)
+                {
+                    // The silence that counts as a stall starts now, not when the row was created.
+                    LastActivity = DateTime.UtcNow;
+                    _bytesReceived = 0;
+                    _lastProgressTime = DateTime.MinValue;
+                    _ghostStallTimer.Start();
+                }
+                else if (previousState == PlaylistTrackState.Downloading)
+                {
+                    _ghostStallTimer.Stop();
+                    ResetSpeed();
+                }
 
                 if (value == PlaylistTrackState.Searching)
                 {
+                    SearchSent = false;
                     EnsureSearchStarted();
                 }
                 else if (previousState == PlaylistTrackState.Searching && value != PlaylistTrackState.Searching)
@@ -749,6 +798,10 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
 
     // Phase 11: Specific activity flags
     public bool IsSearching => State == PlaylistTrackState.Searching;
+
+    private bool _searchSent;
+    /// <summary>This track's search has gone out. Until then it waits its turn: searches go out one at a time.</summary>
+    public bool SearchSent { get => _searchSent; private set => this.RaiseAndSetIfChanged(ref _searchSent, value); }
     public bool IsDownloading => State == PlaylistTrackState.Downloading;
     
     // Phase 11.1: UI Helper flags
@@ -1392,6 +1445,19 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
     public ICommand RemoveFromQueueCommand { get; }
     public ICommand RetryCommand { get; }
     public ICommand ForceStartCommand { get; }
+    public ICommand TryAnotherSourceCommand { get; }
+    public ICommand GetMp3Command { get; }
+
+    /// <summary>
+    /// Offer "Get the MP3": the search found only other formats, and the profile takes only lossless, so it
+    /// would never try MP3 by itself (plan decision 3).
+    /// </summary>
+    public bool CanGetMp3 => State == PlaylistTrackState.Failed
+        && FailureEnum == DownloadFailureReason.AllResultsRejectedFormat
+        && !SearchQualityProfiles.AllowsMp3(_config);
+
+    /// <summary>When this track entered a peer's queue, for "Waiting · place N · M min".</summary>
+    public DateTime? QueuedSince { get; private set; }
     public ICommand ForceDownloadIgnoreGuardsCommand { get; }
     public ICommand SearchAgainCommand { get; }
     public ICommand FilterByVibeCommand { get; }
@@ -1412,16 +1478,36 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
     private long _totalBytes;
     private long _bytesReceived;
     private double _currentSpeed;
+    private const double ShortestSpeedSample = 0.1; // seconds
     private DateTime _lastProgressTime;
+    private long _speedFromBytes;
     public DateTime LastActivity { get; private set; } = DateTime.UtcNow;
 
     // Speed history ring-buffer: last 30 samples for sparkline display
-    private readonly double[] _speedHistory = new double[30];
-    private int _speedHistoryIndex;
-    /// <summary>Most-recent speed samples, oldest-first, 30 slots at ~1-2s intervals.</summary>
+    private const int SpeedHistoryLength = 30;
+    private readonly Queue<double> _speedSamples = new(SpeedHistoryLength);
+    private IReadOnlyList<double> _speedHistory = Array.Empty<double>();
+    /// <summary>The last 30 speed samples, oldest first. A new list per sample, so a bound chart redraws.</summary>
     public IReadOnlyList<double> SpeedHistory => _speedHistory;
 
     public double CurrentSpeedBytes => _currentSpeed;
+
+    /// <summary>Size of the file being sent, 0 while the peer hasn't said.</summary>
+    public long TotalBytes => _totalBytes;
+    public long BytesReceived => _bytesReceived;
+
+    /// <summary>Time left for this transfer at its current speed. Null when that can't be said.</summary>
+    public TimeSpan? TransferTimeLeft => IsDownloading && _currentSpeed >= 1024 && _totalBytes > _bytesReceived
+        ? TimeSpan.FromSeconds((_totalBytes - _bytesReceived) / _currentSpeed)
+        : null;
+
+    /// <summary>Who sent (or last tried to send) the file. Unlike <see cref="PeerName"/> it stays after the transfer.</summary>
+    public string? LastPeerName { get; private set; }
+
+    public int BitDepth => ParsedBitDepth;
+    public int SampleRateHz => ParsedSampleRateHz;
+    public bool UsedMp3Fallback => _searchUsedMp3Fallback;
+    public bool WasSearched => _searchStartedAtUtc.HasValue;
 
     public string SpeedDisplay => _currentSpeed > 1024 * 1024 
         ? $"{_currentSpeed / 1024 / 1024:F1} MB/s" 
@@ -1446,6 +1532,14 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
     }
     
     private readonly DispatcherTimer _ghostStallTimer;
+
+    private void ResetSpeed()
+    {
+        _currentSpeed = 0;
+        DownloadSpeed = 0;
+        this.RaisePropertyChanged(nameof(SpeedDisplay));
+        this.RaisePropertyChanged(nameof(CurrentSpeedBytes));
+    }
 
     private void GhostStallCheck_Tick(object? sender, EventArgs e)
     {
@@ -1477,7 +1571,7 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
                 var secondsSince = (DateTime.UtcNow - LastActivity).TotalSeconds;
                 if (secondsSince > 5)
                 {
-                    DownloadSpeed = 0; // Decay speed display
+                    ResetSpeed();
                     // Next tick will catch the stall counter if it persists
                 }
             }
@@ -1533,7 +1627,6 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
         if (e.State == PlaylistTrackState.Completed)
         {
             Progress = 100;
-            _currentSpeed = 0;
             this.RaisePropertyChanged(nameof(StatusText));
             this.RaisePropertyChanged(nameof(SpeedDisplay));
             this.RaisePropertyChanged(nameof(TechnicalSummary));
@@ -1543,14 +1636,33 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
             this.RaisePropertyChanged(nameof(HasShieldSanitized));
         }
         
-        // Capture Peer Name if provided in the event or available from manager
-        if (e.State == PlaylistTrackState.Downloading)
+        // Capture Peer Name across downloading and waiting/queued states
+        if (e.State is PlaylistTrackState.Downloading
+            or PlaylistTrackState.Queued
+            or PlaylistTrackState.WaitingForConnection
+            or PlaylistTrackState.Pending)
         {
-            PeerName = e.PeerName; // Assuming TrackStateChangedEvent now has PeerName
+            var effectivePeer = !string.IsNullOrWhiteSpace(e.PeerName)
+                ? e.PeerName
+                : Model.ChosenSource?.Username;
+            if (!string.IsNullOrWhiteSpace(effectivePeer))
+            {
+                PeerName = effectivePeer;
+                LastPeerName = effectivePeer;
+            }
+            else if (e.State != PlaylistTrackState.Queued)
+            {
+                PeerName = null;
+            }
         }
         else
         {
-            PeerName = null; // Clear peer name when not downloading
+            PeerName = null; // Clear peer name when not downloading or waiting on a peer
+        }
+
+        if (e.State == PlaylistTrackState.Searching && !string.IsNullOrWhiteSpace(Model.ChosenPeerFallbackMessage))
+        {
+            this.RaisePropertyChanged(nameof(StatusText));
         }
         
         // Phase 0.5: Populate Search Diagnostics
@@ -1586,9 +1698,18 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
     private void OnDetailedStatus(TrackDetailedStatusEvent e)
     {
         // Already filtered by TrackHash in the Rx subscription (Where clause)
+        if (e.Message.Contains("Transfer progress", StringComparison.OrdinalIgnoreCase))
+        {
+            // Every 3 s per download. The row shows bytes and speed itself; logging these pushed the
+            // search results out of the search log.
+            return;
+        }
+
         var parsed = ParseIncomingResult(e);
 
-        EnsureSearchStarted();
+        // Only a running search has a clock. Messages also arrive during the transfer and after it
+        // (analysis), and each one used to restart the clock, which then ticked for good.
+        if (State == PlaylistTrackState.Searching) EnsureSearchStarted();
         UpdateSearchTelemetry(parsed, e.Message);
 
         var staleNoResultsAfterWinner =
@@ -1939,10 +2060,8 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
             return true;
         }
 
-        var idN = Model.Id.ToString("N");
-        var idD = Model.Id.ToString("D");
-        return string.Equals(candidate, idN, StringComparison.OrdinalIgnoreCase)
-               || string.Equals(candidate, idD, StringComparison.OrdinalIgnoreCase);
+        // No strings built here: this runs for every row on every download event.
+        return candidate.Length is 32 or 36 && Guid.TryParse(candidate, out var id) && id == Model.Id;
     }
 
     private string? _detailedSearchStatus;
@@ -1964,9 +2083,11 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
         }
     }
 
-    private void OnProgressChanged(TrackProgressChangedEvent e)
+    private void OnProgressChanged(TrackProgressChangedEvent e, DateTime receivedAt)
     {
         if (!IsSameTrackId(e.TrackGlobalId)) return;
+        // Progress is sampled, so the last sample can arrive after the end.
+        if (IsCompleted || IsFailed || IsPaused) return;
         
         // Auto-heal ghost stall if improved
         if (State == PlaylistTrackState.Stalled)
@@ -1980,27 +2101,30 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
          Progress = e.Progress;
          _totalBytes = e.TotalBytes;
          
-         // Speed Calc
-         var now = DateTime.UtcNow;
-         if (_lastProgressTime != DateTime.MinValue)
+         // Speed Calc. Samples too close together are added to the next one: dividing by almost no
+         // time once showed a peak of 34 GB/s.
+         var seconds = _lastProgressTime == DateTime.MinValue ? 0 : (receivedAt - _lastProgressTime).TotalSeconds;
+         if (_lastProgressTime == DateTime.MinValue || seconds < 0 || seconds >= ShortestSpeedSample)
          {
-             var seconds = (now - _lastProgressTime).TotalSeconds;
              if (seconds > 0)
              {
-                 var bytesDiff = e.BytesReceived - _bytesReceived;
+                 var bytesDiff = e.BytesReceived - _speedFromBytes;
                  if (bytesDiff > 0)
                  {
                      var instantSpeed = bytesDiff / seconds;
                      _currentSpeed = (_currentSpeed * 0.7) + (instantSpeed * 0.3);
                      // Push into sparkline ring-buffer
-                     _speedHistory[_speedHistoryIndex % 30] = _currentSpeed;
-                     _speedHistoryIndex++;
+                     if (_speedSamples.Count == SpeedHistoryLength) _speedSamples.Dequeue();
+                     _speedSamples.Enqueue(_currentSpeed);
+                     _speedHistory = _speedSamples.ToArray();
+                     DownloadSpeed = (long)_currentSpeed;
                  }
              }
+             _speedFromBytes = e.BytesReceived;
+             _lastProgressTime = receivedAt;
          }
          _bytesReceived = e.BytesReceived;
-         _lastProgressTime = now;
-         LastActivity = now;
+         LastActivity = DateTime.UtcNow;
          
          // Raise all display properties (safe at 4Hz via .Sample())
          this.RaisePropertyChanged(nameof(StatusText));
@@ -2008,6 +2132,7 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
          this.RaisePropertyChanged(nameof(SpeedDisplay));
          this.RaisePropertyChanged(nameof(CurrentSpeedBytes));
          this.RaisePropertyChanged(nameof(SpeedHistory));
+         this.RaisePropertyChanged(nameof(BytesReceived));
     }
 
     private void OnMetadataUpdated(TrackMetadataUpdatedEvent e)
@@ -2030,7 +2155,12 @@ public class UnifiedTrackViewModel : ReactiveObject, IDisplayableTrack, IDisposa
                 Model.Artist = updatedTrack.Artist;
                 Model.Title = updatedTrack.Title;
                 Model.Album = updatedTrack.Album;
-                Model.AlbumArtUrl = updatedTrack.AlbumArtUrl;
+                if (Model.AlbumArtUrl != updatedTrack.AlbumArtUrl)
+                {
+                    Model.AlbumArtUrl = updatedTrack.AlbumArtUrl;
+                    _artwork = new ArtworkProxy(_artworkCache, Model.AlbumArtUrl);
+                    this.RaisePropertyChanged(nameof(Artwork));
+                }
                 Model.SpotifyAlbumId = updatedTrack.SpotifyAlbumId;
                 Model.SpotifyTrackId = updatedTrack.SpotifyTrackId;
                 Model.SpotifyArtistId = updatedTrack.SpotifyArtistId;
@@ -2217,13 +2347,35 @@ public sealed class TrackPeerResultViewModel
     public int? BitrateKbps { get; }
     public string? Format { get; }
     public string TimeDisplay => Timestamp.ToString("HH:mm:ss");
+
+    /// <summary>The message without the engine's leading emoji.</summary>
+    public string DetailText
+    {
+        get
+        {
+            var start = 0;
+            while (start < Detail.Length && !char.IsLetterOrDigit(Detail[start])) start++;
+            return start == Detail.Length ? Detail : Detail[start..];
+        }
+    }
+
+    /// <summary>"Artist - Title.mp3 · 192 kbps": what "download this one anyway" would fetch.</summary>
+    public string FileText
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(Filename)) return string.Empty;
+            var name = Filename[(Filename.LastIndexOfAny(new[] { '\\', '/' }) + 1)..];
+            return BitrateKbps is > 0 ? $"{name} · {BitrateKbps} kbps" : name;
+        }
+    }
     public bool CanForceDownload => !string.IsNullOrWhiteSpace(Filename) && !string.Equals(Username, "(system)", StringComparison.OrdinalIgnoreCase);
     public string ForceDownloadTooltip => CanForceDownload
         ? "Force download this exact peer/file (ignores quality guards)"
         : "Force download unavailable for this row";
     public string StateLabel => State switch
     {
-        TrackPeerResultState.Filtered => "Filtered",
+        TrackPeerResultState.Filtered => "Rejected",
         TrackPeerResultState.Queued => "Queued",
         TrackPeerResultState.Matched => "Matched",
         TrackPeerResultState.Error => "Error",

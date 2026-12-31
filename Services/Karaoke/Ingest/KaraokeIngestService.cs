@@ -40,6 +40,8 @@ public sealed class KaraokeIngestService : IDisposable
 
     /// <summary>Songs (by cluster key) queued or made this session, so a second download of one isn't charted twice.</summary>
     private readonly HashSet<string> _made = new(StringComparer.Ordinal);
+    /// <summary>Lists from elsewhere: list files on disk, SoundCloud and YouTube playlists.</summary>
+    private readonly List<IImportProvider> _otherLists;
     private readonly ILogger<KaraokeIngestService> _logger;
     private readonly IDisposable _subscription;
     private readonly string _statePath;
@@ -75,8 +77,13 @@ public sealed class KaraokeIngestService : IDisposable
         KaraokeLibrary songs,
         Singularity.Configuration.AppConfig config,
         ILoggerFactory loggers,
-        string? statePath = null)
+        string? statePath = null,
+        PlaylistFileImportProvider? listFiles = null,
+        CsvImportProvider? csvFiles = null,
+        SoundCloudImportProvider? soundCloud = null,
+        YouTubeImportProvider? youTubeLists = null)
     {
+        _otherLists = new IImportProvider?[] { listFiles, csvFiles, soundCloud, youTubeLists }.OfType<IImportProvider>().ToList();
         _songs = songs;
         _config = config;
         _orchestrator = orchestrator;
@@ -113,7 +120,7 @@ public sealed class KaraokeIngestService : IDisposable
     public Func<string> IngestFolder { get; }
 
     /// <summary>A Spotify link (song, album, playlist), a YouTube link, or pasted text with at least one "Artist - Title".</summary>
-    public bool CanImport(string input) => !string.IsNullOrWhiteSpace(input) && (YouTubeSong.IdOf(input) is not null || _spotify.CanHandle(input.Trim()) || ParseList(input).Count > 0);
+    public bool CanImport(string input) => !string.IsNullOrWhiteSpace(input) && (YouTubeSong.IdOf(input) is not null || _spotify.CanHandle(input.Trim()) || OtherListFor(input) is not null || ParseList(input).Count > 0);
 
     /// <summary>What the input is, for the page to say before it's added.</summary>
     public string Describe(string input)
@@ -127,8 +134,24 @@ public sealed class KaraokeIngestService : IDisposable
                 : input.Contains("/album/") || input.StartsWith("spotify:album:", StringComparison.OrdinalIgnoreCase) ? "Spotify album"
                 : "Spotify playlist";
         }
+        if (OtherListFor(input) is { } other)
+        {
+            return other switch
+            {
+                SoundCloudImportProvider => "SoundCloud link",
+                YouTubeImportProvider => "YouTube playlist",
+                _ => "List file",
+            };
+        }
         int n = ParseList(input).Count;
         return n switch { 0 => "", 1 => "1 song", _ => $"{n} songs" };
+    }
+
+    /// <summary>Only a single line can be a link or a file path; anything longer is a pasted list.</summary>
+    private IImportProvider? OtherListFor(string input)
+    {
+        input = input.Trim().Trim('"');
+        return input.Length == 0 || input.Contains('\n') ? null : _otherLists.FirstOrDefault(p => p.CanHandle(input));
     }
 
     private static List<SearchQuery> ParseList(string text) =>
@@ -171,6 +194,8 @@ public sealed class KaraokeIngestService : IDisposable
             }
             return await ImportListAsync(_spotify, input);
         }
+
+        if (OtherListFor(input) is { } other) return await ImportListAsync(other, input.Trim('"'));
 
         var list = ParseList(input);
         if (list.Count == 0) return "Paste a Spotify or YouTube link, or songs as \"Artist - Title\", one per line.";

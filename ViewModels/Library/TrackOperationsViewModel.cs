@@ -386,7 +386,7 @@ public class TrackOperationsViewModel : INotifyPropertyChanged, IDisposable
                 {
                     try
                     {
-                        File.Delete(track.Model.ResolvedFilePath);
+                        Singularity.Utils.RemovedSongFile.Remove(track.Model.ResolvedFilePath);
                     }
                     catch (Exception ex)
                     {

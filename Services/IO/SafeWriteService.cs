@@ -77,7 +77,7 @@ namespace Singularity.Services.IO
             }
             catch (OperationCanceledException)
             {
-                // normal shutdown
+                // intentional: normal background writer shutdown.
             }
         }
 
@@ -497,18 +497,28 @@ namespace Singularity.Services.IO
             return success;
         }
 
+        // Registered under its interface and its own type, so the DI container can dispose it twice;
+        // the second call used to throw ObjectDisposedException from the already-disposed token source.
+        private int _disposed;
+
         public void Dispose()
         {
+            if (Interlocked.Exchange(ref _disposed, 1) == 1) return;
             _writerCts.Cancel();
             _writeQueue.Writer.TryComplete();
 
             try
             {
-                _writerTask.GetAwaiter().GetResult();
+                // Bounded wait off any SynchronizationContext so synchronous IDisposable shutdown never deadlocks.
+                Task.Run(() => _writerTask).Wait(TimeSpan.FromSeconds(5));
             }
-            catch
+            catch (Exception ex) when (ex is OperationCanceledException || ex is AggregateException { InnerException: OperationCanceledException })
             {
-                // Suppress shutdown exceptions
+                // intentional: shutdown cancellation stops the background write worker.
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "SafeWriteService writer task ended with an error during Dispose");
             }
 
             _writerCts.Dispose();

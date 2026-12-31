@@ -33,6 +33,7 @@
   <ItemGroup>
     <!-- CUE-DETR parity fixtures, produced by Tools/cue-detr/reference.py fixtures -->
     <None Include="TestData\CueDetr\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="TestData\SearchRanking\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

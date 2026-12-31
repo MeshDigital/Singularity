@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Moq;
 using Singularity.Models;
 using Singularity.Services;
 using Singularity.Services.Downloads;
@@ -90,36 +91,47 @@ public class DownloadEngineTests
     public async Task ASlowPeer_IsLetGoOf_BeforeTheOtherSourceStarts()
     {
         var transfers = new Transfers();
-        DownloadTestEnv? env = null;
-        using var _ = env = new DownloadTestEnv((user, path, lifecycle, offset, ct) => transfers.RunAsync(user, path, offset, async () =>
-        {
-            lifecycle(Started);
-            await File.WriteAllBytesAsync(path, new byte[10_000], CancellationToken.None);
-            if (user != "slow") return false;
-            var ctx = env!.Manager.ActiveDownloads.Single();
-            ctx.HedgeMatch = Source("other");
-            try
-            {
-                // A few hundred bytes a second. The clock is moved on, so the test doesn't take the 15 seconds.
-                for (var bytes = 100L; ; bytes += 100)
-                {
-                    env.Soulseek.Raise(s => s.DownloadProgressChanged += null,
-                        new DownloadProgressEventArgs(Source("slow").Filename!, "slow", bytes / 100_000d, bytes, 100_000));
-                    if (ctx.StallStartTime is { } since) ctx.StallStartTime = since.AddSeconds(-4);
-                    await Task.Delay(50, ct);
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                await Task.Delay(300, CancellationToken.None); // a transfer takes a moment to end
-                throw;
-            }
-        }));
+        using var env = new FullDownloadTestEnv();
+        env.Config.StallTimeoutSeconds = 600;
         env.Config.EnableHedgedDownloadFailover = true;
+        Track Found(string peer, int queue) => new()
+        {
+            Artist = "Artist", Title = "Title from none", Username = peer, Filename = $@"music\{peer}\Artist - Title from none.flac",
+            Size = 30_000_000, Bitrate = 1000, Format = "flac", Length = 240, HasFreeUploadSlot = false, QueueLength = queue,
+        };
+        env.SearchResults.AddRange([Found("slow", 1), Found("other", 40)]);
+        env.Soulseek.Setup(s => s.DownloadAsync(
+                It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<long?>(), It.IsAny<IProgress<double>?>(),
+                It.IsAny<Action<TransferLifecycleUpdate>?>(), It.IsAny<CancellationToken>(), It.IsAny<long>(), It.IsAny<bool>()))
+            .Returns((string user, string file, string path, long? _, IProgress<double>? _, Action<TransferLifecycleUpdate>? lifecycle,
+                CancellationToken ct, long offset, bool _) => transfers.RunAsync(user, path, offset, async () =>
+            {
+                lifecycle?.Invoke(Started);
+                await File.WriteAllBytesAsync(path, new byte[10_000], CancellationToken.None);
+                if (user != "slow") return false;
+                var ctx = env.Manager.ActiveDownloads.Single();
+                try
+                {
+                    // A few hundred bytes a second. The clock is moved on, so the test doesn't take the 15 seconds.
+                    for (var bytes = 100L; ; bytes += 100)
+                    {
+                        env.Soulseek.Raise(s => s.DownloadProgressChanged += null,
+                            new DownloadProgressEventArgs(file, user, bytes / 30_000_000d, bytes, 30_000_000));
+                        if (ctx.StallStartTime is { } since) ctx.StallStartTime = since.AddSeconds(-4);
+                        await Task.Delay(50, ct);
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    await Task.Delay(300, CancellationToken.None); // a transfer takes a moment to end
+                    throw;
+                }
+            }));
 
-        await env.QueueAsync("slow");
+        await env.QueueAsync("none", withSource: false);
         await UntilAsync(() => transfers.Asked.Any(t => t.User == "other"));
 
+        Assert.Equal("slow", transfers.Asked.First().User);
         Assert.Equal(0, transfers.Clashes);
         Assert.Equal(0, transfers.Asked.First(t => t.User == "other").Offset); // not glued onto the slow peer's bytes
     }

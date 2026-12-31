@@ -13,6 +13,7 @@ public enum SearchRejectionReason
     Bitrate,
     SampleRate,
     ExcludedPhrase,
+    /// <summary>The file is fine but its peer has no free slot and too long a queue (<see cref="PeerAvailability"/>).</summary>
     Queue
 }
 
@@ -25,16 +26,8 @@ public static class SearchFilterPolicy
         IReadOnlySet<string>? formatSet,
         (int? Min, int? Max) bitrateFilter,
         int preferredMaxSampleRate,
-        IReadOnlyCollection<string> excludedPhrases,
-        int? maxPeerQueueLength = null,
-        int? peerQueueLength = null)
+        IReadOnlyCollection<string> excludedPhrases)
     {
-        if (maxPeerQueueLength.HasValue && peerQueueLength.HasValue &&
-            maxPeerQueueLength.Value > 0 && peerQueueLength.Value > maxPeerQueueLength.Value)
-        {
-            return new SearchFilterDecision(false, SearchRejectionReason.Queue);
-        }
-
         var extension = Path.GetExtension(file.Filename)?.TrimStart('.').ToLowerInvariant() ?? string.Empty;
         if (formatSet is { Count: > 0 } && !formatSet.Contains(extension))
         {
@@ -43,10 +36,9 @@ public static class SearchFilterPolicy
 
         var bitrateAttr = file.Attributes?.FirstOrDefault(a => a.Type == FileAttributeType.BitRate);
         var rawBitrate = bitrateAttr?.Value ?? 0;
-        // Only apply bitrate filter when the peer actually reported a bitrate.
-        // rawBitrate == 0 means the attribute is absent; rejecting these would silently
-        // eliminate the majority of Soulseek results that lack embedded metadata.
-        if (bitrateFilter.Min.HasValue && rawBitrate > 0 && rawBitrate < bitrateFilter.Min.Value)
+        // Epic #543 / #545: One lossless floor (>400 kbps or unreported) for lossless extensions;
+        // lossy floor applies only to lossy extensions.
+        if (!SearchQualityProfiles.IsBitrateAcceptable(extension, rawBitrate, bitrateFilter.Min))
         {
             return new SearchFilterDecision(false, SearchRejectionReason.Bitrate);
         }

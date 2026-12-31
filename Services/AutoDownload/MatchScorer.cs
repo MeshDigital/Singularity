@@ -56,6 +56,18 @@ public class MatchScorer
     {
         options ??= new MatchScoringOptions();
 
+        // Epic #543 / #545: Reject candidates containing a user-excluded phrase unless requested.
+        if (!string.IsNullOrWhiteSpace(options.ExcludedPhrasesCsv))
+        {
+            var requested = $"{targetTrack.Artist} {targetTrack.Title}";
+            var excluded = SoulseekSearchHelper.FindExcludedPhraseInCandidate(candidate.Filename, requested, options.ExcludedPhrasesCsv);
+            if (excluded != null)
+            {
+                options.OnExcludedPhraseRejected?.Invoke(excluded);
+                return 0;
+            }
+        }
+
         double score = 0;
 
         // 1. EXACTNESS (50 pts max)
@@ -77,6 +89,11 @@ public class MatchScorer
         // 5. RESPONSE TIME (5 pts max)
         var responseScore = ScoreResponseTime(candidate);
         score += responseScore * ScoringWeights.ResponseTimeWeight * 100;
+
+        // 6. SHARED VERSION & EDIT-LENGTH GATE (Epic #543 / #547 SQ3)
+        var candidateStem = Path.GetFileNameWithoutExtension(candidate.Filename ?? candidate.Title ?? string.Empty);
+        var versionVerdict = Matching.VersionTag.Evaluate(targetTrack.Title, candidateStem);
+        score += versionVerdict.ScoreDelta;
 
         return Math.Max(0, Math.Min(100, score)); // Clamp to 0-100
     }
@@ -179,7 +196,23 @@ public class MatchScorer
         var minFileSize = options?.MinFileSizeBytes ?? (500 * 1024); // 500 KB default
         if (candidate.Size.HasValue && candidate.Size.Value < minFileSize)
         {
-            return 0.0; // Too small — likely corrupt or stub
+            return 0.0; // Too small - likely corrupt or stub
+        }
+
+        // Implied-bitrate plausibility (issue #234).
+        if (candidate.Size is > 0)
+        {
+            var plausibility = CandidateSizePlausibility.Evaluate(
+                candidate.Size,
+                candidateBitrate,
+                candidate.Length,
+                options?.ExpectedDurationSeconds,
+                format,
+                options?.LosslessMinImpliedKbps ?? 400,
+                options?.LossyMinImpliedKbps ?? 96,
+                options?.LossyDeclaredBitrateRatio ?? 0.6);
+            if (!plausibility.IsPlausible)
+                return 0.0;
         }
 
         return 1.0; // Good bitrate and size
@@ -202,7 +235,7 @@ public class MatchScorer
         }
 
         // Check queue length
-        var queueLength = Math.Max(0, candidate.QueueLength);
+        var queueLength = PeerAvailability.FilesAhead(candidate);
         if (queueLength > 50)
         {
             return 0.1; // Very long queue — likely slow
@@ -365,10 +398,26 @@ public class MatchScoringOptions
     /// </summary>
     public long? MinFileSizeBytes { get; set; } = 500 * 1024;
 
+    /// <summary>Track duration used for implied-bitrate plausibility (issue #234).</summary>
+    public double? ExpectedDurationSeconds { get; set; }
+
+    public int LosslessMinImpliedKbps { get; set; } = 400;
+    public int LossyMinImpliedKbps { get; set; } = 96;
+    public double LossyDeclaredBitrateRatio { get; set; } = 0.6;
+
     /// <summary>
     /// Allow MP3 fallback if no lossless available (default false).
     /// </summary>
     public bool AllowMp3Fallback { get; set; } = false;
+
+    /// <summary>
+    /// Comma-separated user-excluded phrases (Epic #543 / #545): candidates matching any phrase
+    /// not present in the requested track are rejected with score 0.
+    /// </summary>
+    public string? ExcludedPhrasesCsv { get; set; }
+
+    /// <summary>Optional callback invoked when a candidate is rejected by an excluded phrase.</summary>
+    public Action<string>? OnExcludedPhraseRejected { get; set; }
 
     /// <summary>
     /// Usernames of repeated/trusted sources (optional).

@@ -16,6 +16,7 @@ using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using Singularity.Models;
 using Singularity.Services;
+using Singularity.Services.Ranking;
 using Singularity.Services.ImportProviders;
 using Singularity.Views;
 using Singularity.Events;
@@ -177,6 +178,27 @@ public partial class SearchViewModel : ReactiveObject, IDisposable
             }
         }
     }
+
+    private readonly HashSet<string> _respondedPeers = new(StringComparer.OrdinalIgnoreCase);
+    private int PeersResponded => _respondedPeers.Count;
+    private readonly System.Reactive.Subjects.Subject<Unit> _resortRequests = new();
+
+    /// <summary>
+    /// How long without a new result before the status says the search is only listening for
+    /// late replies. Soulseek keeps a search open until no reply has come for
+    /// <c>SearchTimeout</c> (20 s), so a search with few results stays open long after its last
+    /// one; without this it looked stuck (#870). Internal so tests can shorten it.
+    /// </summary>
+    internal TimeSpan LateRepliesAfter { get; set; } = TimeSpan.FromSeconds(5);
+
+    internal static string LateRepliesStatus(int files, int peers) =>
+        $"Found {Files(files)} from {People(peers)} · listening for late replies";
+
+    internal static string FinishedStatus(int files, int peers) =>
+        $"Found {Files(files)} from {People(peers)}.";
+
+    private static string Files(int count) => Singularity.Utils.CountFormat.Of(count, "file");
+    private static string People(int count) => Singularity.Utils.CountFormat.Of(count, "person", "people");
 
     private bool _isListening;
     public bool IsListening
@@ -529,7 +551,8 @@ public partial class SearchViewModel : ReactiveObject, IDisposable
 
         _searchResults.Connect()
             .Filter(visibilityPredicate)
-            .Sort(SortExpressionComparer<AnalyzedSearchResultViewModel>.Descending(t => t.MatchConfidence))
+            // Ranks change in place when results are scored again, which Sort can't see by itself.
+            .Sort(SortExpressionComparer<AnalyzedSearchResultViewModel>.Descending(t => t.MatchConfidence), resort: _resortRequests)
             .ObserveOn(RxApp.MainThreadScheduler)
             .Bind(out _searchResultsView)
             .DisposeMany()
@@ -767,8 +790,11 @@ public partial class SearchViewModel : ReactiveObject, IDisposable
                 foreach (var item in batch)
                 {
                     ApplyActiveDownloadStatus(item.RawResult);
+                    if (!string.IsNullOrEmpty(item.User)) _respondedPeers.Add(item.User);
                 }
 
+                // Before the batch is added, so it is sorted with its final score.
+                ApplyRecordingRelevance(effectiveQuery, batch);
                 _searchResults.AddRange(batch);
 
                 HiddenResultsCount = _publicSearchResults.Count(vm => vm.IsFilteredOut);
@@ -782,7 +808,7 @@ public partial class SearchViewModel : ReactiveObject, IDisposable
                 var elapsedMs = Math.Max(1.0, (LastResultAtUtc.Value - windowStartAt).TotalMilliseconds);
                 ResultsPerSecond = Math.Round(batch.Count * 1000.0 / elapsedMs, 1);
                 windowStartAt = LastResultAtUtc.Value;
-                StatusText = $"Found {TotalResultsReceived} files (streaming at {ResultsPerSecond:0.#} results/sec)";
+                StatusText = $"Found {Files(TotalResultsReceived)} from {People(PeersResponded)} (searching)";
             },
             ex => streamDrainTcs.TrySetException(ex),
             () => streamDrainTcs.TrySetResult());
@@ -793,10 +819,10 @@ public partial class SearchViewModel : ReactiveObject, IDisposable
                 if (!IsListening || !LastResultAtUtc.HasValue)
                     return;
 
-                if (DateTime.UtcNow - LastResultAtUtc.Value >= TimeSpan.FromSeconds(5))
+                if (DateTime.UtcNow - LastResultAtUtc.Value >= LateRepliesAfter)
                 {
                     ResultsPerSecond = 0;
-                    StatusText = $"Found {TotalResultsReceived} files (stream idle)";
+                    StatusText = LateRepliesStatus(TotalResultsReceived, PeersResponded);
                 }
             });
 
@@ -884,7 +910,7 @@ public partial class SearchViewModel : ReactiveObject, IDisposable
                         }
                         else
                         {
-                            StatusText = $"Found {TotalResultsReceived} files (stream idle)";
+                            StatusText = FinishedStatus(TotalResultsReceived, PeersResponded);
                         }
                     }
                     else
@@ -912,6 +938,30 @@ public partial class SearchViewModel : ReactiveObject, IDisposable
             IsListening = false;
             EndActiveSearchSession(cancelNetwork: true);
         }
+    }
+
+    /// <summary>
+    /// Ranks results that are probably not the recording searched for lower (#868): a version word
+    /// the search lacks, or a length most copies disagree with. Read across every result so far,
+    /// so a new batch can change the verdict on earlier ones; those are re-scored and re-sorted.
+    /// </summary>
+    private void ApplyRecordingRelevance(string query, IList<AnalyzedSearchResultViewModel> incoming)
+    {
+        var existing = _searchResults.Items.ToList();
+        var before = existing.Select(i => (i.RawResult.Model.RelevanceFactor, i.RawResult.Model.RelevanceNote)).ToArray();
+
+        var all = existing.Concat(incoming).Select(i => i.RawResult.Model).ToList();
+        RecordingRelevance.Apply(query, all);
+
+        var changed = false;
+        for (var i = 0; i < existing.Count; i++)
+        {
+            var model = existing[i].RawResult.Model;
+            if ((model.RelevanceFactor, model.RelevanceNote) == before[i]) continue;
+            existing[i].RawResult.RefreshRank();
+            changed = true;
+        }
+        if (changed) _resortRequests.OnNext(Unit.Default);
     }
 
     private void ApplyPercentileScoring()
@@ -1139,6 +1189,9 @@ public partial class SearchViewModel : ReactiveObject, IDisposable
         ResultsPerSecond = 0;
         TotalResultsReceived = 0;
         LastResultAtUtc = null;
+        // Peers of this search only: the set used to outlive every search, which read as
+        // "Found 51 files from 56 peers" by the second one (#870).
+        _respondedPeers.Clear();
     }
 
     private void ApplyActiveDownloadStatus(SearchResult result)
@@ -1194,6 +1247,13 @@ public partial class SearchViewModel : ReactiveObject, IDisposable
         );
 
         StatusText = $"Queued {toDownload.Count} downloads";
+    }
+
+    internal void AddSearchResultForTest(Track track)
+    {
+        var vm = new AnalyzedSearchResultViewModel(new SearchResult(track));
+        ApplyActiveDownloadStatus(vm.RawResult);
+        _searchResults.Add(vm);
     }
 
     public void ResetState()
@@ -1480,8 +1540,6 @@ public partial class SearchViewModel : ReactiveObject, IDisposable
 
     private void OnRankingWeightsChanged()
     {
-        var weights = _config.CustomWeights;
-        ResultSorter.SetWeights(weights);
         // RecalculateScores() + the config save both run debounced — see the
         // _rankingRefreshRequests subscription wired up in the constructor.
         _rankingRefreshRequests.OnNext(Unit.Default);
@@ -1491,45 +1549,20 @@ public partial class SearchViewModel : ReactiveObject, IDisposable
     {
         if (_searchResults.Count == 0 || string.IsNullOrWhiteSpace(SearchQuery)) return;
 
-        var artist = "";
-        var title = SearchQuery;
-        
-        if (SearchQuery.Contains(" - "))
-        {
-            var parts = SearchQuery.Split(new[] { " - " }, 2, StringSplitOptions.RemoveEmptyEntries);
-            artist = parts[0].Trim();
-            title = parts[1].Trim();
-        }
-        else if (SearchQuery.Contains(" – ")) 
-        {
-            var parts = SearchQuery.Split(new[] { " – " }, 2, StringSplitOptions.RemoveEmptyEntries);
-            artist = parts[0].Trim();
-            title = parts[1].Trim();
-        }
-
-        var searchTrack = new Models.Track { Artist = artist, Title = title }; 
-
-        var evaluator = new Models.FileConditionEvaluator();
-        
-        evaluator.AddPreferred(new Models.BitrateCondition 
-        { 
-            MinBitrate = MinBitrate, 
-            MaxBitrate = MaxBitrate 
-        });
-
-        evaluator.AddPreferred(new Models.FormatCondition 
-        { 
-            AllowedFormats = GetActiveFormats() 
-        });
-
+        // The same scoring a search gives, so the Match column keeps its 0 to 100 scale.
         var items = _searchResults.Items.ToList();
+        _searchOrchestration.RescoreResults(
+            items.Select(item => item.RawResult.Model),
+            SearchQuery,
+            string.Join(",", PreferredFormats),
+            MinBitrate,
+            MaxBitrate);
         foreach (var item in items)
-        {
-             ResultSorter.CalculateRank(item.RawResult.Model, searchTrack, evaluator);
-             item.RawResult.RefreshRank(); 
-        }
+            item.RawResult.RefreshRank();
+
+        _resortRequests.OnNext(Unit.Default);
     }
-    
+
     private List<string> GetActiveFormats()
     {
         var list = new List<string>();

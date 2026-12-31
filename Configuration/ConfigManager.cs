@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using System.IO;
 using System.Text.Json;
+using Singularity.Services;
 
 namespace Singularity.Configuration;
 
@@ -14,6 +15,13 @@ public class ConfigManager
     // Many callers fire-and-forget SaveAsync; two saves at once collided on config.ini
     // ("being used by another process") and one was lost.
     private readonly object _saveLock = new();
+
+    // The Spotify client secret is DPAPI-protected before it is written to config.ini (the
+    // Soulseek password and Spotify refresh token are already kept in secure storage). Legacy
+    // plaintext values are still read back so existing configs keep working, and are re-encrypted
+    // on the next save.
+    private const string ProtectedSecretPrefix = "enc:";
+    private readonly ProtectedDataService _protectedData = new();
 
     public ConfigManager(string? configPath = null)
     {
@@ -84,13 +92,14 @@ public class ConfigManager
                 AutoRetryFailedDownloads = !bool.TryParse(config["Download:AutoRetryFailedDownloads"], out var arf) || arf, // Default true
                 MaxDownloadRetries = int.TryParse(config["Download:MaxDownloadRetries"], out var mdr) ? mdr : 2,
                 EnableMp3Fallback = !bool.TryParse(config["Download:EnableMp3Fallback"], out var emf) || emf, // Default true
-                MaxQueueWaitTimeMinutes = int.TryParse(config["Download:MaxQueueWaitTimeMinutes"], out var mqw) ? mqw : 60,
+                LongestPeerWaitMinutes = int.TryParse(config["Download:LongestPeerWaitMinutes"], out var lpw) ? lpw : 360,
+                FreeSlotIgnoresQueueLimit = !bool.TryParse(config["Search:FreeSlotIgnoresQueueLimit"], out var fsiq) || fsiq,
 
 
                 // [Spotify]
                 SpotifyUsePublicOnly = !bool.TryParse(config["Spotify:SpotifyUsePublicOnly"], out var supo) || supo, // Default true
                 SpotifyClientId = config["Spotify:SpotifyClientId"],
-                SpotifyClientSecret = config["Spotify:SpotifyClientSecret"],
+                SpotifyClientSecret = DecodeSpotifySecret(config["Spotify:SpotifyClientSecret"]),
                 SpotifyUseApi = !bool.TryParse(config["Spotify:MetadataEnrichmentEnabled"], out var sua) || sua,
                 SpotifyRememberAuth = !bool.TryParse(config["Spotify:SpotifyRememberAuth"], out var sra) || sra, // Default true
                 SpotifyCallbackPort = int.TryParse(config["Spotify:SpotifyCallbackPort"], out var scp) ? scp : 5000,
@@ -165,6 +174,19 @@ public class ConfigManager
                 UpgradeMinGainKbps = int.TryParse(config["Library:UpgradeMinGainKbps"], out var umgk) ? umgk : 128,
                 UpgradeAutoQueueEnabled = bool.TryParse(config["Library:UpgradeAutoQueueEnabled"], out var uaqe) && uaqe,
                 EnableLibrarySharing = !bool.TryParse(config["Library:EnableLibrarySharing"], out var els) || els, // Default true
+                UploadSlots = int.TryParse(config["Library:UploadSlots"], out var uslots) ? uslots : 10,
+                UploadFilesPerPerson = int.TryParse(config["Library:UploadFilesPerPerson"], out var ufpp) ? ufpp : 100,
+                UploadSpeedLimitKiBps = int.TryParse(config["Library:UploadSpeedLimitKiBps"], out var uspeed) ? Math.Max(0, uspeed) : 0,
+                BlacklistedUsers = (config["Library:BlockedUsers"] ?? string.Empty)
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList(),
+                DownloadGateEnabled = bool.TryParse(config["Library:DownloadGate"], out var dgate) && dgate,
+                DownloadGateMessage = Services.Sharing.DownloadGate.NormaliseMessage(config["Library:DownloadGateMessage"]),
+                TrustedUsers = (config["Library:TrustedUsers"] ?? string.Empty)
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList(),
 
                 // [Playback]
                 PlaybackCrossfadeEnabled = bool.TryParse(config["Playback:CrossfadeEnabled"], out var pce) && pce,
@@ -304,7 +326,7 @@ public class ConfigManager
         iniContent.AppendLine($"AutoRetryFailedDownloads = {config.AutoRetryFailedDownloads}");
         iniContent.AppendLine($"MaxDownloadRetries = {config.MaxDownloadRetries}");
         iniContent.AppendLine($"EnableMp3Fallback = {config.EnableMp3Fallback}");
-        iniContent.AppendLine($"MaxQueueWaitTimeMinutes = {config.MaxQueueWaitTimeMinutes}");
+        iniContent.AppendLine($"LongestPeerWaitMinutes = {config.LongestPeerWaitMinutes}");
 
 
         iniContent.AppendLine();
@@ -334,6 +356,7 @@ public class ConfigManager
         iniContent.AppendLine($"ElevatedSearchExtraDelayMs = {Math.Max(0, config.ElevatedSearchExtraDelayMs)}");
         iniContent.AppendLine($"CriticalSearchExtraDelayMs = {Math.Max(0, config.CriticalSearchExtraDelayMs)}");
         iniContent.AppendLine($"MinSearchDurationSeconds = {config.MinSearchDurationSeconds}");
+        iniContent.AppendLine($"FreeSlotIgnoresQueueLimit = {config.FreeSlotIgnoresQueueLimit}");
         // Was previously written under a "[MusicalIntelligence]" section that Load() never reads
         // (it reads "Search:RankingProfile") — the strategy-card selection never survived a
         // restart because of this section-name mismatch. Moved here to match what's actually read.
@@ -376,7 +399,7 @@ public class ConfigManager
         iniContent.AppendLine();
         iniContent.AppendLine("[Spotify]");
         iniContent.AppendLine($"SpotifyClientId = {config.SpotifyClientId}");
-        iniContent.AppendLine($"SpotifyClientSecret = {config.SpotifyClientSecret}");
+        iniContent.AppendLine($"SpotifyClientSecret = {EncodeSpotifySecret(config.SpotifyClientSecret)}");
         iniContent.AppendLine($"SpotifyUsePublicOnly = {config.SpotifyUsePublicOnly}");
         iniContent.AppendLine($"SpotifyCallbackPort = {config.SpotifyCallbackPort}");
         iniContent.AppendLine($"SpotifyRedirectUri = {config.SpotifyRedirectUri}");
@@ -396,6 +419,13 @@ public class ConfigManager
         iniContent.AppendLine($"UpgradeMinGainKbps = {config.UpgradeMinGainKbps}");
         iniContent.AppendLine($"UpgradeAutoQueueEnabled = {config.UpgradeAutoQueueEnabled}");
         iniContent.AppendLine($"EnableLibrarySharing = {config.EnableLibrarySharing}");
+        iniContent.AppendLine($"UploadSlots = {config.UploadSlots}");
+        iniContent.AppendLine($"UploadFilesPerPerson = {config.UploadFilesPerPerson}");
+        iniContent.AppendLine($"UploadSpeedLimitKiBps = {config.UploadSpeedLimitKiBps}");
+        iniContent.AppendLine($"BlockedUsers = {string.Join(",", config.BlacklistedUsers.Where(u => !string.IsNullOrWhiteSpace(u)).Select(u => u.Trim()))}");
+        iniContent.AppendLine($"DownloadGate = {config.DownloadGateEnabled}");
+        iniContent.AppendLine($"DownloadGateMessage = {Services.Sharing.DownloadGate.NormaliseMessage(config.DownloadGateMessage)}");
+        iniContent.AppendLine($"TrustedUsers = {string.Join(",", config.TrustedUsers.Where(u => !string.IsNullOrWhiteSpace(u)).Select(u => u.Trim()))}");
 
         iniContent.AppendLine();
         iniContent.AppendLine("[Playback]");
@@ -549,5 +579,38 @@ public class ConfigManager
     {
         var value = items?.Where(i => !string.IsNullOrWhiteSpace(i)).ToList() ?? new List<string>();
         return JsonSerializer.Serialize(value);
+    }
+
+    /// <summary>DPAPI-protects the Spotify client secret before it is persisted to config.ini.</summary>
+    private string? EncodeSpotifySecret(string? secret)
+    {
+        if (string.IsNullOrWhiteSpace(secret)) return secret;
+
+        var protectedValue = _protectedData.Protect(secret);
+        if (protectedValue == null)
+        {
+            // Non-Windows dev only — DPAPI isn't available there. The shipped Windows build always protects.
+            Serilog.Log.Warning("[ConfigManager] Secure storage unavailable; Spotify client secret will be saved unencrypted.");
+            return secret;
+        }
+
+        return ProtectedSecretPrefix + protectedValue;
+    }
+
+    /// <summary>
+    /// Reads back the Spotify client secret. Encrypted values (the <c>enc:</c> prefix) are
+    /// decrypted; legacy plaintext values pass through unchanged and are re-encrypted on save.
+    /// </summary>
+    private string? DecodeSpotifySecret(string? stored)
+    {
+        if (string.IsNullOrWhiteSpace(stored)) return stored;
+        if (!stored.StartsWith(ProtectedSecretPrefix, StringComparison.Ordinal)) return stored;
+
+        var unprotected = _protectedData.Unprotect(stored[ProtectedSecretPrefix.Length..]);
+        if (unprotected == null)
+        {
+            Serilog.Log.Warning("[ConfigManager] Failed to decrypt the Spotify client secret (wrong user context or corrupted data); it will be cleared.");
+        }
+        return unprotected;
     }
 }

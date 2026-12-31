@@ -448,7 +448,7 @@ public class ImportOrchestrator
     /// SourceUrls were fully-lowercase 22-char ids, which is not a real Spotify id — every "Sync"
     /// on those two playlists was refetching a URL that could never have existed.
     /// </summary>
-    private static string CanonicalizeUrl(string input)
+    internal static string CanonicalizeUrl(string input)
     {
         if (string.IsNullOrWhiteSpace(input)) return string.Empty;
 
@@ -456,6 +456,12 @@ public class ImportOrchestrator
         if (value.StartsWith("spotify:", StringComparison.OrdinalIgnoreCase))
         {
             return value;
+        }
+
+        // A YouTube playlist is told apart only by what comes after the "?".
+        if (ImportProviders.YouTubeImportProvider.ExtractPlaylistId(value) is { } youTubeList)
+        {
+            return $"https://www.youtube.com/playlist?list={youTubeList}";
         }
 
         if (Uri.TryCreate(value, UriKind.Absolute, out var uri))

@@ -20,7 +20,7 @@ internal sealed class FakeNetworkSession : IAsyncDisposable
 {
     public const string Flac = @"Music\Artist - Track.flac";
 
-    private readonly string _folder = Directory.CreateTempSubdirectory("singularity-fake-soulseek-").FullName;
+    private readonly string _folder = Directory.CreateTempSubdirectory("orbit-fake-soulseek-").FullName;
 
     public required FakeSoulseekNetwork Network { get; init; }
     public required SoulseekAdapter Adapter { get; init; }
@@ -35,12 +35,13 @@ internal sealed class FakeNetworkSession : IAsyncDisposable
         var network = new FakeSoulseekNetwork(listenPort, peers);
         var config = new AppConfig
         {
-            Username = "singularity-test",
+            Username = "orbit-test",
             SoulseekServer = "127.0.0.1",
             SoulseekPort = network.Port,
             ListenPort = listenPort,
             SearchTimeout = 5000,
             MaxPeerQueueLength = 120,
+            EnableLibrarySharing = false,
             SearchTokenBucketCapacity = 5,
             SearchTokenBucketRefillMs = 500
         };
@@ -60,6 +61,16 @@ internal sealed class FakeNetworkSession : IAsyncDisposable
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(90));
         await adapter.ConnectAsync("password", limit.Token);
         return session;
+    }
+
+    public async Task<(List<Track> Tracks, SearchReplySummary Replies)> SearchAsync(string query = "artist track")
+    {
+        var replies = SearchReplySummary.Empty;
+        var profile = SearchLoadSheddingPolicy.Compute(Config, 0) with { Replied = r => replies += r };
+        var tracks = new List<Track>();
+        await foreach (var track in Adapter.StreamResultsAsync(query, ["flac"], (null, null), DownloadMode.Normal, profile))
+            tracks.Add(track);
+        return (tracks, replies);
     }
 
     public async Task<(bool Done, List<int> Places)> DownloadAsync(string peer)

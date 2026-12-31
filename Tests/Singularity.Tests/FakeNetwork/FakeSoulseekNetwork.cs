@@ -27,9 +27,6 @@ public sealed record FakePeer(string Name)
     /// <summary>How long a request waits in the queue before the file is sent. Null: never sent.</summary>
     public TimeSpan? SendAfter { get; init; }
 
-    /// <summary>Sends the file in 20 pieces spread over this time, like a slow connection. Zero: at once.</summary>
-    public TimeSpan SendOver { get; init; }
-
     /// <summary>The answer to a download request, e.g. "Queued" or "Banned".</summary>
     public string RequestAnswer { get; init; } = "Queued";
 
@@ -279,12 +276,7 @@ public sealed class FakeSoulseekNetwork : IAsyncDisposable
             await stream.WriteAsync(hello.Framed(), _stop.Token);
             await stream.WriteAsync(BitConverter.GetBytes(token), _stop.Token);
             await stream.ReadExactlyAsync(new byte[8], _stop.Token); // where to start
-            for (var piece = 0; piece < 20; piece++)
-            {
-                await stream.WriteAsync(new byte[FileSize / 20], _stop.Token);
-                await stream.FlushAsync(_stop.Token);
-                if (peer.SendOver > TimeSpan.Zero) await Task.Delay(peer.SendOver / 20, _stop.Token);
-            }
+            await stream.WriteAsync(new byte[FileSize], _stop.Token);
             await stream.ReadAsync(new byte[1], _stop.Token); // the client closes when it has everything
         }
         catch (Exception ex) when (IsClosed(ex))

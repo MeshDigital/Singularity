@@ -35,7 +35,11 @@ public class MetadataTaggerService : ITaggerService
         IFileWriteService fileWriteService) // Phase 1A
     {
         _logger = logger;
-        _httpClient = new HttpClient();
+        _httpClient = new HttpClient(new SocketsHttpHandler
+        {
+            // Look addresses up again now and then: this client lives as long as the app.
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        });
         _httpClient.Timeout = TimeSpan.FromSeconds(10);
         _fileWriteService = fileWriteService; // Phase 1A
     }

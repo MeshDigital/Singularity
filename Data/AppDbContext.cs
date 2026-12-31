@@ -35,6 +35,7 @@ public class AppDbContext : DbContext
     public DbSet<Entities.LibraryActionLogEntity> LibraryActionLogs { get; set; } // Phase 16.1: Ledger
     public DbSet<Entities.LibraryFolderEntity> LibraryFolders { get; set; } // Library Folder Scanner
     public DbSet<Entities.SmartCrateDefinitionEntity> SmartCrateDefinitions { get; set; } // Phase 23: Smart Crates
+    public DbSet<Entities.UploadHistoryEntity> UploadHistory { get; set; } // Sharing: files people got from this library
     public DbSet<Entities.PeerReliabilityEntity> PeerReliability { get; set; } // Phase 9: Hedged Resilience
     public DbSet<Entities.DownloadHistoryEntity> DownloadHistory { get; set; } // Download intelligence log
     public DbSet<Entities.EngineDiagnosticEventEntity> EngineDiagnosticEvents { get; set; } // Engine Diagnostics: import/search audit trail

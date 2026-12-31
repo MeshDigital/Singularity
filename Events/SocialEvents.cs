@@ -15,6 +15,12 @@ public record RoomMessageReceivedEvent(Guid Id, string RoomName, string Username
 
 public record RoomMembershipChangedEvent(string RoomName, string Username, bool Joined);
 
+/// <summary>Someone's upload finished (sent, failed, stopped or dropped); UploadHistoryService saves it.</summary>
+public record UploadFinishedEvent(Singularity.Data.Entities.UploadHistoryEntity Record);
+
+/// <summary>The upload queue or the upload history changed; the Users page reloads its "Downloading from you" list.</summary>
+public record UploadsChangedEvent;
+
 /// <summary>Published when the user clicks a chat/room notification — asks the Users page to open that thread.</summary>
 public record OpenConversationRequestedEvent(string? Username, string? RoomName);
 
@@ -29,3 +35,9 @@ public record ActiveConversationChangedEvent(string? Username);
 
 /// <summary>Same as <see cref="ActiveConversationChangedEvent"/>, for the currently-open chat room.</summary>
 public record ActiveRoomChangedEvent(string? RoomName);
+
+/// <summary>Published when the user clicks a peer's username in room chat (a message bubble or the
+/// member roster) — asks the Users page to open that peer's profile, the same path an incoming 1:1
+/// message already uses. Chat is the discovery entry point, so this closes the loop from a room full
+/// of strangers to their Browse Shares / Download History / Chat surfaces.</summary>
+public record OpenUserProfileRequestEvent(string Username);

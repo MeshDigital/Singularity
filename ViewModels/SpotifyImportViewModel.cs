@@ -729,10 +729,7 @@ public class SpotifyImportViewModel : INotifyPropertyChanged
         return true;
     }
 
-    private static void OpenUrl(string url)
-    {
-        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-    }
+    private static void OpenUrl(string url) => Singularity.Utils.ExternalUrlHelper.TryOpen(url);
 
     public async Task LoadPlaylistAsync()
     {

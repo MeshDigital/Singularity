@@ -42,7 +42,6 @@ public partial class App : Application
     /// keeps running unattended instead of the process exiting the moment the window closes.
     /// </summary>
     public bool IsExitRequested { get; set; }
-    private Views.Avalonia.ErrorStreamWindow? _errorStreamWindow;
 
     public override void Initialize()
     {
@@ -324,6 +323,8 @@ public partial class App : Application
                         _ = Services.GetRequiredService<RoomChatService>();
                         _ = Services.GetRequiredService<NotificationCenterService>();
                         _ = Services.GetRequiredService<PeerVerificationChallengeService>();
+                        _ = Services.GetRequiredService<Singularity.Services.Sharing.DownloadGateService>();
+                        _ = Services.GetRequiredService<Singularity.Services.Sharing.UploadHistoryService>();
 
                         // Start IHostedService background workers (like BackgroundJobWorker)
                         try
@@ -643,13 +644,20 @@ public partial class App : Application
         services.AddSingleton<Services.ImportProviders.CsvImportProvider>();
         services.AddSingleton<Services.ImportProviders.SpotifyLikedSongsImportProvider>();
         services.AddSingleton<Services.ImportProviders.TracklistImportProvider>();
+        services.AddSingleton<Services.ImportProviders.PlaylistFileImportProvider>();
+        services.AddSingleton<Services.ImportProviders.SoundCloudImportProvider>();
+        services.AddSingleton<Services.ImportProviders.YouTubeImportProvider>();
         
         // Phase 1: Persistent Enrichment Queue
         services.AddSingleton<Services.Repositories.IEnrichmentTaskRepository, Services.Repositories.EnrichmentTaskRepository>();
         
         // Register as interface for Orchestrator
         services.AddSingleton<IImportProvider>(sp => sp.GetRequiredService<Services.ImportProviders.SpotifyImportProvider>());
+        // Before CSV, which takes any file that exists.
+        services.AddSingleton<IImportProvider>(sp => sp.GetRequiredService<Services.ImportProviders.PlaylistFileImportProvider>());
         services.AddSingleton<IImportProvider>(sp => sp.GetRequiredService<Services.ImportProviders.CsvImportProvider>());
+        services.AddSingleton<IImportProvider>(sp => sp.GetRequiredService<Services.ImportProviders.SoundCloudImportProvider>());
+        services.AddSingleton<IImportProvider>(sp => sp.GetRequiredService<Services.ImportProviders.YouTubeImportProvider>());
         services.AddSingleton<IImportProvider>(sp => sp.GetRequiredService<Services.ImportProviders.SpotifyLikedSongsImportProvider>());
         services.AddSingleton<IImportProvider>(sp => sp.GetRequiredService<Services.ImportProviders.TracklistImportProvider>());
 
@@ -820,6 +828,9 @@ public partial class App : Application
         services.AddSingleton<SearchOrchestrationService>();
         services.AddSingleton<DownloadOrchestrationService>();
         services.AddSingleton<IBulkOperationCoordinator, BulkOperationCoordinator>(); // Phase 10.5: Refined Workflow
+        services.AddSingleton<BlockedNameMonitor>();
+        services.AddSingleton<Singularity.Services.Sharing.DownloadGateService>();
+        services.AddSingleton<Singularity.Services.Sharing.UploadHistoryService>();
         services.AddSingleton<DownloadDiscoveryService>();
 
         
@@ -851,6 +862,7 @@ public partial class App : Application
 
         // Update check — single GET against GitHub Releases, opt-out via AppConfig.EnableUpdateCheck.
         services.AddSingleton<IUpdateCheckService, UpdateCheckService>();
+        services.AddSingleton<Services.Diagnostics.FeedbackReportService>();
         
         // Views - Register all page controls for NavigationService
         services.AddTransient<Views.Avalonia.HomePage>();
@@ -1087,6 +1099,11 @@ public partial class App : Application
                 return true;
         }
 
+        // A connection attempt Soulseek.NET stopped waiting for, which then fails with nobody listening: the other
+        // side can't be reached, or this PC has no network yet, such as right after it wakes from sleep.
+        if (ex is System.Net.Sockets.SocketException { SocketErrorCode: System.Net.Sockets.SocketError.HostUnreachable or System.Net.Sockets.SocketError.NetworkUnreachable or System.Net.Sockets.SocketError.NetworkDown or System.Net.Sockets.SocketError.HostDown })
+            return true;
+
         // SocketException: network timeout / connection refused / peer abort during Soulseek churn.
         if (ex is SocketException se && (se.NativeErrorCode == 10060 || se.NativeErrorCode == 10061 || se.NativeErrorCode == 10054 || se.NativeErrorCode == 10053 || se.NativeErrorCode == 995))
             return true;
@@ -1127,27 +1144,14 @@ public partial class App : Application
         return false;
     }
 
-    private Views.Avalonia.ErrorStreamWindow CreateErrorStreamWindow()
-    {
-        var window = new Views.Avalonia.ErrorStreamWindow();
-        window.Closed += (_, _) =>
-        {
-            if (ReferenceEquals(_errorStreamWindow, window))
-            {
-                _errorStreamWindow = null;
-            }
-        };
-
-        return window;
-    }
-
+    /// <summary>
+    /// Logs an unexpected error, adds it to the error list and tells the user with a notice they can click. The window
+    /// itself only opens by itself when there is no main window to show a notice in, or when Singularity is about to stop.
+    /// </summary>
     private async void HandleGlobalException(Exception? exception, string source, bool isTerminating)
     {
         try
         {
-            var errorMessage = exception?.Message ?? "Unknown error";
-            var stackTrace = exception?.ToString() ?? "No stack trace available";
-
             // Filter transient Soulseek P2P network noise — expected failures during
             // distributed parent negotiation and peer connection cycling.
             if (exception != null && IsTransientSoulseekError(exception))
@@ -1156,64 +1160,28 @@ public partial class App : Application
                 return;
             }
 
+            var cause = exception == null ? null : Singularity.Services.Diagnostics.ErrorLog.Cause(exception);
             if (isTerminating)
-            {
-                Serilog.Log.Fatal(exception, "🚨 {Source}: {Message}", source, errorMessage);
-            }
+                Serilog.Log.Fatal(exception, "🚨 {Source}: {Message}", source, cause?.Message ?? "Unknown error");
             else
-            {
-                Serilog.Log.Warning(exception, "⚠️ {Source}: {Message}", source, errorMessage);
-            }
+                Serilog.Log.Error(exception, "⚠️ {Source}: {Message}", source, cause?.Message ?? "Unknown error");
 
-            // Add to error stream window on UI thread
             await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
             {
                 try
                 {
-                    // Create window if needed
-                    if (_errorStreamWindow == null)
-                    {
-                        _errorStreamWindow = CreateErrorStreamWindow();
-                    }
-
-                    // Add the error
-                    _errorStreamWindow.AddError(source, errorMessage, stackTrace);
-
-                    // Show window if not already visible
-                    if (!_errorStreamWindow.IsVisible)
-                    {
-                        _errorStreamWindow.Show();
-                        _errorStreamWindow.Activate();
-                    }
-                    else
-                    {
-                        // Bring to front
-                        _errorStreamWindow.Activate();
-                    }
-
-                    // If terminating, show a brief alert
-                    if (isTerminating)
-                    {
-                        var alert = new Window
-                        {
-                            Title = "Critical Error",
-                            Content = new TextBlock
-                            {
-                                Text = "A critical error occurred and the application will terminate.\nCheck the Error Stream window for details.",
-                                TextWrapping = TextWrapping.Wrap,
-                                Margin = new Thickness(20)
-                            },
-                            SizeToContent = SizeToContent.WidthAndHeight,
-                            WindowStartupLocation = WindowStartupLocation.CenterScreen
-                        };
-                        alert.Show();
-                    }
+                    bool tell = Singularity.Services.Diagnostics.ErrorLog.Current.Add(exception, source, out var item);
+                    var main = (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow as MainWindow;
+                    if (isTerminating || main is not { IsLoaded: true } || Services?.GetService<IEventBus>() is not { } events)
+                        Views.Avalonia.ErrorStreamWindow.ShowOne(isTerminating);
+                    else if (tell)
+                        events.Publish(new ToastRequestedEvent(item.Title, item.Advice, NotificationType.Warning, TimeSpan.FromSeconds(10), OpenPage: ErrorsPage));
                 }
                 catch (Exception ex)
                 {
-                    Serilog.Log.Fatal(ex, "Failed to show error stream window");
+                    Serilog.Log.Fatal(ex, "Failed to show the error list");
                     // Last resort: console output
-                    Console.WriteLine($"CRITICAL ERROR: {source} - {errorMessage}");
+                    Console.WriteLine($"CRITICAL ERROR: {source} - {cause?.Message}");
                 }
             });
         }
@@ -1224,5 +1192,8 @@ public partial class App : Application
             Console.WriteLine($"Original error: {exception}");
         }
     }
+
+    /// <summary>Where a click on the notice leads: the error list, which is a window and not a page.</summary>
+    internal const string ErrorsPage = "Errors";
 
 }

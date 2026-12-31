@@ -99,7 +99,7 @@ public class SearchViewModelTests
         Assert.True(vm.TotalResultsReceived > 0);
         Assert.Equal(vm.TotalResultsReceived, vm.SearchResultsView.Count);
         Assert.Equal(0, vm.ResultsPerSecond);
-        Assert.Contains("stream idle", vm.StatusText, StringComparison.OrdinalIgnoreCase);
+        Assert.StartsWith($"Found {vm.TotalResultsReceived} file", vm.StatusText);
         Assert.True(collectionEvents <= vm.TotalResultsReceived, $"Expected batched UI updates, got {collectionEvents} collection change events for {vm.TotalResultsReceived} result(s).");
     }
 
@@ -143,6 +143,63 @@ public class SearchViewModelTests
         Assert.Equal("8A", mapped.MusicalKey);
         Assert.Equal(0.74, mapped.Energy);
         Assert.Equal("https://example.com/art.jpg", mapped.AlbumArtUrl);
+    }
+
+    [Fact]
+    public async Task ReScoring_AfterAFilterChange_KeepsTheMatchScoreOnItsScale()
+    {
+        // A format chip, weight or "Clear" re-scores the cached results. That used ResultSorter's
+        // 0–1 score, so every Match of ~70 became ~1 and the match bars emptied.
+        var scheduler = UndisposedEventLoop();
+        using var _ = UseMainThreadScheduler(scheduler);
+
+        var vm = CreateViewModel((_, token) => FiniteTrackStream(new[] { CreateTrack("peer-1") }, token));
+        vm.SearchQuery = "Artist Track";
+        await WaitForTaskAsync(InvokeUnifiedSearchAsync(vm), TimeSpan.FromSeconds(5));
+        for (var i = 0; i < 100 && vm.SearchResultsView.Count < 1; i++) await Task.Delay(50);
+        var before = vm.SearchResultsView[0].MatchConfidence;
+        Assert.True(before > 1, $"search scored {before}");
+
+        typeof(SearchViewModel).GetMethod("RecalculateScores", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(vm, null);
+
+        Assert.Equal(before, vm.SearchResultsView[0].MatchConfidence, 3);
+    }
+
+    [Fact]
+    public async Task A_RemixFromABetterPeer_RanksBelowTheOriginal_WithItsReason()
+    {
+        // #868: the match score is mostly quality and availability, so a remix from a faster peer
+        // used to top the list above the original.
+        var scheduler = UndisposedEventLoop();
+        using var _ = UseMainThreadScheduler(scheduler);
+
+        Track Copy(string peer, string file, int seconds, int uploadSpeed) => new()
+        {
+            Artist = "Netsky", Title = System.IO.Path.GetFileNameWithoutExtension(file.Split('\\')[^1]), Filename = file,
+            Format = "mp3", Bitrate = 320, Length = seconds, Size = seconds * 40_000L, Username = peer,
+            HasFreeUploadSlot = true, UploadSpeed = uploadSpeed,
+        };
+        var remix = Copy("peer-remix", @"Rio (Remixes)\Netsky - Rio (Scales Remix).mp3", 401, uploadSpeed: 2_000_000);
+        var tracks = new[]
+        {
+            remix,
+            Copy("peer-1", @"Netsky\3\Netsky - Rio.mp3", 229, uploadSpeed: 100_000),
+            Copy("peer-2", @"Netsky\3\03 - Rio.mp3", 229, uploadSpeed: 100_000),
+            Copy("peer-3", @"dnb\Netsky - Rio.mp3", 230, uploadSpeed: 100_000),
+        };
+        var vm = CreateViewModel((_, token) => FiniteTrackStream(tracks, token));
+
+        vm.SearchQuery = "Netsky Rio";
+        await WaitForTaskAsync(InvokeUnifiedSearchAsync(vm), TimeSpan.FromSeconds(5));
+        // The search may stop early on a perfect match; the remix and one original are enough.
+        for (var i = 0; i < 100 && vm.SearchResultsView.Count < Math.Max(2, vm.TotalResultsReceived); i++) await Task.Delay(50);
+        Assert.True(vm.SearchResultsView.Count >= 2);
+
+        var shown = vm.SearchResultsView.ToList();
+        Assert.NotSame(remix, shown[0].RawResult.Model);
+        Assert.Same(remix, shown[^1].RawResult.Model);
+        Assert.StartsWith("Ranked lower: \"remix\" is not in your search", shown[^1].MatchReason);
+        Assert.True(shown[0].MatchConfidence > shown[^1].MatchConfidence);
     }
 
     private static SearchViewModel CreateViewModel(Func<string, CancellationToken, IAsyncEnumerable<Track>> streamFactory)

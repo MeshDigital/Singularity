@@ -7,6 +7,9 @@ namespace Singularity.Services;
 
 public interface IDialogService
 {
+    /// <summary>"Send feedback": makes a zip with a screenshot, recent log and errors for the user to send themselves.</summary>
+    Task ShowFeedbackDialogAsync();
+
     // Phase 23: Smart Crate Editor
     Task<Data.Entities.SmartCrateDefinitionEntity?> ShowSmartCrateEditorAsync(ViewModels.Library.SmartCrateEditorViewModel vm);
 

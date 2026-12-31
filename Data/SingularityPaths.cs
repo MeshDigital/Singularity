@@ -13,6 +13,14 @@ public static class SingularityPaths
 {
     public const string DbPathEnvironmentVariable = "SINGULARITY_DB_PATH";
 
+    public static string RoamingRoot => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+    public static string LocalRoot => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+    /// <summary>The settings folder (config.ini and small state files).</summary>
+    public static string AppDataDirectory =>
+        Path.Combine(RoamingRoot, "Singularity");
+
     public static string LibraryDbPath =>
         Environment.GetEnvironmentVariable(DbPathEnvironmentVariable) is { Length: > 0 } overridePath
             ? overridePath

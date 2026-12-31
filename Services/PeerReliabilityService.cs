@@ -5,17 +5,34 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Singularity.Data.Entities;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Singularity.Services;
 
 public sealed class PeerReliabilityService
 {
+    /// <summary>
+    /// How long it takes a peer's history to count half as much. Without fading, 5 attempts without a
+    /// completion ranked a peer last for good, even when the cause was ours, months ago.
+    /// </summary>
+    public static readonly TimeSpan HistoryHalfLife = TimeSpan.FromDays(14);
+
     private readonly ConcurrentDictionary<string, PeerStats> _peers = new(StringComparer.OrdinalIgnoreCase);
     private readonly DatabaseService _databaseService;
+    private readonly ILogger<PeerReliabilityService> _logger;
+    private readonly Func<DateTime> _utcNow;
 
-    public PeerReliabilityService(DatabaseService databaseService)
+    public PeerReliabilityService(DatabaseService databaseService, ILogger<PeerReliabilityService>? logger = null)
+        : this(databaseService, logger, null)
+    {
+    }
+
+    internal PeerReliabilityService(DatabaseService databaseService, ILogger<PeerReliabilityService>? logger, Func<DateTime>? utcNow)
     {
         _databaseService = databaseService;
+        _logger = logger ?? NullLogger<PeerReliabilityService>.Instance;
+        _utcNow = utcNow ?? (() => DateTime.UtcNow);
         LoadFromDatabase();
     }
 
@@ -85,13 +102,16 @@ public sealed class PeerReliabilityService
         if (string.IsNullOrWhiteSpace(username)) return 0.50;
         if (!_peers.TryGetValue(username, out var peer)) return 0.50;
 
-        var starts = Math.Max(1, Interlocked.Read(ref peer.DownloadStarts));
+        AgeIfDue(peer);
         var completions = Interlocked.Read(ref peer.DownloadCompletions);
         var failures = Interlocked.Read(ref peer.DownloadFailures);
         var stalls = Interlocked.Read(ref peer.StallFailures);
         var bytes = Interlocked.Read(ref peer.BytesTransferred);
 
-        var completionRate = Math.Clamp((double)completions / starts, 0.0, 1.0);
+        // Judged on finished attempts only. A request counted as a start even when we cancelled it or
+        // left the queue, so those dragged the rate down without the peer doing anything wrong.
+        var finished = completions + failures;
+        var completionRate = Math.Clamp((double)completions / Math.Max(1, finished), 0.0, 1.0);
         var stallRate = failures > 0 ? Math.Clamp((double)stalls / failures, 0.0, 1.0) : 0.0;
 
         var completedCount = Math.Max(1, completions);
@@ -100,18 +120,55 @@ public sealed class PeerReliabilityService
 
         var score = 0.20 + (completionRate * 0.55) + ((1.0 - stallRate) * 0.15) + (throughputFactor * 0.10);
 
-        if (starts < 3)
+        if (finished < 3)
         {
             score = Math.Max(score, 0.45);
         }
 
-        // Phase 9: De-prioritize bad peers
-        if (starts >= 5 && completions == 0)
+        // Phase 9: De-prioritize bad peers: 5 of their own failures and nothing completed. History
+        // fades (HistoryHalfLife), so this lifts again unless they keep failing.
+        if (failures >= 5 && completions == 0)
         {
-            score = 0.01; // Very low score for peers with 100% failure rate over 5+ attempts
+            score = 0.01;
         }
 
         return Math.Clamp(score, 0.05, 0.99);
+    }
+
+    /// <summary>
+    /// Reliability score for a peer that has recorded at least one download attempt, or null for
+    /// unknown / never-downloaded peers. Unlike <see cref="GetReliabilityScore"/> (which returns the
+    /// neutral 0.50 for unknowns), this lets room rosters leave such members unbadged instead of
+    /// showing a meaningless score for everyone.
+    /// </summary>
+    public double? TryGetReliabilityScore(string? username)
+    {
+        if (string.IsNullOrWhiteSpace(username) || !_peers.TryGetValue(username, out var peer))
+            return null;
+
+        // "Recorded history" == at least one download attempt (mirrors the user-facing "downloads"
+        // count). Peers surfaced only as search candidates are deliberately left unbadged.
+        if (Interlocked.Read(ref peer.DownloadStarts) <= 0)
+            return null;
+
+        return GetReliabilityScore(username);
+    }
+
+    /// <summary>
+    /// Batch reliability lookup over a room roster. Reads the in-memory <see cref="_peers"/> cache
+    /// (hydrated once at startup), so a 300-member room costs one dictionary pass with zero DB
+    /// round-trips — never a per-row SQLite query. Only peers with recorded history are returned.
+    /// </summary>
+    public IReadOnlyDictionary<string, double> GetReliabilityScores(IEnumerable<string> usernames)
+    {
+        var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        foreach (var username in usernames)
+        {
+            var score = TryGetReliabilityScore(username);
+            if (score is double value)
+                result[username] = value;
+        }
+        return result;
     }
 
     public PeerGlobalSnapshot GetGlobalSnapshot()
@@ -140,6 +197,7 @@ public sealed class PeerReliabilityService
         if (string.IsNullOrWhiteSpace(username) || !_peers.TryGetValue(username, out var peer))
             return null;
 
+        AgeIfDue(peer);
         return new PeerUserSnapshot(
             username,
             Interlocked.Read(ref peer.SearchCandidates),
@@ -162,9 +220,14 @@ public sealed class PeerReliabilityService
 
     private PeerStats GetOrCreate(string username)
     {
-        if (_peers.TryGetValue(username, out var existing)) return existing;
+        if (_peers.TryGetValue(username, out var existing))
+        {
+            AgeIfDue(existing);
+            return existing;
+        }
 
-        var created = _peers.GetOrAdd(username, static _ => new PeerStats());
+        var nowTicks = _utcNow().Ticks;
+        var created = _peers.GetOrAdd(username, _ => new PeerStats { AgedAtTicks = nowTicks });
 
         if (_peers.Count > MaxTrackedPeers)
         {
@@ -189,9 +252,10 @@ public sealed class PeerReliabilityService
                 _peers.TryRemove(key, out _);
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Best-effort cleanup — never let eviction itself become a new failure mode.
+            // intentional: best-effort cleanup — never let eviction itself become a new failure mode.
+            _logger.LogDebug(ex, "Peer reliability eviction failed");
         }
     }
 
@@ -210,14 +274,17 @@ public sealed class PeerReliabilityService
                     DownloadFailures = entity.DownloadFailures,
                     StallFailures = entity.StallFailures,
                     BytesTransferred = entity.BytesTransferred,
-                    LastSeenTicks = entity.LastSeenTicks
+                    LastSeenTicks = entity.LastSeenTicks,
+                    // 0: saved before history faded; it starts fading from now.
+                    AgedAtTicks = entity.CountsAgedAtTicks > 0 ? entity.CountsAgedAtTicks : _utcNow().Ticks
                 };
+                AgeIfDue(stats);
                 _peers[entity.Username] = stats;
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Log or handle
+            _logger.LogWarning(ex, "Failed to load peer reliability history from database");
         }
     }
 
@@ -236,18 +303,47 @@ public sealed class PeerReliabilityService
                 StallFailures = stats.StallFailures,
                 BytesTransferred = stats.BytesTransferred,
                 LastSeenTicks = stats.LastSeenTicks,
+                CountsAgedAtTicks = Interlocked.Read(ref stats.AgedAtTicks),
                 LastUpdated = DateTime.UtcNow
             };
             _databaseService.UpsertPeerReliability(entity);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Log or handle
+            _logger.LogWarning(ex, "Failed to save peer reliability stats for {Username}", username);
+        }
+    }
+
+    /// <summary>
+    /// Halves the completions, failures, stalls and bytes once for every <see cref="HistoryHalfLife"/>
+    /// passed since they were last halved. Whole half-lives only, so the counts stay whole numbers and
+    /// reading often doesn't wear them down. Search sightings and download requests are counts shown
+    /// to the user, so they are kept.
+    /// </summary>
+    private void AgeIfDue(PeerStats peer)
+    {
+        var now = _utcNow().Ticks;
+        if (now - Interlocked.Read(ref peer.AgedAtTicks) < HistoryHalfLife.Ticks)
+            return;
+
+        lock (peer)
+        {
+            var halfLives = (now - peer.AgedAtTicks) / HistoryHalfLife.Ticks;
+            if (halfLives <= 0)
+                return;
+
+            var shift = (int)Math.Min(halfLives, 62);
+            Interlocked.Exchange(ref peer.DownloadCompletions, peer.DownloadCompletions >> shift);
+            Interlocked.Exchange(ref peer.DownloadFailures, peer.DownloadFailures >> shift);
+            Interlocked.Exchange(ref peer.StallFailures, peer.StallFailures >> shift);
+            Interlocked.Exchange(ref peer.BytesTransferred, peer.BytesTransferred >> shift);
+            Interlocked.Exchange(ref peer.AgedAtTicks, peer.AgedAtTicks + halfLives * HistoryHalfLife.Ticks);
         }
     }
 
     private sealed class PeerStats
     {
+        public long AgedAtTicks;
         public long SearchCandidates;
         public long DownloadStarts;
         public long DownloadCompletions;

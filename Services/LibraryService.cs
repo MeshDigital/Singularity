@@ -152,8 +152,10 @@ public class LibraryService : ILibraryService
                 existingEntity.Bitrate = entry.Bitrate;
                 existingEntity.DurationSeconds = entry.DurationSeconds;
                 existingEntity.Format = entry.Format;
-                existingEntity.Label = entry.Label;
-                existingEntity.Comments = entry.Comments;
+                // An empty label or comment means the caller didn't have one (a fresh download, a playlist
+                // re-save), not that it should be cleared: keep what enrichment or the user put there.
+                if (!string.IsNullOrWhiteSpace(entry.Label)) existingEntity.Label = entry.Label;
+                if (!string.IsNullOrWhiteSpace(entry.Comments)) existingEntity.Comments = entry.Comments;
                 existingEntity.LastUsedAt = DateTime.UtcNow;
                 
                 // Preserve scientific data if input is empty (don't overwrite enrichment with nulls)

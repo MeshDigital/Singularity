@@ -659,7 +659,7 @@ public class PlaylistTrackViewModel : INotifyPropertyChanged, Library.ILibraryNo
             };
         }
     }
-    public string DurationDisplay => Model.CanonicalDuration.HasValue ? TimeSpan.FromMilliseconds(Model.CanonicalDuration.Value).ToString(@"mm\:ss") : "—";
+    public string DurationDisplay => Singularity.Utils.NumFormat.DurationMs(Model.CanonicalDuration);
 
     // Curation & Trust
     // Phase 0.6: Truth in UI (Must be completed to be verified)

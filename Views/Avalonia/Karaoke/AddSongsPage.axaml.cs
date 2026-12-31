@@ -26,6 +26,19 @@ public partial class AddSongsPage : UserControl
         DataContext = viewModel;
     }
 
+    private async void OnAddList(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AddSongsViewModel vm || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;
+        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Add songs from a list file",
+            FileTypeFilter = new[] { new FilePickerFileType("Song lists") { Patterns = new[] { "*.csv", "*.m3u", "*.m3u8", "*.txt", "*.json" } } },
+        });
+        if (files.Select(f => f.TryGetLocalPath()).OfType<string>().FirstOrDefault() is not { } path) return;
+        vm.Link = path;
+        if (vm.ImportCommand.CanExecute(null)) vm.ImportCommand.Execute(null);
+    }
+
     private async void OnAddFile(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not AddSongsViewModel vm || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage) return;

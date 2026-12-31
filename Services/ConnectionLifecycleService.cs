@@ -74,6 +74,7 @@ public sealed class ConnectionLifecycleService : IConnectionLifecycleService, ID
     private readonly SemaphoreSlim _commandLock = new(1, 1);
     private string? _lastPassword;
     private volatile bool _manualDisconnect;
+    private volatile bool _kickedByServer;
     private int _reconnectRetryCount;
     private int _quickRetryCount;
     private DateTime _coolingUntilUtc = DateTime.MinValue;
@@ -82,6 +83,31 @@ public sealed class ConnectionLifecycleService : IConnectionLifecycleService, ID
     private CancellationTokenSource? _activeConnectCts;
     private string? _lastDisconnectStatusReason;
     private bool _inLoginConflict; // set when UNKNOWN_UNPLANNED_DROP_LOGGED_IN detected
+
+    // #329: real evictions (LOGGED_IN drops) are counted on their own. _reconnectRetryCount also counts plain connect
+    // timeouts, which made three server timeouts read as "evicted 3× by a competing login". Evictions within
+    // EvictionWindow of each other add up across logins, so a genuine login ping-pong still escalates.
+    private static readonly TimeSpan EvictionWindow = TimeSpan.FromMinutes(30);
+    internal const int EvictionEscalationThreshold = 3;
+    private int _evictionCount;
+    private DateTime _lastEvictionUtc = DateTime.MinValue;
+
+    /// <summary>Real competing-login evictions in the current window (tests and diagnostics).</summary>
+    internal int EvictionCount => _evictionCount;
+
+    /// <summary>True while a competing-login cooldown governs reconnects (tests and diagnostics).</summary>
+    internal bool InLoginConflict => _inLoginConflict;
+
+    /// <summary>A connect that failed at the network level (timeout, refused, unreachable), not a login conflict.</summary>
+    internal static bool IsNetworkFailure(Exception ex)
+    {
+        for (var e = ex; e is not null; e = e.InnerException)
+        {
+            if (e is System.Net.Sockets.SocketException or TimeoutException or System.IO.IOException) return true;
+            if (e.GetType().Name is "ConnectionException" or "ConnectionReadException" or "ConnectionWriteException") return true;
+        }
+        return false;
+    }
     private int _consecutiveLoginDrops; // counts LoggingIn→Disconnected mid-handshake drops
     private DateTime _lastHostSignalRecoveryUtc = DateTime.MinValue;
     // Windows fires NetworkAddressChanged on every mesh WiFi roam, IPv6 temp-address rotation,
@@ -138,10 +164,15 @@ public sealed class ConnectionLifecycleService : IConnectionLifecycleService, ID
         if (_state == ConnectionLifecycleState.CoolingDown)
         {
             var remaining = _coolingUntilUtc - DateTime.UtcNow;
-            _logger.LogWarning(
-                "Lifecycle: connect request rejected — CoolingDown ({Remaining:F0}s remaining). corr={Corr}",
-                Math.Max(0, remaining.TotalSeconds), correlationId ?? "-");
-            return;
+            if (remaining > TimeSpan.Zero)
+            {
+                _logger.LogWarning(
+                    "Lifecycle: connect request rejected — CoolingDown ({Remaining:F0}s remaining). corr={Corr}",
+                    remaining.TotalSeconds, correlationId ?? "-");
+                return;
+            }
+
+            TryTransition(ConnectionLifecycleState.Disconnected, "cooldown expired (manual reconnect)", correlationId);
         }
 
         await _commandLock.WaitAsync(ct);
@@ -165,6 +196,7 @@ public sealed class ConnectionLifecycleService : IConnectionLifecycleService, ID
                 _lastPassword = password;
 
             _manualDisconnect = false;
+            _kickedByServer = false;
             TryTransition(ConnectionLifecycleState.Connecting, "connect requested", correlationId);
 
             try
@@ -207,6 +239,13 @@ public sealed class ConnectionLifecycleService : IConnectionLifecycleService, ID
                     // Invalid credentials are not a transient network failure.
                     // Suppress reconnect looping until the user explicitly retries.
                     _manualDisconnect = true;
+                }
+                else if (_inLoginConflict && IsNetworkFailure(ex))
+                {
+                    // #329: the server didn't answer — that's the network, not a competing login. Leave the
+                    // login-conflict path so the normal network backoff (and its wording) applies.
+                    _inLoginConflict = false;
+                    _logger.LogInformation("[LIFECYCLE] Reconnect failed at the network level ({Reason}); no longer treating this as a login conflict.", ex.Message);
                 }
 
                 _logger.LogError(
@@ -282,12 +321,21 @@ public sealed class ConnectionLifecycleService : IConnectionLifecycleService, ID
         }
         else if (isDisconnecting)
         {
+            if (_kickedByServer && _state == ConnectionLifecycleState.CoolingDown)
+                return;
+
             TryTransition(
                 ConnectionLifecycleState.Disconnecting,
                 ComposeDisconnectReason("soulseek reported Disconnecting", consume: false));
         }
         else if (isDisconnected)
         {
+            if (_kickedByServer && _state == ConnectionLifecycleState.CoolingDown)
+            {
+                Interlocked.Exchange(ref _lastDisconnectStatusReason, null);
+                return;
+            }
+
             // Include Disconnecting: an unplanned server drop fires Disconnecting then Disconnected
             // in rapid succession, so by the time we reach isDisconnected the state has already
             // moved to Disconnecting — excluding it means the reconnect loop never fires.
@@ -326,7 +374,7 @@ public sealed class ConnectionLifecycleService : IConnectionLifecycleService, ID
                 }
             }
 
-            if (wasActive && AutoReconnectEnabled && !_manualDisconnect)
+            if (wasActive && AutoReconnectEnabled && !_manualDisconnect && !_kickedByServer)
             {
                 CancelActiveConnectAttempt("soulseek reported disconnected");
                 StartAutoReconnectLoop(correlationId: null);
@@ -351,7 +399,7 @@ public sealed class ConnectionLifecycleService : IConnectionLifecycleService, ID
                 ConnectionLifecycleState.Disconnected,
                 ComposeDisconnectReason("soulseek reported not connected", consume: true));
 
-            if (wasActive && AutoReconnectEnabled && !_manualDisconnect)
+            if (wasActive && AutoReconnectEnabled && !_manualDisconnect && !_kickedByServer)
             {
                 CancelActiveConnectAttempt("soulseek reported not connected");
                 StartAutoReconnectLoop(correlationId: null);
@@ -399,6 +447,13 @@ public sealed class ConnectionLifecycleService : IConnectionLifecycleService, ID
         var isLoginConflict = !string.IsNullOrWhiteSpace(evt.Reason)
             && evt.Reason.Contains("UNKNOWN_UNPLANNED_DROP_LOGGED_IN", StringComparison.Ordinal);
 
+        if (isLoginConflict)
+        {
+            var now = DateTime.UtcNow;
+            _evictionCount = now - _lastEvictionUtc > EvictionWindow ? 1 : _evictionCount + 1;
+            _lastEvictionUtc = now;
+        }
+
         if (isLoginConflict && !_inLoginConflict)
         {
             _inLoginConflict = true;
@@ -414,29 +469,17 @@ public sealed class ConnectionLifecycleService : IConnectionLifecycleService, ID
         if (!string.Equals(evt.Status, "kicked", StringComparison.OrdinalIgnoreCase))
             return;
 
+        _kickedByServer = true;
         _coolingUntilUtc = DateTime.UtcNow.AddSeconds(KickCooldownSeconds);
-        TryTransition(ConnectionLifecycleState.CoolingDown, "kicked from server");
-
-        // Wake up after cooldown and restart reconnect loop if eligible
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                var wait = _coolingUntilUtc - DateTime.UtcNow;
-                if (wait > TimeSpan.Zero)
-                    await Task.Delay(wait);
-
-                if (_state == ConnectionLifecycleState.CoolingDown && !_manualDisconnect && AutoReconnectEnabled)
-                {
-                    TryTransition(ConnectionLifecycleState.Disconnected, "cooldown expired");
-                    StartAutoReconnectLoop(correlationId: null);
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error during cooldown expiry restart");
-            }
-        });
+        CancelActiveConnectAttempt("kicked from server");
+        TryTransition(
+            ConnectionLifecycleState.CoolingDown,
+            "kicked from server (another Soulseek client may have signed in with your account)");
+        _eventBus.Publish(new NotificationEvent(
+            "Disconnected from Soulseek",
+            "You were kicked from the Soulseek server — usually because another app signed in with the same account. Auto-reconnect is paused; reconnect manually when ready.",
+            NotificationType.Warning,
+            TimeSpan.FromSeconds(15)));
     }
 
     private string ComposeDisconnectReason(string fallback, bool consume)
@@ -466,7 +509,7 @@ public sealed class ConnectionLifecycleService : IConnectionLifecycleService, ID
 
     private void TriggerHostSignalRecovery(string reason)
     {
-        if (_disposed || _manualDisconnect)
+        if (_disposed || _manualDisconnect || _kickedByServer)
             return;
 
         var now = DateTime.UtcNow;
@@ -526,7 +569,7 @@ public sealed class ConnectionLifecycleService : IConnectionLifecycleService, ID
 
             TryTransition(ConnectionLifecycleState.Disconnected, $"host signal reset: {reason}", correlationId: "host-signal");
 
-            if (AutoReconnectEnabled && !_manualDisconnect)
+            if (AutoReconnectEnabled && !_manualDisconnect && !_kickedByServer)
             {
                 StartAutoReconnectLoop("host-signal");
             }
@@ -550,7 +593,8 @@ public sealed class ConnectionLifecycleService : IConnectionLifecycleService, ID
             {
                 while (_state != ConnectionLifecycleState.LoggedIn
                     && AutoReconnectEnabled
-                    && !_manualDisconnect)
+                    && !_manualDisconnect
+                    && !_kickedByServer)
                 {
                     // Wait out any active cooldown
                     if (_state == ConnectionLifecycleState.CoolingDown)
@@ -580,13 +624,13 @@ public sealed class ConnectionLifecycleService : IConnectionLifecycleService, ID
                         }
 
                         // Escalate after 3 consecutive failures — the competing session is still active
-                        if (_reconnectRetryCount >= 3 && _inLoginConflict)
+                        if (_evictionCount >= EvictionEscalationThreshold && _inLoginConflict)
                         {
                             _coolingUntilUtc = DateTime.UtcNow.AddSeconds(300);
-                            _logger.LogWarning("[LIFECYCLE] Persistent session conflict — {Count} evictions. Extended cooldown 300s.", _reconnectRetryCount);
+                            _logger.LogWarning("[LIFECYCLE] Persistent session conflict — {Count} evictions. Extended cooldown 300s.", _evictionCount);
                             _eventBus.Publish(new NotificationEvent(
                                 "Persistent Session Conflict",
-                                $"Singularity keeps getting evicted ({_reconnectRetryCount}×). Check for Soulseek running on another device or phone. Retrying in 5 min.",
+                                $"Singularity keeps getting evicted ({_evictionCount}×). Check for Soulseek running on another device or phone. Retrying in 5 min.",
                                 NotificationType.Warning,
                                 TimeSpan.FromSeconds(15)));
                             await Task.Delay(300_000);
@@ -607,7 +651,7 @@ public sealed class ConnectionLifecycleService : IConnectionLifecycleService, ID
 
                     await Task.Delay(delayMs);
 
-                    if (_state == ConnectionLifecycleState.LoggedIn || !AutoReconnectEnabled || _manualDisconnect)
+                    if (_state == ConnectionLifecycleState.LoggedIn || !AutoReconnectEnabled || _manualDisconnect || _kickedByServer)
                         break;
 
                     // Wait for a usable network interface before hitting the server.
@@ -616,12 +660,12 @@ public sealed class ConnectionLifecycleService : IConnectionLifecycleService, ID
                     if (!NetworkInterface.GetIsNetworkAvailable())
                     {
                         _logger.LogInformation("Lifecycle: no network available — holding reconnect until connectivity returns.");
-                        while (!NetworkInterface.GetIsNetworkAvailable() && AutoReconnectEnabled && !_manualDisconnect)
+                        while (!NetworkInterface.GetIsNetworkAvailable() && AutoReconnectEnabled && !_manualDisconnect && !_kickedByServer)
                             await Task.Delay(2_000);
                         // Brief additional settle time after the adapter comes back
                         await Task.Delay(3_000);
                         _logger.LogInformation("Lifecycle: network restored — proceeding with reconnect.");
-                        if (!AutoReconnectEnabled || _manualDisconnect) break;
+                        if (!AutoReconnectEnabled || _manualDisconnect || _kickedByServer) break;
                     }
 
                     await RequestConnectAsync(

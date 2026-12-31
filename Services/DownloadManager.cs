@@ -96,8 +96,8 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
     // Phase 2.5: Concurrency control with SemaphoreSlim throttling
     private CancellationTokenSource _globalCts = new();
     private readonly SemaphoreSlim _downloadSemaphore; // Initialized in optimization
-    private readonly ActivePlacePool _places; // the semaphore's places, given back while waiting at a peer
     private readonly SemaphoreSlim _searchSemaphore;
+    private readonly ActivePlacePool _places; // the semaphore's places, given back while waiting at a peer
     private const int DEFAULT_DOWNLOAD_LANES = 3;
     private const int DEFAULT_SEARCH_LANES = 5;
     private int _currentSearchLanes = DEFAULT_SEARCH_LANES;
@@ -181,8 +181,23 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
     /// <summary>A queued track gives its active place back after this long without the peer starting.</summary>
     internal TimeSpan GivePlaceBackAfter { get; set; } = TimeSpan.FromSeconds(20);
 
-    /// <summary>The pause before asking the same peer again after a failed transfer; tests set it to zero.</summary>
-    internal TimeSpan SamePeerRetryDelay { get; set; } = TimeSpan.FromSeconds(2);
+    /// <summary>
+    /// Leaves the peer's queue for another source (plan S12): the next saved source from the same search,
+    /// or else a new search without this peer. Acted on within a few seconds by the transfer's heartbeat.
+    /// </summary>
+    public bool TryAnotherSource(string globalId)
+    {
+        DownloadContext? ctx;
+        lock (_collectionLock) ctx = _downloads.FirstOrDefault(d => d.GlobalId == globalId);
+        if (ctx?.State != PlaylistTrackState.Queued) return false;
+        ctx.SwitchSourceRequested = true;
+        _eventBus.Publish(new Events.TrackDetailedStatusEvent(ctx.GlobalId, $"Leaving the queue of {ctx.CurrentUsername ?? "the peer"} for another source.", false, ctx.CorrelationId));
+        return true;
+    }
+
+    /// <summary>A track still queued at a peer after this long searches once more (plan S10).</summary>
+    internal TimeSpan SearchAgainWhileWaitingAfter { get; set; } = TimeSpan.FromMinutes(30);
+
     public int TotalWorkerSlots => _maxActiveDownloads;
     public bool SoulseekConnected => _soulseek.IsLoggedIn;
 
@@ -278,6 +293,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         _eventBusSubs.Add(_eventBus.GetEvent<UpgradeAvailableEvent>().Subscribe(OnUpgradeAvailable));
         // Phase 6: Library Interactions
         _eventBusSubs.Add(_eventBus.GetEvent<DownloadAlbumRequestEvent>().Subscribe(OnDownloadAlbumRequest));
+        _eventBusSubs.Add(_eventBus.GetEvent<SearchLimitChangedEvent>().Subscribe(OnSearchLimitChanged));
         _eventBusSubs.Add(_eventBus.GetEvent<ForceStartRequestEvent>().Subscribe(e => _ = ForceStartTrack(e.TrackGlobalId)));
         // Per-job priority state (_jobEffectivePriority/_jobBasePriority/_jobFocused/_jobManualSortOrder)
         // was never removed when a playlist/job was deleted — every job ever created kept 4
@@ -391,7 +407,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
     public bool IsTrackAlreadyQueued(string? spotifyTrackId, string artist, string title)
     {
         // A Paused context that isn't a genuine user-initiated pause is an OnHold track hydrated
-        // at startup (EnableMp3Fallback maps OnHold -> Paused). QueueTracksAsync already knows how
+        // at startup (a profile that allows MP3 maps OnHold -> Paused). QueueTracksAsync already knows how
         // to safely resume that in place (see the existingCtx retry branch a few hundred lines up)
         // rather than duplicate it, so it must not be treated as "already queued" here — otherwise
         // GhostAcquisitionOrchestrator (the only caller of this method) skips it every sweep,
@@ -438,17 +454,6 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 {
                     _downloadSemaphore.Release(diff);
                     _logger.LogInformation("ðŸš€ Increased concurrent download limit to {Count}", value);
-
-                    // Soulseek.NET fixes MaximumConcurrentDownloads for the lifetime of the client
-                    // connection (SoulseekClientOptionsPatch, used for all other live reconfiguration,
-                    // deliberately excludes it) — this app-level semaphore change is immediate, but the
-                    // actual number of simultaneous protocol-level transfers won't reach the new ceiling
-                    // until the next Soulseek reconnect.
-                    if (_soulseek.IsConnected)
-                    {
-                        _logger.LogInformation(
-                            "Note: the higher concurrent-download limit will only reach its full effect at the protocol level after the next Soulseek reconnect.");
-                    }
                 }
                 catch (SemaphoreFullException) 
                 {
@@ -474,22 +479,39 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         }
     }
     
+    
     public bool EnableMp3Fallback
     {
         get => _config.EnableMp3Fallback;
         set
         {
-            if (_config.EnableMp3Fallback != value)
-            {
-                _config.EnableMp3Fallback = value;
-                _ = _configManager.SaveAsync(_config);
-                OnPropertyChanged();
-            }
+            if (_config.EnableMp3Fallback == value) return;
+            _config.EnableMp3Fallback = value;
+            _ = _configManager.SaveAsync(_config);
+            OnPropertyChanged();
         }
     }
-    
-    public int MaxQueueWaitTimeMinutes => _config.MaxQueueWaitTimeMinutes;
-    
+
+    /// <summary>How many tracks run at once while Soulseek holds our searches back.</summary>
+    public const int DownloadsWhileHeldBack = 3;
+
+    /// <summary>The last word on whether Soulseek holds our searches back; null before the first.</summary>
+    public SearchLimitChangedEvent? SearchLimit { get; private set; }
+
+    /// <summary>
+    /// How many tracks may run at once right now: the user's number, or fewer while Soulseek holds our
+    /// searches back. The user's own setting never changes, so it is back in force by itself.
+    /// </summary>
+    public int CurrentDownloadLimit => SearchLimit is { Status: not ThrottleStatus.None }
+        ? Math.Min(DownloadsWhileHeldBack, _maxActiveDownloads)
+        : _maxActiveDownloads;
+
+    private void OnSearchLimitChanged(SearchLimitChangedEvent e)
+    {
+        SearchLimit = e;
+        OnPropertyChanged(nameof(SearchLimit));
+    }
+
     public async Task InitAsync()
 
     {
@@ -551,8 +573,11 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 {
                     try
                     {
-                        // Mark the journal entry as dead-letter so it won't trigger again.
-                        await _crashJournal.MarkAsDeadLetterAsync(cp.Id);
+                        // Remove the journal entry so it won't trigger again: the track itself is reset
+                        // below and carries the retry. Marked dead-letter, it stayed forever and counted as
+                        // a failed retry on the dashboard.
+                        await _crashJournal.CompleteCheckpointAsync(cp.Id);
+                        AskAgainAfterRestart(cp);
                         // Reset the corresponding PlaylistTrack to Pending so it can be retried.
                         if (!string.IsNullOrEmpty(cp.TargetPath))
                             await _databaseService.ResetTrackToMissingByPathAsync(cp.TargetPath);
@@ -564,6 +589,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                         _logger.LogError(checkpointEx, "[CrashRecovery] Failed to reset zombie checkpoint {CheckpointId} ({Path}) — skipping.", cp.Id, cp.TargetPath);
                     }
                 }
+                await _crashJournal.PurgeDeadLettersAsync(OperationType.Download);
                 if (resetCount > 0)
                     _logger.LogWarning("[CrashRecovery] Reset {Count} zombie downloads from previous session", resetCount);
             }
@@ -583,6 +609,71 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         }
     }
 
+
+    /// <summary>Sources to ask again after a restart, by track, for tracks not yet loaded (plan S11).</summary>
+    private readonly ConcurrentDictionary<string, (Track Source, DateTime AskAt)> _askAgainAfterRestart = new();
+
+    /// <summary>Checkpoints older than this aren't asked again: the peer has likely moved on.</summary>
+    internal static readonly TimeSpan AskAgainWithin = TimeSpan.FromDays(1);
+
+    /// <summary>
+    /// Plan S11: a download that was waiting at (or receiving from) a peer when Singularity closed asks the same peer
+    /// for the same file again, instead of searching from scratch. Our old place may be lost; peers often keep
+    /// it, and a part already received resumes. Spread over three minutes so a restart doesn't send them all at once.
+    /// </summary>
+    internal void AskAgainAfterRestart(RecoveryCheckpoint checkpoint)
+    {
+        DownloadCheckpointState? state;
+        try
+        {
+            state = JsonSerializer.Deserialize<DownloadCheckpointState>(checkpoint.StateJson);
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "[CrashRecovery] Unreadable checkpoint {Id}; the track searches again instead.", checkpoint.Id);
+            return;
+        }
+
+        if (state is null || string.IsNullOrEmpty(state.TrackGlobalId) ||
+            string.IsNullOrEmpty(state.SoulseekUsername) || string.IsNullOrEmpty(state.SoulseekFilename) ||
+            state.Bitrate <= 0 || DateTime.UtcNow - checkpoint.CreatedAt > AskAgainWithin)
+            return;
+
+        var source = new Track
+        {
+            Artist = state.Artist,
+            Title = state.Title,
+            Username = state.SoulseekUsername,
+            Filename = state.SoulseekFilename,
+            Size = state.ExpectedSize,
+            Bitrate = state.Bitrate,
+            SampleRate = state.SampleRate,
+            Format = state.Format,
+            Length = state.Length,
+        };
+        var askAt = DateTime.UtcNow + TimeSpan.FromSeconds(Random.Shared.Next(0, 180));
+
+        DownloadContext? ctx;
+        lock (_collectionLock) ctx = _downloads.FirstOrDefault(d => d.GlobalId == state.TrackGlobalId);
+        if (ctx != null) AskAgain(ctx, source, askAt);
+        else _askAgainAfterRestart[state.TrackGlobalId] = (source, askAt);
+    }
+
+    private void AskAgainIfRemembered(DownloadContext ctx)
+    {
+        if (!_askAgainAfterRestart.IsEmpty && _askAgainAfterRestart.TryRemove(ctx.GlobalId, out var again))
+            AskAgain(ctx, again.Source, again.AskAt);
+    }
+
+    private void AskAgain(DownloadContext ctx, Track source, DateTime askAt)
+    {
+        if (ctx.OverrideCandidate != null || ctx.State is PlaylistTrackState.Completed or PlaylistTrackState.Cancelled)
+            return;
+        ctx.OverrideCandidate = source;
+        ctx.OverrideIsHandPicked = false; // still checked against the quality settings
+        ctx.NextRetryTime = askAt;
+        _logger.LogInformation("[CrashRecovery] {Title}: asking {Peer} again for the same file after the restart.", ctx.Model.Title, source.Username);
+    }
 
     // Track updates now published via IEventBus (TrackUpdatedEvent)
 
@@ -1027,9 +1118,19 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
 
                         existingCtx.RetryCount = 0;
                         existingCtx.NextRetryTime = null;
+                        existingCtx.Model.NextSearchAt = null; // asked for again: search at once
+                        existingCtx.Model.SearchEvenIfBlocked = true;
                         existingCtx.RetryAfterSlot = null; // Clear slot gate on explicit retry
                         existingCtx.FailureReason = null;
-                        
+                        if (track.ChosenSource != null)
+                        {
+                            existingCtx.Model.ChosenSource = track.ChosenSource;
+                            existingCtx.Model.ChosenPeerFallbackMessage = null;
+                            existingCtx.OverrideCandidate = track.ChosenSource;
+                            existingCtx.OverrideIsHandPicked = true;
+                            existingCtx.CurrentUsername = track.ChosenSource.Username;
+                            existingCtx.ClearBlacklistedUsers();
+                        }
 
                         queued++; 
                         continue;
@@ -1049,6 +1150,12 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 }
 
                 var ctx = new DownloadContext(track);
+                if (track.ChosenSource != null)
+                {
+                    ctx.OverrideCandidate = track.ChosenSource;
+                    ctx.OverrideIsHandPicked = true;
+                    ctx.CurrentUsername = track.ChosenSource.Username;
+                }
                 _downloads.Add(ctx);
 
                 existingMap[track.TrackUniqueHash] = ctx;
@@ -1155,6 +1262,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                     SourcePlaylistName = t.SourcePlaylistName,
                     SearchRetryCount = 0, // Reset in-session counter on start
                     NotFoundRestartCount = t.NotFoundRestartCount,
+                    NextSearchAt = t.NextSearchAt,
                     // Stamp playlist-level priority from cache (transient, not from DB column)
                     JobPriority = GetEffectiveJobPriority(t.PlaylistId),
                     JobManualSortOrder = _jobManualSortOrder.GetValueOrDefault(t.PlaylistId, 0),
@@ -1175,6 +1283,8 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                     ctx.State = t.Status switch
                     {
                         TrackStatus.Downloaded => PlaylistTrackState.Completed,
+                        // Not found earlier and its next search is due (SearchRetrySchedule): search again.
+                        TrackStatus.Failed when t.NextSearchAt is { } due && due <= DateTime.UtcNow => PlaylistTrackState.Pending,
                         TrackStatus.Failed => PlaylistTrackState.Failed,
                         TrackStatus.Skipped => PlaylistTrackState.Cancelled,
                         TrackStatus.OnHold => IsMp3FallbackAllowed(model) ? PlaylistTrackState.Paused : PlaylistTrackState.Pending,
@@ -1191,7 +1301,8 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 }
 
                 _downloads.Add(ctx);
-                
+                AskAgainIfRemembered(ctx);
+
                 // Issue #4: Batch track events instead of firing per-track to prevent UI freeze
                 batchBuffer.Add((model, ctx.State));
             }
@@ -1403,6 +1514,9 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                               failureReason == DownloadFailureReason.AllResultsRejectedQuality ||
                               failureReason == DownloadFailureReason.AllResultsRejectedFormat ||
                               failureReason == DownloadFailureReason.AllResultsBlacklisted ||
+                              failureReason == DownloadFailureReason.OnlyBusyPeers ||
+                              failureReason == DownloadFailureReason.OnlyLockedFiles ||
+                              failureReason == DownloadFailureReason.SeemsBlocked ||
                               failureReason == DownloadFailureReason.DiscoveryTimeout;
 
         // If we have search attempt logs, add the best rejection details
@@ -1581,7 +1695,9 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 state: ctx.State.ToString(),
                 error: ctx.ErrorMessage,
                 completedAt: ctx.Model.CompletedAt,
-                stalledReason: ctx.Model.StalledReason
+                stalledReason: ctx.Model.StalledReason,
+                setNextSearchAt: true,
+                nextSearchAt: ctx.Model.NextSearchAt
             );
 
             // Notify UI to refresh Project Headers
@@ -1828,7 +1944,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         var stalledUser = ctx.CurrentUsername;
         if (!string.IsNullOrEmpty(stalledUser))
         {
-            lock (ctx.BlacklistedUsers) ctx.BlacklistedUsers.Add(stalledUser);
+            ctx.BlacklistUser(stalledUser);
             _logger.LogWarning("⚠️ Health Monitor: Blacklisting peer {User} for {Track}", stalledUser, ctx.Model.Title);
             
             // Record failure/stall status to deprioritize bad peers in future searches
@@ -1841,7 +1957,9 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 NotificationType.Warning));
         }
 
-        // 1. Cancel active transfer (stops Soulseek)
+        // 1. Cancel active transfer (stops Soulseek). Flag it first: the download loop sees this
+        // cancellation after we set Pending and would otherwise mark the track Cancelled (#866).
+        ctx.RequestStallRetry();
         ctx.RequeueRequested = true;
         ctx.CancellationTokenSource?.Cancel();
 
@@ -2058,6 +2176,9 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
             ctx.CancellationTokenSource = new CancellationTokenSource();
             ctx.RetryCount = 0;
             ctx.NextRetryTime = null;
+            ctx.Model.NextSearchAt = null; // a manual retry searches at once
+            ctx.Model.SearchEvenIfBlocked = true;
+            ctx.Model.Mp3AskedFor = false; // a retry looks for lossless again
             ctx.FailureReason = null;
             ctx.ErrorMessage = null;
             ctx.Model.IsUserPaused = false;
@@ -2067,14 +2188,14 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
             ctx.Model.Priority = 0;
             ctx.IsFinalizing = false;
             ctx.SearchAttempts.Clear();
-            lock (ctx.BlacklistedUsers) ctx.BlacklistedUsers.Clear();
+            ctx.ClearBlacklistedUsers();
 
             try
             {
                 ctx.DiscardPartFile = true; // by the next run, once this one has let go of it
                 if (!string.IsNullOrEmpty(ctx.Model.ResolvedFilePath) && File.Exists(ctx.Model.ResolvedFilePath))
                 {
-                    File.Delete(ctx.Model.ResolvedFilePath);
+                    Singularity.Utils.RemovedSongFile.Remove(ctx.Model.ResolvedFilePath);
                     ctx.Model.ResolvedFilePath = string.Empty;
                 }
             }
@@ -2172,6 +2293,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         // Keep strict slot accounting: queue loop starts this within configured concurrency.
         // Preserve manual candidate intent by recording it for the next discovery/download cycle.
         ctx.OverrideCandidate = candidate;
+        ctx.OverrideIsHandPicked = true;
     }
     
     public async Task UpdateTrackFiltersAsync(string globalId, string formats, int minBitrate)
@@ -2208,7 +2330,11 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
     
     public bool EnqueueTrack(Track track, int priority = 0)
     {
-        if (!TryValidateTrackForQueue(track, out var reason))
+        // A file with a peer and remote path is one the owner picked by hand (Search results, a
+        // user's shared files): they saw its format and bitrate, so the quality filters don't
+        // overrule that choice (#842). Only anonymous tracks still go through the filters.
+        var isHandPicked = !string.IsNullOrWhiteSpace(track.Username) && !string.IsNullOrWhiteSpace(track.Filename);
+        if (!isHandPicked && !TryValidateTrackForQueue(track, out var reason))
         {
             _logger.LogWarning("Skipping queue add for track {Artist} - {Title}: {Reason}", track.Artist, track.Title, reason);
             // IsActive: false here meant ApplyGlobalStatusEvent's own "!evt.IsActive -> clear" guard
@@ -2219,18 +2345,44 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
             return false;
         }
 
+        var chosenFormat = (track.Format ?? track.GetExtension())?.Trim().TrimStart('.').ToLowerInvariant();
+        Track? chosenSource = null;
+        if (isHandPicked)
+        {
+            chosenSource = new Track
+            {
+                Username = track.Username,
+                Filename = track.Filename,
+                Size = track.Size,
+                Bitrate = track.Bitrate,
+                Format = chosenFormat,
+                BitDepth = track.BitDepth,
+                SampleRate = track.SampleRate,
+                Length = track.Length,
+                Artist = track.Artist,
+                Title = track.Title,
+                Album = track.Album,
+                HasFreeUploadSlot = track.HasFreeUploadSlot,
+                QueueLength = track.QueueLength,
+            };
+        }
+
         var playlistTrack = new PlaylistTrack
         {
              Id = Guid.NewGuid(),
              Artist = track.Artist ?? "Unknown",
              Title = track.Title ?? "Unknown",
              Album = track.Album ?? "Unknown",
+             Format = chosenFormat,
+             Bitrate = track.Bitrate,
              Status = TrackStatus.Missing,
              Priority = priority,
-             ResolvedFilePath = Path.Combine(_config.DownloadDirectory!, _fileNameFormatter.Format(_config.NameFormat ?? "{artist} - {title}", track) + "." + track.GetExtension()),
-             TrackUniqueHash = track.UniqueHash
+             ResolvedFilePath = _pathProvider.GetTrackPath(track),
+             TrackUniqueHash = track.UniqueHash,
+             ChosenSource = chosenSource,
+             NamesFromFilePath = isHandPicked,
         };
-        
+
         QueueTracks(new List<PlaylistTrack> { playlistTrack });
         return true;
     }
@@ -2245,8 +2397,8 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
             .ToHashSet() ?? new HashSet<string>();
 
         var extension = (track.Format ?? track.GetExtension())?.Trim().TrimStart('.').ToLowerInvariant() ?? string.Empty;
+        // allowFallbackFormat comes from IsMp3FallbackAllowed: the profile, or the user asking for this track.
         var allowMp3FormatFallback = allowFallbackFormat &&
-                                     _config.EnableMp3Fallback &&
                                      string.Equals(extension, "mp3", StringComparison.OrdinalIgnoreCase);
 
         if (preferredFormats.Count > 0 && !string.IsNullOrEmpty(extension) && !preferredFormats.Contains(extension) && !allowMp3FormatFallback)
@@ -2271,15 +2423,33 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         return true;
     }
 
-    private bool IsMp3FallbackAllowed(PlaylistTrack track)
+    private bool IsMp3FallbackAllowed(PlaylistTrack track) => track.Mp3AskedFor || ProfileAllowsMp3;
+
+    /// <summary>Whether the quality profile itself allows MP3 when no lossless copy is found.</summary>
+    public bool ProfileAllowsMp3 => SearchQualityProfiles.AllowsMp3(_config);
+
+    /// <summary>
+    /// "Get the MP3" (plan S13): searches for an MP3 of this one track at once, on a profile that only takes
+    /// lossless. Offered when the search found only other formats; never done automatically.
+    /// </summary>
+    public async Task<bool> GetTheMp3Async(string globalId)
     {
-        if (_config.EnableMp3Fallback)
-            return true;
+        var ctx = FindContextByGlobalId(globalId);
+        if (ctx == null || ctx.State is PlaylistTrackState.Completed or PlaylistTrackState.Downloading) return false;
 
-        // Legacy profile compatibility path
-        var formats = _config.PreferredFormats ?? new List<string>();
-
-        return formats.Any(f => string.Equals(f?.Trim(), "mp3", StringComparison.OrdinalIgnoreCase));
+        _logger.LogInformation("Looking for an MP3 of {Title}, as asked.", ctx.Model.Title);
+        ctx.Model.Mp3AskedFor = true;
+        ctx.Model.Status = TrackStatus.OnHold; // the MP3 lane
+        ctx.Model.NextSearchAt = null;
+        ctx.Model.NotFoundRestartCount = 0;
+        ctx.Model.IsUserPaused = false;
+        ctx.NextRetryTime = null;
+        ctx.RetryAfterSlot = null;
+        ctx.FailureReason = null;
+        ctx.ErrorMessage = null;
+        ctx.Model.Priority = 0;
+        await UpdateStateAsync(ctx, PlaylistTrackState.Pending, "Looking for an MP3, as you asked");
+        return true;
     }
 
     public async Task StartAsync(CancellationToken ct = default)
@@ -2457,7 +2627,10 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                     await _searchSemaphore.WaitAsync(_globalCts.Token);
                 }
             }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException)
+            {
+                // intentional: app shutdown cancels lane reduction wait.
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error during search lane reduction");
@@ -2785,7 +2958,9 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
 
                     foreach (var ctx in _downloads)
                     {
-                        if (ctx.State == PlaylistTrackState.Searching || ctx.State == PlaylistTrackState.Downloading)
+                        if (ctx.State is PlaylistTrackState.Searching
+                            or PlaylistTrackState.Downloading
+                            or PlaylistTrackState.WaitingForConnection)
                         {
                             activeByPriority[ctx.Model.Priority] = activeByPriority.GetValueOrDefault(ctx.Model.Priority) + 1;
                         }
@@ -2795,6 +2970,13 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                             (!ctx.RetryAfterSlot.HasValue || ctx.RetryAfterSlot.Value <= _schedulerSlot))
                         {
                             eligibleTracks.Add(ctx);
+                        }
+                        else if (ctx.State == PlaylistTrackState.Failed &&
+                                 ctx.Model.NextSearchAt is { } nextSearchAt && nextSearchAt <= DateTime.UtcNow)
+                        {
+                            // Not found earlier, and its next search is due (SearchRetrySchedule).
+                            ctx.Model.Status = TrackStatus.Missing;
+                            _ = UpdateStateAsync(ctx, PlaylistTrackState.Pending, "Searching again (scheduled)");
                         }
                     }
 
@@ -2848,7 +3030,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
 
                 // STRICT CONCURRENCY: every track lifecycle (search -> match -> download) consumes exactly one worker slot.
                 // No VIP bypass here; slider value is authoritative for "no more, no less" active tracks.
-                if (!_downloadSemaphore.Wait(0))
+                if (ActiveWorkerSlots >= CurrentDownloadLimit || !_downloadSemaphore.Wait(0))
                 {
                     await Task.Delay(200, token);
                     continue;
@@ -2891,7 +3073,18 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 nextContext = confirmedContext;
 
                 // Transition state via update method
-                await UpdateStateAsync(nextContext, PlaylistTrackState.Searching);
+                if (nextContext.OverrideCandidate != null)
+                {
+                    nextContext.CurrentUsername = nextContext.OverrideCandidate.Username;
+                    await UpdateStateAsync(
+                        nextContext,
+                        PlaylistTrackState.WaitingForConnection,
+                        $"Waiting for {nextContext.OverrideCandidate.Username}");
+                }
+                else
+                {
+                    await UpdateStateAsync(nextContext, PlaylistTrackState.Searching);
+                }
 
                 // Advance the slot counter so retry-gated tracks count down correctly.
                 Interlocked.Increment(ref _schedulerSlot);
@@ -2964,6 +3157,9 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         return true;
     }
 
+    internal Task ProcessTrackForTestAsync(DownloadContext ctx, CancellationToken ct)
+        => ProcessTrackAsync(ctx, ct);
+
     private async Task ProcessTrackAsync(DownloadContext ctx, CancellationToken ct)
     {
         ctx.RequeueRequested = false;
@@ -3035,12 +3231,91 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
 
                 if (ctx.OverrideCandidate != null)
                 {
-                    bestMatch = ctx.OverrideCandidate;
+                    var chosen = ctx.OverrideCandidate;
+                    var handPicked = ctx.OverrideIsHandPicked;
                     ctx.OverrideCandidate = null;
-                    discoveryResult = new DownloadDiscoveryService.DiscoveryResult(bestMatch, null, null);
-                    _logger.LogInformation("Using manual override candidate for {Title}", ctx.Model.Title);
+                    ctx.OverrideIsHandPicked = false;
+                    ctx.CurrentUsername = chosen.Username;
+                    ctx.Model.ChosenPeerFallbackMessage = null;
+                    _logger.LogInformation("Requesting chosen file directly from {User} for {Title}", chosen.Username, ctx.Model.Title);
+
+                    // A hand-picked file skips the quality filters: the owner saw its format and
+                    // bitrate when choosing it (#842). The post-download checks still run.
+                    var chosenValidationReason = string.Empty;
+                    var chosenValid = handPicked || TryValidateTrackForQueue(
+                        chosen,
+                        out chosenValidationReason,
+                        ctx.Model.MinBitrateOverride,
+                        allowFallbackFormat: IsMp3FallbackAllowed(ctx.Model));
+
+                    bool chosenSucceeded = false;
+                    if (!chosenValid)
+                    {
+                        _logger.LogWarning("Rejected chosen candidate before download for {Title}: {Reason}. Candidate: {Filename}",
+                            ctx.Model.Title, chosenValidationReason, chosen.Filename);
+                    }
+                    else
+                    {
+                        ctx.IsChosenSourceAttempt = true;
+                        try
+                        {
+                            chosenSucceeded = await DownloadFileAsync(ctx, chosen, trackCt);
+                        }
+                        catch (OperationCanceledException) when (
+                            trackCt.IsCancellationRequested
+                            || !_soulseek.IsLoggedIn
+                            || ctx.State is PlaylistTrackState.Paused or PlaylistTrackState.Cancelled or PlaylistTrackState.WaitingForConnection)
+                        {
+                            throw;
+                        }
+                        catch (Exception ex) when (_soulseek.IsLoggedIn)
+                        {
+                            _logger.LogWarning(ex, "Chosen user {User} failed for {Title}; falling back to network search", chosen.Username, ctx.Model.Title);
+                            chosenSucceeded = false;
+                        }
+                        finally
+                        {
+                            ctx.IsChosenSourceAttempt = false;
+                        }
+                    }
+
+                    if (chosenSucceeded || ctx.State is PlaylistTrackState.Completed or PlaylistTrackState.Paused or PlaylistTrackState.Cancelled)
+                    {
+                        return;
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(chosen.Username))
+                    {
+                        ctx.BlacklistUser(chosen.Username);
+                    }
+
+                    // An automatic pick (a saved source from the last search) moves on to the next one first.
+                    if (!handPicked && await TryNextSourceAsync(ctx, $"{chosen.Username} didn't send the file"))
+                    {
+                        return;
+                    }
+
+                    // It may have given its place back while queued at that peer; searching needs one.
+                    if (ctx.Place is { IsHeld: false } placeToRetake)
+                    {
+                        await UpdateStateAsync(ctx, PlaylistTrackState.Searching, "Waiting for a free place to search again");
+                        await placeToRetake.TakeBackWhenFreeAsync(trackCt);
+                        OnPropertyChanged(nameof(ActiveWorkerSlots));
+                    }
+
+                    var fallbackNotice = !chosenValid
+                        ? $"Chosen file doesn't match your quality settings ({chosenValidationReason}), searching others"
+                        : !handPicked
+                        ? "Saved sources didn't work, searching again"
+                        : "Chosen user didn't respond, searching others";
+                    ctx.Model.ChosenSource = null;
+                    ctx.CurrentUsername = null;
+                    ctx.Model.ChosenPeerFallbackMessage = fallbackNotice;
+                    _eventBus.Publish(new Events.TrackDetailedStatusEvent(ctx.GlobalId, fallbackNotice, false, ctx.CorrelationId));
+                    await UpdateStateAsync(ctx, PlaylistTrackState.Searching, fallbackNotice);
                 }
-                else if (_preSearchTasks.TryRemove(ctx.GlobalId, out var existingTask))
+
+                if (_preSearchTasks.TryRemove(ctx.GlobalId, out var existingTask))
                 {
                     _logger.LogDebug("⚡ Using Pre-Search result for {Title}", ctx.Model.Title);
                     discoveryResult = await existingTask; // Await the already running task
@@ -3052,7 +3327,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                         _config.EnableAutoDownloadStrictMode,
                         _config.AutoDownloadAllowFuzzyFallback,
                         () => _autoSearchService.FindBestMatchAsync(ctx.Model, trackCt),
-                        () => _discoveryService.FindBestMatchAsync(ctx.Model, trackCt, ctx.BlacklistedUsers, ctx.CorrelationId),
+                        () => _discoveryService.FindBestMatchAsync(ctx.Model, trackCt, ctx.SnapshotBlacklistedUsers(), ctx.CorrelationId),
                         strictDiagnostics =>
                         {
                             if (_config.AutoDownloadDiagnosticsEnabled)
@@ -3103,118 +3378,16 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
 
                 if (bestMatch == null)
                 {
-                    // Determine specific failure reason based on search history
-                    var failureReason = DownloadFailureReason.NoSearchResults; // Default
-
-                    // Phase 21: Progressive Retry Logic (3x Session, 3x Restart)
-                    ctx.Model.SearchRetryCount++;
-                    
-                    // Determine specific failure reason based on search history for better logs/UI
-                    if (ctx.SearchAttempts.Any())
-                    {
-                        var lastAttempt = ctx.SearchAttempts.Last();
-                        
-                        // Check for discovery timeout first (90s global limit)
-                        if (lastAttempt.TimedOut)
-                        {
-                            failureReason = DownloadFailureReason.DiscoveryTimeout;
-                        }
-                        else if (lastAttempt.ResultsCount > 0)
-                        {
-                            // Results were found but rejected - determine why
-                            if (lastAttempt.RejectedByQuality > 0)
-                                failureReason = DownloadFailureReason.AllResultsRejectedQuality;
-                            else if (lastAttempt.RejectedByFormat > 0)
-                                failureReason = DownloadFailureReason.AllResultsRejectedFormat;
-                            else if (lastAttempt.RejectedByBlacklist > 0)
-                                failureReason = DownloadFailureReason.AllResultsBlacklisted;
-                        }
-                    }
-
-                    if (ctx.Model.SearchRetryCount < _config.MaxSearchAttempts)
-                    {
-                        // In-session retry: send to the back of the queue by requiring all
-                        // currently-pending tracks to be dispatched first.  This prevents a
-                        // failed track from immediately re-competing with fresh tracks.
-                        ctx.Model.Priority = 20; // Low-priority lane for retries
-
-                        long pendingAhead;
-                        lock (_collectionLock)
-                            pendingAhead = _downloads.Count(d =>
-                                d != ctx &&
-                                d.State == PlaylistTrackState.Pending &&
-                                (!d.RetryAfterSlot.HasValue || d.RetryAfterSlot.Value <= _schedulerSlot));
-
-                        // Slot gate: track becomes eligible again after every currently-pending
-                        // track has been dispatched at least once — capped so this doesn't scale
-                        // unboundedly with total queue size (see MAX_RETRY_SLOT_DEFERRAL).
-                        ctx.RetryAfterSlot = _schedulerSlot + Math.Clamp(pendingAhead, 1, MAX_RETRY_SLOT_DEFERRAL);
-
-                        // Time gate: safety net so we don't hammer the network if the queue
-                        // drains faster than expected.  30s base + small jitter.
-                        var jitterSeconds = _jitterRandom.Next(0, 30);
-                        ctx.NextRetryTime = DateTime.UtcNow.AddSeconds(30 + jitterSeconds);
-
-                        _logger.LogWarning(
-                            "🔍 No match for {Title}. In-session retry {Count}/{MaxAttempts}. " +
-                            "Back-of-queue: eligible after slot {Slot} (currently {Now}) | Reason: {Reason}.",
-                            ctx.Model.Title, ctx.Model.SearchRetryCount, _config.MaxSearchAttempts,
-                            ctx.RetryAfterSlot, _schedulerSlot, failureReason);
-
-                        await UpdateStateAsync(ctx, PlaylistTrackState.Pending, $"Queued for retry #{ctx.Model.SearchRetryCount} ({failureReason})");
-                        return;
-                    }
-                    else
-                    {
-                        // Exceeded session retries: increment restart count and mark Failed/OnHold
-                        ctx.Model.SearchRetryCount = 0; // Reset for next session
-                        ctx.Model.NotFoundRestartCount++;
-
-                        // If already in OnHold (MP3 lane) and still failing → truly terminal
-                        if (ctx.Model.Status == TrackStatus.OnHold && ctx.Model.NotFoundRestartCount >= _config.MaxSearchAttempts)
-
-                        {
-                            _logger.LogError("🚫 TERMINAL: {Title} failed all FLAC AND MP3 attempts. Marking as permanently Failed.", ctx.Model.Title);
-                            _eventBus.Publish(new Events.TrackDetailedStatusEvent(ctx.GlobalId, "🚫 Not found on network — tried FLAC + MP3 across multiple sessions.", false, ctx.CorrelationId));
-                            await UpdateStateAsync(ctx, PlaylistTrackState.Failed, "Terminal: Not found (FLAC + MP3 exhausted)");
-                            return;
-                        }
-
-                        // 3 sessions x 3 retries = 9 total (FLAC lane)
-                        if (ctx.Model.NotFoundRestartCount >= _config.MaxSearchAttempts && IsMp3FallbackAllowed(ctx.Model))
-
-                        {
-                            _logger.LogWarning("🎵 MP3 FALLBACK: {Title} exhausted all FLAC attempts. Auto-escalating to MP3 search lane.", ctx.Model.Title);
-                            ctx.Model.Status = TrackStatus.OnHold;
-                            ctx.Model.NotFoundRestartCount = 0; // Reset so MP3 lane gets fresh attempts
-                            ctx.Model.SearchRetryCount = 0;
-                            ctx.Model.Priority = 15; // Slightly lower priority in the queue
-                            // Send to back of queue — MP3 fallback competes only after fresh tracks
-                            long pendingAheadMp3;
-                            lock (_collectionLock)
-                                pendingAheadMp3 = _downloads.Count(d => d != ctx && d.State == PlaylistTrackState.Pending);
-                            ctx.RetryAfterSlot = _schedulerSlot + Math.Clamp(pendingAheadMp3, 1, MAX_RETRY_SLOT_DEFERRAL);
-                            ctx.NextRetryTime = DateTime.UtcNow.AddSeconds(30);
-                            _eventBus.Publish(new Events.TrackDetailedStatusEvent(ctx.GlobalId, $"🎵 FLAC not found after {_config.MaxSearchAttempts * _config.MaxSearchAttempts} attempts — switching to MP3 fallback lane automatically.", false, ctx.CorrelationId));
-                            await UpdateStateAsync(ctx, PlaylistTrackState.Pending, $"FLAC failed ({_config.MaxSearchAttempts * _config.MaxSearchAttempts}x) → Auto MP3 Fallback queued");
-
-                        }
-                        else if (ctx.Model.NotFoundRestartCount >= _config.MaxSearchAttempts)
-
-                        {
-                            _logger.LogWarning("🛡️ Lossless-only profile active for {Title}; skipping MP3 fallback escalation after FLAC exhaustion.", ctx.Model.Title);
-                            _eventBus.Publish(new Events.TrackDetailedStatusEvent(ctx.GlobalId, "🛡️ Lossless-only profile active. MP3 fallback skipped.", false, ctx.CorrelationId));
-                            await UpdateStateAsync(ctx, PlaylistTrackState.Failed, $"Lossless-only search exhausted ({failureReason}). MP3 fallback disabled by profile.");
-                        }
-                        else
-                        {
-                            _logger.LogWarning("⚠️ Session Failure for {Title}: No results found after 3 attempts. Deferring to next app restart (Session {Count}/3 | Reason: {Reason}).", 
-                                ctx.Model.Title, ctx.Model.NotFoundRestartCount, failureReason);
-                            await UpdateStateAsync(ctx, PlaylistTrackState.Failed, $"Search failed 3x in this session ({failureReason}). Deferring to next restart.");
-                        }
-                        return;
-                    }
+                    await ScheduleNextSearchAsync(ctx);
+                    return;
                 }
+
+                // Found: the next miss starts the schedule from the beginning.
+                ctx.Model.NextSearchAt = null;
+                ctx.Model.NotFoundRestartCount = 0;
+
+                ctx.Alternatives = discoveryResult.Alternatives?.ToList() ?? new List<Track>();
+                ctx.AlternativesFoundAt = DateTime.UtcNow;
 
                 // Phase 3.1: Download Logic (Downloading State)
                 if (!TryValidateTrackForQueue(
@@ -3284,6 +3457,14 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 if (ctx.State == PlaylistTrackState.WaitingForConnection)
                     return;
 
+                // The health monitor cancelled a stalled transfer to retry it with another peer (#866).
+                if (ctx.ConsumeStallRetryRequest())
+                {
+                    _logger.LogInformation("Stalled transfer for {Title} cancelled for a retry with another peer", ctx.Model.Title);
+                    await UpdateStateAsync(ctx, PlaylistTrackState.Pending, "Auto-retrying after stall");
+                    return;
+                }
+
                 // Connection dropped mid-task: re-queue rather than marking Cancelled
                 if (!_soulseek.IsLoggedIn)
                 {
@@ -3321,10 +3502,13 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
 
                 if (!string.IsNullOrEmpty(ctx.CurrentUsername))
                 {
-                    lock (ctx.BlacklistedUsers)
-                    {
-                        ctx.BlacklistedUsers.Add(ctx.CurrentUsername);
-                    }
+                    ctx.BlacklistUser(ctx.CurrentUsername);
+                }
+
+                // Left a queue or stalled: the saved sources from the same search come first (plan S6).
+                if (await TryNextSourceAsync(ctx, tex.Message))
+                {
+                    return;
                 }
 
                 // Stall: blacklist the peer, go back-of-queue (not immediately re-compete).
@@ -3431,17 +3615,14 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 // FIX: Blacklist the failing peer so we don't pick them again instantly
                 if (!resetPartForRetry && !string.IsNullOrEmpty(ctx.CurrentUsername))
                 {
-                    lock (ctx.BlacklistedUsers) // HashSet isn't thread-safe
+                    if (ctx.BlacklistUser(ctx.CurrentUsername))
                     {
-                        if (ctx.BlacklistedUsers.Add(ctx.CurrentUsername))
-                        {
-                            _logger.LogWarning(
-                                "Blacklisted peer {User} for {Track}. reason={Reason} correlationId={CorrelationId}",
-                                ctx.CurrentUsername,
-                                ctx.Model.Title,
-                                transferDisposition.OperatorMessage,
-                                ctx.CorrelationId ?? "-");
-                        }
+                        _logger.LogWarning(
+                            "Blacklisted peer {User} for {Track}. reason={Reason} correlationId={CorrelationId}",
+                            ctx.CurrentUsername,
+                            ctx.Model.Title,
+                            transferDisposition.OperatorMessage,
+                            ctx.CorrelationId ?? "-");
                     }
                 }
 
@@ -3451,6 +3632,9 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                     return;
                 }
                 
+                if (!resetPartForRetry && await TryNextSourceAsync(ctx, transferDisposition.OperatorMessage))
+                    return;
+
                 // Exponential / classified backoff logic
                 ctx.RetryCount++;
                 if (_config.AutoRetryFailedDownloads && ctx.RetryCount < _config.MaxDownloadRetries)
@@ -3606,8 +3790,8 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         if (string.Equals(sourceProvenance, "ShieldSanitized", StringComparison.OrdinalIgnoreCase))
         {
             return string.IsNullOrWhiteSpace(preferredDiscoveryReason)
-                ? "🛡 Shield sanitized search"
-                : $"🛡 Shield sanitized · {preferredDiscoveryReason}";
+                ? "Shield sanitized search"
+                : $"Shield sanitized · {preferredDiscoveryReason}";
         }
 
         return string.IsNullOrWhiteSpace(preferredDiscoveryReason)
@@ -3615,7 +3799,9 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
             : preferredDiscoveryReason;
     }
 
-    private async Task DownloadFileAsync(DownloadContext ctx, Track bestMatch, CancellationToken ct)
+    internal TimeSpan SamePeerRetryDelay { get; set; } = TimeSpan.FromSeconds(2);
+
+    private async Task<bool> DownloadFileAsync(DownloadContext ctx, Track bestMatch, CancellationToken ct)
     {
         await UpdateStateAsync(ctx, PlaylistTrackState.Downloading);
         _peerReliability.RecordDownloadStarted(bestMatch.Username);
@@ -3662,22 +3848,8 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         ctx.IsStalled = false;
         ctx.CurrentQueuePosition = -1;
 
-        // Phase 2.5: Use PathProviderService for consistent folder structure
-        // Create a temporary track object to combine DB (enriched) metadata with search result (technical) info
-        var namingTrack = new Track
-        {
-            Artist = ctx.Model.Artist,
-            Title = ctx.Model.Title,
-            Album = ctx.Model.Album,
-            Bitrate = bestMatch.Bitrate,
-            BPM = ctx.Model.BPM,
-            MusicalKey = ctx.Model.MusicalKey,
-            Energy = ctx.Model.Energy,
-            Filename = bestMatch.Filename, // For {filename} variable
-            Username = bestMatch.Username, // For {user} variable
-            Length = ctx.Model.CanonicalDuration // For {length} variable
-        };
-        var finalPath = _pathProvider.GetTrackPath(namingTrack);
+        var finalPath = ResolveFinalPath(ctx, bestMatch);
+        Directory.CreateDirectory(Path.GetDirectoryName(finalPath)!);
         ctx.Model.ResolvedFilePath = finalPath; // Set early so UI can probe the path (will look for .part)
 
         var partPath = finalPath + PartFileGuard.PartSuffix;
@@ -3707,7 +3879,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 ctx.Model.ResolvedFilePath = finalPath;
                 ctx.Progress = 100;
                 await UpdateStateAsync(ctx, PlaylistTrackState.Completed, wasAlreadyPresent: true);
-                return;
+                return true;
             }
             else
             {
@@ -3807,7 +3979,11 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
             ExpectedSize = bestMatch.Size ?? 0,
             PartFilePath = partPath,
             FinalPath = finalPath,
-            BytesDownloaded = startPosition // Start with existing progress if resuming
+            BytesDownloaded = startPosition, // Start with existing progress if resuming
+            Bitrate = bestMatch.Bitrate,
+            SampleRate = bestMatch.SampleRate,
+            Format = bestMatch.Format,
+            Length = bestMatch.Length,
         };
 
         var checkpoint = new RecoveryCheckpoint
@@ -3842,6 +4018,10 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         long lastThroughputBytes = startPosition;
         bool stalledByMonitor = false;
         DateTime? queuedSince = null;
+        var searchedWhileWaiting = false;
+        var leftForAFreeCopy = false;
+        var leaveReason = $"Left the queue of {bestMatch.Username}: another peer can send this file now.";
+        ctx.SwitchSourceRequested = false;
 
         void DropPeer(string reason)
         {
@@ -3883,6 +4063,50 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                                 bestMatch.Username, ctx.Model.Title);
                             OnPropertyChanged(nameof(ActiveWorkerSlots));
                             OnPropertyChanged(nameof(WaitingForPeerCount));
+                        }
+
+                        if (ctx.SwitchSourceRequested && !leftForAFreeCopy)
+                        {
+                            ctx.SwitchSourceRequested = false;
+                            leaveReason = $"Left the queue of {bestMatch.Username}: you asked for another source.";
+                            leftForAFreeCopy = true;
+                            stallMonitorCts.Cancel();
+                        }
+
+                        // Plan S10: after a long wait, search once more, keeping our place meanwhile.
+                        // Leave only for a copy that can start at once.
+                        if (!searchedWhileWaiting && DateTime.UtcNow - queuedSince.Value >= SearchAgainWhileWaitingAfter)
+                        {
+                            searchedWhileWaiting = true;
+                            _ = Task.Run(async () =>
+                            {
+                                try
+                                {
+                                    var skip = ctx.SnapshotBlacklistedUsers();
+                                    if (!string.IsNullOrEmpty(bestMatch.Username)) skip.Add(bestMatch.Username);
+                                    var found = await _discoveryService.FindBestMatchAsync(ctx.Model, heartbeatCts.Token, skip, ctx.CorrelationId);
+                                    if (found.BestMatch is { } other && PeerAvailability.CanStartNow(other) && ctx.State == PlaylistTrackState.Queued)
+                                    {
+                                        _logger.LogInformation("Leaving the queue of {Peer} for {Title}: {Other} can send it now.", bestMatch.Username, ctx.Model.Title, other.Username);
+                                        ctx.Alternatives.Insert(0, other);
+                                        ctx.AlternativesFoundAt = DateTime.UtcNow;
+                                        leftForAFreeCopy = true;
+                                        stallMonitorCts.Cancel();
+                                    }
+                                    else
+                                    {
+                                        _logger.LogInformation("Searched again while waiting at {Peer} for {Title}: nothing that can start now; keeping our place.", bestMatch.Username, ctx.Model.Title);
+                                    }
+                                }
+                                catch (OperationCanceledException) when (heartbeatCts.IsCancellationRequested)
+                                {
+                                    // intentional: the wait ended meanwhile, so there is nothing to switch.
+                                }
+                                catch (Exception ex)
+                                {
+                                    _logger.LogWarning(ex, "Searching again while waiting failed for {Title}; keeping our place.", ctx.Model.Title);
+                                }
+                            });
                         }
                     }
                     else
@@ -4028,6 +4252,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                             switch (update.Phase)
                             {
                                 case TransferLifecyclePhase.RemoteQueued:
+                                    ctx.QueuedAtPeerSince ??= DateTime.UtcNow;
                                     _ = UpdateStateAsync(ctx, PlaylistTrackState.Queued, update.Detail ?? "Queued remotely by peer");
                                     _eventBus.Publish(new Events.TrackDetailedStatusEvent(
                                         ctx.GlobalId,
@@ -4044,9 +4269,12 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                                     break;
                                 case TransferLifecyclePhase.Transferring:
                                     ctx.CurrentQueuePosition = 0; // We're no longer in queue
-                                    // Never turn a peer away that starts: take a place, an extra one if all are busy.
+                                    ctx.QueuedAtPeerSince = null;
+                                    // The peer started: never turn it away, take a place (an extra one if all are busy).
                                     if (ctx.Place?.TakeBackEvenIfFull() == true)
                                     {
+                                        _logger.LogInformation("{Peer} started sending {Title}; took an active place back ({Extra} extra running).",
+                                            bestMatch.Username, ctx.Model.Title, _places.Extra);
                                         OnPropertyChanged(nameof(ActiveWorkerSlots));
                                         OnPropertyChanged(nameof(WaitingForPeerCount));
                                     }
@@ -4062,6 +4290,11 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                         suppressCompletionEventOnFailure: attempt < maxSameUserAttempts
                     );
                 }
+                catch (OperationCanceledException) when (leftForAFreeCopy)
+                {
+                    // Not the peer's fault: the next source (put first in Alternatives) can start at once.
+                    throw new Services.Downloads.PeerQueueAbandonedException(leaveReason);
+                }
                 catch (OperationCanceledException) when (stalledByMonitor)
                 {
                     // A real stall (no throughput for the configured timeout) is a different,
@@ -4076,7 +4309,8 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 }
 
                 _auditLogger.Log(ctx.GlobalId, $"⚠️ Transfer attempt {attempt}/{maxSameUserAttempts} failed from {bestMatch.Username} — retrying the same peer immediately.", isError: true);
-                await Task.Delay(SamePeerRetryDelay, ct);
+                if (SamePeerRetryDelay > TimeSpan.Zero)
+                    await Task.Delay(SamePeerRetryDelay, ct);
             }
         }
         finally
@@ -4147,7 +4381,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                             _prefetchVerifier.CleanupStagingFile(finalPath);
                             await UpdateStateAsync(ctx, PlaylistTrackState.Failed, DownloadFailureReason.FileVerificationFailed);
                             if (checkpointId != null) await _crashJournal.CompleteCheckpointAsync(checkpointId);
-                            return;
+                            return false;
                         }
                     }
                     else
@@ -4160,7 +4394,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                             File.Delete(finalPath);
                             await UpdateStateAsync(ctx, PlaylistTrackState.Failed, DownloadFailureReason.FileVerificationFailed);
                             if (checkpointId != null) await _crashJournal.CompleteCheckpointAsync(checkpointId);
-                            return;
+                            return false;
                         }
 
                         var isValidSize = await Singularity.Services.IO.FileVerificationHelper.VerifyFileSizeAsync(finalPath, 10 * 1024);
@@ -4171,12 +4405,14 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                             File.Delete(finalPath);
                             await UpdateStateAsync(ctx, PlaylistTrackState.Failed, DownloadFailureReason.FileVerificationFailed);
                             if (checkpointId != null) await _crashJournal.CompleteCheckpointAsync(checkpointId);
-                            return;
+                            return false;
                         }
                     }
 
                     _logger.LogInformation("✅ File verification passed: {Path}", finalPath);
                     _auditLogger.Log(ctx.GlobalId, $"✅ File verification passed: {finalPath}");
+
+                    finalPath = await AdoptEmbeddedNamesAsync(ctx, bestMatch, finalPath);
                 }
                 catch (Exception verifyEx)
                 {
@@ -4187,9 +4423,10 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
 
                     await UpdateStateAsync(ctx, PlaylistTrackState.Failed, DownloadFailureReason.FileVerificationFailed);
                     if (checkpointId != null) await _crashJournal.CompleteCheckpointAsync(checkpointId);
-                    return;
+                    return false;
                 }
 
+                ctx.Model.ChosenPeerFallbackMessage = null;
                 ctx.Model.ResolvedFilePath = finalPath;
                 ctx.Progress = 100;
                 ctx.BytesReceived = bestMatch.Size ?? 0;  // Handle nullable size
@@ -4231,6 +4468,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 await _libraryService.SaveOrUpdateLibraryEntryAsync(libraryEntry);
                 _logger.LogInformation("📚 Added to library: {Artist} - {Title}", ctx.Model.Artist, ctx.Model.Title);
                 _auditLogger.Log(ctx.GlobalId, $"📚 Added to library: {ctx.Model.Artist} - {ctx.Model.Title} | Format: {libraryEntry.Format} | Bitrate: {libraryEntry.Bitrate}kbps");
+                return true;
             }
             catch (Exception renameEx)
             {
@@ -4239,10 +4477,17 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 await UpdateStateAsync(ctx, PlaylistTrackState.Failed,
                     DownloadFailureReason.AtomicRenameFailed);
                 if (checkpointId != null) await _crashJournal.CompleteCheckpointAsync(checkpointId);
+                return false;
             }
         }
         else
         {
+            if (ctx.IsChosenSourceAttempt)
+            {
+                _auditLogger.Log(ctx.GlobalId, $"Chosen user {bestMatch.Username} did not complete transfer; falling back to network search.", isError: true);
+                return false;
+            }
+
             // A peer-side transfer failure (disconnected, cancelled, network hiccup) went straight
             // to a terminal Failed with zero retry — unlike every other failure path in this file
             // (a search miss gets MaxSearchAttempts in-session retries, a stall blacklists the peer
@@ -4252,10 +4497,13 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
             // Failed only once that budget is exhausted.
             if (!string.IsNullOrEmpty(bestMatch.Username))
             {
-                lock (ctx.BlacklistedUsers)
-                {
-                    ctx.BlacklistedUsers.Add(bestMatch.Username);
-                }
+                ctx.BlacklistUser(bestMatch.Username);
+            }
+
+            if (await TryNextSourceAsync(ctx, $"transfer from {bestMatch.Username} failed"))
+            {
+                _auditLogger.Log(ctx.GlobalId, $"Transfer failed from user {bestMatch.Username}; trying the next saved source.", isError: true);
+                return false;
             }
 
             ctx.Model.SearchRetryCount++;
@@ -4277,6 +4525,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                     DownloadFailureReason.TransferFailed);
                 if (checkpointId != null) await _crashJournal.CompleteCheckpointAsync(checkpointId);
             }
+            return false;
         }
     }
 
@@ -4296,7 +4545,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         }
         catch (OperationCanceledException)
         {
-            // Expected when heartbeat is cancelled
+            // intentional: expected when the heartbeat timer is cancelled after transfer exit.
         }
         catch (Exception ex)
         {
@@ -4322,10 +4571,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
 
         if (!string.IsNullOrEmpty(ctx.CurrentUsername))
         {
-            lock (ctx.BlacklistedUsers)
-            {
-                ctx.BlacklistedUsers.Add(ctx.CurrentUsername);
-            }
+            ctx.BlacklistUser(ctx.CurrentUsername);
         }
 
         _logger.LogWarning("Hedge failover for {Title}: switching to runner-up peer {User}. reason={Reason} correlationId={CorrelationId}",
@@ -4342,8 +4588,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
 
         try
         {
-            await DownloadFileAsync(ctx, hedgeMatch, ct);
-            return true;
+            return await DownloadFileAsync(ctx, hedgeMatch, ct);
         }
         catch (Exception ex)
         {
@@ -4455,7 +4700,9 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
     private Dictionary<int, int> GetActiveDownloadsByPriority()
     {
         var activeDownloads = _downloads
-            .Where(d => d.State == PlaylistTrackState.Searching || d.State == PlaylistTrackState.Downloading)
+            .Where(d => d.State is PlaylistTrackState.Searching
+                or PlaylistTrackState.Downloading
+                or PlaylistTrackState.WaitingForConnection)
             .GroupBy(d => d.Model.Priority)
             .ToDictionary(g => g.Key, g => g.Count());
 
@@ -4507,11 +4754,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
 
         _ = activeByPriority;
         return eligibleTracks
-            .OrderByDescending(t => t.Model.AddedAt == PinnedToTop) // 0. Pinned by "first in line" / Bump to top
-            .ThenBy(t => t.Model.JobPriority)          // 1. Playlist tier (0=Critical … 3=Low)
-            .ThenBy(t => t.Model.JobManualSortOrder)   // 2. User drag-drop order within tier
-            .ThenBy(t => t.Model.Priority)             // 3. Track-level priority (0=VIP, 1=Std, 10=BG)
-            .ThenBy(t => t.Model.AddedAt)              // 4. FIFO tiebreaker
+            .OrderBy(t => t.Model, DownloadQueueOrder.Instance)
             .FirstOrDefault();
     }
 
@@ -4528,6 +4771,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         {
             ctx.Model.Priority = 0;
             ctx.Model.AddedAt = PinnedToTop; // absolute top, across playlists
+            _eventBus.Publish(new DownloadQueueReorderedEvent());
             
             if (ctx.State == PlaylistTrackState.Pending || ctx.State == PlaylistTrackState.Stalled || ctx.State == PlaylistTrackState.Paused)
             {
@@ -4559,6 +4803,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 updatedCount++;
             }
         }
+        _eventBus.Publish(new DownloadQueueReorderedEvent());
 
         _logger.LogInformation("âœ… Prioritized {Count} tracks from project {PlaylistId} (database + in-memory)",
             updatedCount, playlistId);
@@ -4652,7 +4897,26 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
             foreach (var ctx in _downloads.Where(d => d.Model.PlaylistId == jobId))
                 ctx.Model.JobManualSortOrder = sortOrder;
         }
+        _eventBus.Publish(new DownloadQueueReorderedEvent());
         await _databaseService.SetJobManualSortOrderAsync(jobId, sortOrder);
+    }
+
+    /// <summary>
+    /// Puts the waiting tracks of these playlists in this order (first = next), within their priority
+    /// tier. For this session only: the stored order belongs to the Library's playlist list. The
+    /// values are negative so playlists that join the queue later come after the arranged ones.
+    /// </summary>
+    public void SetQueueOrder(IReadOnlyList<Guid> jobIds)
+    {
+        var rank = new Dictionary<Guid, int>(jobIds.Count);
+        for (var i = 0; i < jobIds.Count; i++) rank[jobIds[i]] = i - jobIds.Count;
+        lock (_collectionLock)
+        {
+            foreach (var ctx in _downloads)
+                if (rank.TryGetValue(ctx.Model.SourcePlaylistId ?? ctx.Model.PlaylistId, out var order))
+                    ctx.Model.JobManualSortOrder = order;
+        }
+        _eventBus.Publish(new DownloadQueueReorderedEvent());
     }
 
     /// <summary>
@@ -4683,6 +4947,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
             foreach (var ctx in _downloads.Where(d => d.Model.PlaylistId == jobId))
                 ctx.Model.JobPriority = effectivePriority;
         }
+        _eventBus.Publish(new DownloadQueueReorderedEvent());
     }
 
     private async Task LoadJobPriorityCacheAsync()
@@ -4773,6 +5038,11 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
             return;
         }
 
+        // A cancel or leaving a queue was our choice, not the peer's failure. Counting them ranked peers
+        // last for good, and a health-monitor stall was counted twice (its own record, then the cancel).
+        if (e.EndedByUs)
+            return;
+
         var isStall = !string.IsNullOrWhiteSpace(e.Error) &&
                       (e.Error.Contains("Timeout", StringComparison.OrdinalIgnoreCase) ||
                        e.Error.Contains("stalled", StringComparison.OrdinalIgnoreCase));
@@ -4853,6 +5123,9 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         ctx.CancellationTokenSource = new CancellationTokenSource();
         ctx.RetryCount = 0;
         ctx.NextRetryTime = null;
+        ctx.Model.NextSearchAt = null; // a manual retry searches at once
+        ctx.Model.SearchEvenIfBlocked = true;
+        ctx.Model.Mp3AskedFor = false; // a retry looks for lossless again
         ctx.FailureReason = null; // Clear error message
         ctx.ErrorMessage = null;
         ctx.Model.IsUserPaused = false; // Reset user pause
@@ -4862,10 +5135,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         ctx.IsFinalizing = false; // Reset critical flags
         ctx.SearchAttempts.Clear(); // Clear bad search history
         
-        lock (ctx.BlacklistedUsers)
-        {
-             ctx.BlacklistedUsers.Clear(); // Give peers a second chance
-        }
+        ctx.ClearBlacklistedUsers(); // Give peers a second chance
 
         // 2. Clean Disk (Nuanced: Only delete .part if it's failed/stalled, keep .mp3 if it was somehow completed?)
         // Actually "Hard Retry" implies "Delete everything and start over".
@@ -4877,7 +5147,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
             if (!string.IsNullOrEmpty(ctx.Model.ResolvedFilePath) && File.Exists(ctx.Model.ResolvedFilePath))
             {
                  // Check if it's actually valid? No, hard retry = force redownload.
-                 File.Delete(ctx.Model.ResolvedFilePath);
+                 Singularity.Utils.RemovedSongFile.Remove(ctx.Model.ResolvedFilePath);
                  ctx.Model.ResolvedFilePath = string.Empty;
             }
         }
@@ -4906,4 +5176,158 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         return true;
     }
 
+    /// <summary>
+    /// Where a download is filed: the naming template applied to the track's names and the chosen
+    /// file.
+    /// </summary>
+    private string ResolveFinalPath(DownloadContext ctx, Track bestMatch)
+    {
+        var namingTrack = new Track
+        {
+            Artist = ctx.Model.Artist,
+            Title = ctx.Model.Title,
+            Album = ctx.Model.Album,
+            Bitrate = bestMatch.Bitrate,
+            BPM = ctx.Model.BPM,
+            MusicalKey = ctx.Model.MusicalKey,
+            Energy = ctx.Model.Energy,
+            Filename = bestMatch.Filename, // For {filename} variable
+            Username = bestMatch.Username, // For {user} variable
+            Length = ctx.Model.CanonicalDuration // For {length} variable
+        };
+        return _pathProvider.GetTrackPath(namingTrack);
+    }
+
+    /// <summary>
+    /// #861: a file picked from Search was named from the peer's folders and filename, which are a
+    /// guess. When the downloaded file has its own artist and title tags, those name the track and
+    /// the file is moved to the path the template gives for them. Without readable tags, or when the
+    /// new path is taken, the file stays where it is under the guessed names.
+    /// </summary>
+    private async Task<string> AdoptEmbeddedNamesAsync(DownloadContext ctx, Track bestMatch, string path)
+    {
+        if (!ctx.Model.NamesFromFilePath)
+            return path;
+
+        Singularity.Services.Audio.AudioFileFacts facts;
+        try
+        {
+            facts = Singularity.Services.Audio.AudioTagReader.Read(path);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogInformation(ex, "No readable tags in {File}; keeping the names from the search result", Path.GetFileName(path));
+            return path;
+        }
+
+        var artist = facts.Artist?.Trim();
+        var title = facts.Title?.Trim();
+        if (string.IsNullOrWhiteSpace(artist) || string.IsNullOrWhiteSpace(title))
+            return path;
+
+        var album = string.IsNullOrWhiteSpace(facts.Album) ? ctx.Model.Album : facts.Album.Trim();
+        if (artist == ctx.Model.Artist && title == ctx.Model.Title && album == ctx.Model.Album)
+            return path;
+
+        _logger.LogInformation("Naming {Guess} by its tags: {Artist} - {Title}", $"{ctx.Model.Artist} - {ctx.Model.Title}", artist, title);
+        ctx.Model.Artist = artist;
+        ctx.Model.Title = title;
+        ctx.Model.Album = album;
+
+        var newPath = ResolveFinalPath(ctx, bestMatch);
+        if (string.Equals(newPath, path, StringComparison.OrdinalIgnoreCase))
+            return path;
+        if (File.Exists(newPath))
+        {
+            _logger.LogWarning("Keeping {File}: {Taken} already exists", Path.GetFileName(path), newPath);
+            return path;
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(newPath)!);
+        if (!await _fileWriteService.MoveAtomicAsync(path, newPath))
+        {
+            _logger.LogWarning("Could not rename {File} to {NewFile}; it keeps its first name", path, newPath);
+            return path;
+        }
+
+        ctx.Model.ResolvedFilePath = newPath;
+        return newPath;
+    }
+
+    /// <summary>
+    /// A search found no usable file: wait 30 minutes, then 6 hours, then a day before searching again
+    /// (SearchRetrySchedule). The time is saved, so a restart keeps it. Where the profile allows MP3,
+    /// the third miss in a row moves the track to the MP3 lane at once instead.
+    /// </summary>
+    private async Task ScheduleNextSearchAsync(DownloadContext ctx)
+    {
+        var lastAttempt = ctx.SearchAttempts.LastOrDefault();
+        var failureReason = lastAttempt?.ToFailureReason() ?? DownloadFailureReason.NoSearchResults;
+        ctx.Model.LastSearchSummary = DescribeSearch(lastAttempt);
+        var now = DateTime.UtcNow;
+        ctx.RetryAfterSlot = null;
+        ctx.NextRetryTime = null;
+
+        if (failureReason == DownloadFailureReason.SeemsBlocked)
+        {
+            // Not searched, so not a miss, and MP3 wouldn't help: an MP3 search carries the same name.
+            // Looked at again when the suspicion runs out; Retry searches at once.
+            ctx.Model.NextSearchAt = now + BlockedNameMonitor.SuspicionLasts;
+            ctx.FailureReason = failureReason;
+            await UpdateStateAsync(ctx, PlaylistTrackState.Failed,
+                $"{failureReason.ToDisplayMessage()}. Retry to search anyway, or Singularity tries again {SearchRetrySchedule.Describe(ctx.Model.NextSearchAt.Value, now)}.");
+            return;
+        }
+
+        var misses = ++ctx.Model.NotFoundRestartCount;
+
+        // At the first miss: waiting hours for a lossless copy of a song somebody wants to sing helps no one.
+        if (ctx.Model.Status != TrackStatus.OnHold && IsMp3FallbackAllowed(ctx.Model))
+        {
+            _logger.LogInformation("MP3 fallback: {Title} not found as lossless; trying MP3.", ctx.Model.Title);
+            ctx.Model.Status = TrackStatus.OnHold;
+            ctx.Model.NotFoundRestartCount = 0;
+            ctx.Model.NextSearchAt = null;
+            ctx.Model.Priority = 15;
+            _eventBus.Publish(new Events.TrackDetailedStatusEvent(ctx.GlobalId, "Not found as lossless, so trying MP3.", false, ctx.CorrelationId));
+            await UpdateStateAsync(ctx, PlaylistTrackState.Pending, $"{failureReason.ToDisplayMessage()}. Trying MP3 next.");
+            return;
+        }
+
+        ctx.Model.NextSearchAt = SearchRetrySchedule.NextSearchAt(misses, now);
+        ctx.FailureReason = failureReason;
+        var when = SearchRetrySchedule.Describe(ctx.Model.NextSearchAt.Value, now);
+        _logger.LogInformation("Not found: {Title} ({Reason}), {Misses} in a row. Next search {When}.", ctx.Model.Title, failureReason, misses, when);
+        await UpdateStateAsync(ctx, PlaylistTrackState.Failed, $"{failureReason.ToDisplayMessage()}. Searching again {when}.");
+    }
+    /// <summary>"2 searches · 12 peers answered, but only with other formats (31 files)." for the details panel.</summary>
+    internal static string? DescribeSearch(SearchAttemptLog? attempt)
+    {
+        if (attempt is null) return null;
+        if (attempt.SeemsBlocked) return "Not searched: Soulseek seems to block searches for this name.";
+        var replies = attempt.Replies;
+        if (replies.Searches == 0) return null;
+        var heard = replies.Describe();
+        if (replies.Outcome == SearchReplyOutcome.UsableFiles)
+            heard += " None matched this title and length.";
+        return $"{Singularity.Utils.CountFormat.Of(replies.Searches, "search", "searches")} · {heard}";
+    }
+
+    /// <summary>
+    /// A source failed: request the next right file found by the same search, from another peer, without
+    /// searching again (plan S6). False when none is left or the list is more than an hour old.
+    /// </summary>
+    private async Task<bool> TryNextSourceAsync(DownloadContext ctx, string why)
+    {
+        if (ctx.TakeAlternative(DateTime.UtcNow) is not { } next)
+            return false;
+
+        ctx.OverrideCandidate = next;
+        ctx.OverrideIsHandPicked = false;
+        ctx.NextRetryTime = null;
+        ctx.RetryAfterSlot = null;
+        _logger.LogInformation("Next source for {Title}: {User} ({Why}); {Left} more saved.", ctx.Model.Title, next.Username, why, ctx.Alternatives.Count);
+        await UpdateStateAsync(ctx, PlaylistTrackState.Pending, $"Trying another source: {next.Username} ({why})");
+        return true;
+    }
 }

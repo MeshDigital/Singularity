@@ -486,6 +486,7 @@ public class ProjectListViewModel : INotifyPropertyChanged, IDisposable
     // Raised by every rebuild of the filtered list, so an older one still adding cards in the
     // background stops instead of adding them twice.
     private int _filterRebuild;
+    private bool _populatingCards;
 
     private void RefreshFilteredProjects()
     {
@@ -493,6 +494,7 @@ public class ProjectListViewModel : INotifyPropertyChanged, IDisposable
         Dispatcher.UIThread.Post(async () =>
         {
             var rebuild = ++_filterRebuild;
+            _populatingCards = true;
             var filtered = string.IsNullOrWhiteSpace(SearchText) 
                 ? AllProjects.ToList()
                 : AllProjects.Where(p => 
@@ -536,6 +538,10 @@ public class ProjectListViewModel : INotifyPropertyChanged, IDisposable
                     SyncSelectedProjectCard();
                 }, DispatcherPriority.Background);
             }
+
+            if (rebuild != _filterRebuild) return;
+            _populatingCards = false;
+            ScheduleRebuildTree();
         });
     }
 
@@ -592,6 +598,9 @@ public class ProjectListViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     private void ScheduleRebuildTree()
     {
+        // RefreshFilteredProjects asks again once the whole list is in. Building the tree from a
+        // half-filled list dropped the rows of the playlists still to come and then built them again.
+        if (_populatingCards) return;
         if (_rebuildTreeScheduled) return;
         _rebuildTreeScheduled = true;
         Dispatcher.UIThread.Post(() =>
@@ -607,43 +616,12 @@ public class ProjectListViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     private void RebuildTree()
     {
-        var folderNodes = AllFolders.ToDictionary(f => f.Id, f => new PlaylistTreeFolderNodeViewModel(f));
-
-        foreach (var folder in AllFolders)
-        {
-            if (folder.ParentFolderId.HasValue && folderNodes.TryGetValue(folder.ParentFolderId.Value, out var parentNode))
-            {
-                parentNode.ChildNodes.Add(folderNodes[folder.Id]);
-            }
-        }
-
-        foreach (var card in FilteredProjectCards)
-        {
-            var folderId = card.Model.FolderId;
-            if (folderId.HasValue && folderNodes.TryGetValue(folderId.Value, out var folderNode))
-            {
-                folderNode.ChildNodes.Add(new PlaylistTreeCardNodeViewModel(card));
-            }
-        }
-
-        var newRoots = new List<PlaylistTreeNodeViewModel>();
-        newRoots.AddRange(AllFolders
-            .Where(f => f.ParentFolderId == null)
-            .OrderBy(f => f.SortOrder)
-            .ThenBy(f => f.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(f => (PlaylistTreeNodeViewModel)folderNodes[f.Id]));
-        newRoots.AddRange(FilteredProjectCards
-            .Where(c => !c.Model.FolderId.HasValue || !folderNodes.ContainsKey(c.Model.FolderId.Value))
-            .Select(c => (PlaylistTreeNodeViewModel)new PlaylistTreeCardNodeViewModel(c)));
-
-        RootTreeNodes.Clear();
-        foreach (var node in newRoots)
-        {
-            RootTreeNodes.Add(node);
-        }
-
+        _treeBuilder ??= new PlaylistTreeBuilder();
+        _treeBuilder.Rebuild(AllFolders, FilteredProjectCards, RootTreeNodes);
         SyncSelectedTreeNodeFromCard(SelectedProjectCard);
     }
+
+    private PlaylistTreeBuilder? _treeBuilder;
 
     private async Task ExecuteCreateFolderAsync(Guid? parentFolderId)
     {
@@ -871,16 +849,24 @@ public class ProjectListViewModel : INotifyPropertyChanged, IDisposable
 
     private bool TryOpenSourceUrl(string url)
     {
-        try
+        // The address came from an imported list: a web page may open, but a file is only shown in its
+        // folder and never started.
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.IsFile)
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
-            return true;
+            if (!System.IO.File.Exists(uri.LocalPath)) return false;
+            try
+            {
+                System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{uri.LocalPath}\"");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not show {Path} in its folder", uri.LocalPath);
+                return false;
+            }
         }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to open source URL {Url}", url);
-            return false;
-        }
+
+        return Singularity.Utils.ExternalUrlHelper.TryOpen(url);
     }
 
     private async Task ExecuteExportProjectAsync(PlaylistJob? job)
@@ -895,6 +881,18 @@ public class ProjectListViewModel : INotifyPropertyChanged, IDisposable
     }
 
     private async void OnPlaylistAdded(object? sender, PlaylistJob job)
+    {
+        try
+        {
+            await OnPlaylistAddedCoreAsync(job);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unhandled error in OnPlaylistAdded for job {JobId}", job.Id);
+        }
+    }
+
+    private async Task OnPlaylistAddedCoreAsync(PlaylistJob job)
     {
         _logger.LogInformation("[UI TRACE] OnPlaylistAdded event received for job {JobId}. Source: {SourceType}", job.Id, job.SourceType);
 
@@ -952,6 +950,18 @@ public class ProjectListViewModel : INotifyPropertyChanged, IDisposable
 
     private async void OnProjectUpdated(object? sender, Guid jobId)
     {
+        try
+        {
+            await OnProjectUpdatedCoreAsync(jobId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unhandled error in OnProjectUpdated for job {JobId}", jobId);
+        }
+    }
+
+    private async Task OnProjectUpdatedCoreAsync(Guid jobId)
+    {
         var updatedJob = await _libraryService.FindPlaylistJobAsync(jobId);
         if (updatedJob == null) return;
 
@@ -983,6 +993,18 @@ public class ProjectListViewModel : INotifyPropertyChanged, IDisposable
     }
 
     private async void OnProjectDeleted(object? sender, Guid projectId)
+    {
+        try
+        {
+            await OnProjectDeletedCoreAsync(projectId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unhandled error in OnProjectDeleted for job {JobId}", projectId);
+        }
+    }
+
+    private async Task OnProjectDeletedCoreAsync(Guid projectId)
     {
         _logger.LogInformation("OnProjectDeleted event received for job {JobId}", projectId);
 

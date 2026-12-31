@@ -49,6 +49,17 @@ public sealed class KaraokeDownloadRow : ReactiveObject, IDisposable
     public bool IsFailed { get => _isFailed; private set => this.RaiseAndSetIfChanged(ref _isFailed, value); }
     public string? Detail { get => _detail; private set => this.RaiseAndSetIfChanged(ref _detail, value); }
 
+    private string? _history;
+    /// <summary>What the last search heard and when the next one runs (shown when pointing at the row).</summary>
+    public string? History { get => _history; private set => this.RaiseAndSetIfChanged(ref _history, value); }
+
+    /// <summary>A second way on: the MP3 when only MP3s were found, or another person's file while waiting in a queue.</summary>
+    public ICommand? OtherCommand => _ingest is not null ? null
+        : Download.CanGetMp3 ? Download.Track.GetMp3Command
+        : Download.CanTryAnotherSource ? Download.Track.TryAnotherSourceCommand : null;
+    public string OtherText => Download.CanGetMp3 ? "Get the MP3" : "Try another source";
+    public bool HasOther => OtherCommand is not null;
+
     /// <summary>Retry, for a download that failed (the download center's own action).</summary>
     public ICommand? RetryCommand => Download.Status is DownloadRowStatus.Failed or DownloadRowStatus.Cancelled ? Download.PrimaryAction : null;
     public bool CanRetry => RetryCommand is not null && _ingest is null;
@@ -95,6 +106,7 @@ public sealed class KaraokeDownloadRow : ReactiveObject, IDisposable
             IsReady = k.State == IngestState.Ready;
             IsFailed = k.State == IngestState.Failed;
             Detail = k.Detail;
+            History = null;
             Phase = k.State switch { IngestState.Ready => Stage.Ready, IngestState.Failed => Stage.Failed, _ => Stage.Making };
         }
         else
@@ -114,15 +126,16 @@ public sealed class KaraokeDownloadRow : ReactiveObject, IDisposable
             Progress = d.Progress;
             IsReady = d.Status == DownloadRowStatus.Completed && _inLibrary(Artist, Title) == true;
             IsFailed = d.Status is DownloadRowStatus.Failed or DownloadRowStatus.Cancelled;
-            // The download center's reason, unless it only repeats the status ("Failed", "Cancelled").
-            Detail = IsFailed && !string.IsNullOrWhiteSpace(d.StatusText)
-                     && !d.StatusText.Trim().Equals("Failed", StringComparison.OrdinalIgnoreCase)
-                     && !d.StatusText.Trim().Equals("Cancelled", StringComparison.OrdinalIgnoreCase)
-                ? d.StatusText : null;
+            // What is happening, or why it failed. A finished song says enough by itself.
+            Detail = d.Status == DownloadRowStatus.Completed ? null : d.StatusText;
+            History = d.SearchHistory;
             Phase = IsFailed ? Stage.Failed : d.Status == DownloadRowStatus.Completed ? Stage.Ready : Stage.Coming;
         }
         this.RaisePropertyChanged(nameof(RetryCommand));
         this.RaisePropertyChanged(nameof(CanRetry));
+        this.RaisePropertyChanged(nameof(OtherCommand));
+        this.RaisePropertyChanged(nameof(OtherText));
+        this.RaisePropertyChanged(nameof(HasOther));
     }
 
     private static string ReadyText(IngestItem k) => k.Tier switch
@@ -164,6 +177,12 @@ public sealed class KaraokeDownloadsViewModel : ReactiveObject
         if (songs.Last is null) _ = songs.ScanAsync().ContinueWith(_ => PostRefresh(), System.Threading.Tasks.TaskScheduler.Default);
         ((INotifyCollectionChanged)center.HubRows).CollectionChanged += (_, _) => Dispatcher.UIThread.Post(Sync);
         ingest.Queue.Changed += PostRefresh;
+        center.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is not nameof(DownloadCenterViewModel.SearchLimitMessage)) return;
+            this.RaisePropertyChanged(nameof(SearchLimitMessage));
+            this.RaisePropertyChanged(nameof(HasSearchLimit));
+        };
         Sync();
     }
 
@@ -257,6 +276,10 @@ public sealed class KaraokeDownloadsViewModel : ReactiveObject
         foreach (var name in new[] { nameof(ShownText), nameof(HasShown), nameof(NothingMatches) })
             this.RaisePropertyChanged(name);
     }
+
+    /// <summary>Says when Soulseek seems to hold our searches back; empty otherwise.</summary>
+    public string SearchLimitMessage => _center.SearchLimitMessage;
+    public bool HasSearchLimit => _center.HasSearchLimit;
 
     public ICommand PauseAllCommand => _center.PauseAllCommand;
     public ICommand ResumeAllCommand => _center.ResumeAllCommand;
