@@ -140,7 +140,8 @@ class MlBackend:
                 start = window.start_ms + int(word_spans[0].start * ms_per_frame)
                 end = window.start_ms + int(word_spans[-1].end * ms_per_frame)
                 score = sum(sp.score * len(sp) for sp in word_spans) / max(1, sum(len(sp) for sp in word_spans))
-                aligned[k] = AlignedWord(window.words[k].text, start, max(end, start + 1), float(score))
+                letters = tuple(window.start_ms + int(sp.start * ms_per_frame) for sp in word_spans)
+                aligned[k] = AlignedWord(window.words[k].text, start, max(end, start + 1), float(score), letters)
             out.append(fill_unaligned(window.words, aligned, window.start_ms, window.end_ms))
         del model
         return out

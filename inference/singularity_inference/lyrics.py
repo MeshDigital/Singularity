@@ -45,6 +45,8 @@ class AlignedWord:
     start_ms: int
     end_ms: int
     confidence: float
+    # Where the aligner heard each letter of normalize(text) start, when it aligned this word.
+    char_starts_ms: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -208,10 +210,13 @@ def syllables(word: str, language: str | None) -> list[str]:
 
 
 def split_word_timing(word: AlignedWord, language: str | None) -> list[tuple[str, int, int]]:
-    """Syllables of an aligned word with their share of its time, proportional to letter count."""
+    """Syllables of an aligned word with their time. Each starts where the aligner heard its first letter;
+    without letter times, or when they don't fit, the syllables share the word's time by letter count."""
     parts = syllables(word.text, language)
     if len(parts) == 1:
         return [(word.text, word.start_ms, word.end_ms)]
+    if starts := _syllable_starts(word, parts):
+        return [(p, a, b) for p, a, b in zip(parts, starts, starts[1:] + [word.end_ms])]
     weights = [max(1, sum(c.isalpha() for c in p)) for p in parts]
     total = sum(weights)
     out, t = [], float(word.start_ms)
@@ -220,6 +225,22 @@ def split_word_timing(word: AlignedWord, language: str | None) -> list[tuple[str
         out.append((p, round(t), round(t + dur)))
         t += dur
     return out
+
+
+def _syllable_starts(word: AlignedWord, parts: list[str]) -> list[int] | None:
+    """Start of each syllable from the word's letter times, or None when they can't be used."""
+    letters = word.char_starts_ms
+    if not letters or len(letters) != len(normalize(word.text)):
+        return None
+    starts, before = [word.start_ms], ""
+    for p in parts[:-1]:
+        before += p
+        i = len(normalize(before))
+        if i >= len(letters):
+            return None
+        starts.append(letters[i])
+    ends = starts[1:] + [word.end_ms]
+    return starts if all(a < b for a, b in zip(starts, ends)) else None
 
 
 ACTIVITY_FRAME_MS = 100
