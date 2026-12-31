@@ -133,6 +133,11 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
         _loggers = loggers;
         _navigation = navigation;
         _logger = logger;
+        Colours = new StageColours(config.KaraokeColours, saved =>
+        {
+            _config.KaraokeColours = saved;
+            _ = _configManager.SaveAsync(_config);
+        });
         BackCommand = new RelayCommand(Back);
         PauseCommand = new RelayCommand(TogglePause);
         RestartCommand = new RelayCommand(() => { if (_entry is { } e) Start(e, null, jukebox: false); }); // keeps a queued singer's name
@@ -221,6 +226,9 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
 
     /// <summary>The song's background or cover, already blurred: behind the stage when there is no video, and behind the results.</summary>
     public Bitmap? Backdrop { get => _backdrop; private set => this.RaiseAndSetIfChanged(ref _backdrop, value); }
+
+    /// <summary>The colours behind the stage, song select and the results, as the user chose them.</summary>
+    public StageColours Colours { get; }
 
     /// <summary>The cover's colour, darkened, glowing behind a song without a synced video.</summary>
     public Avalonia.Media.Color Glow { get => _glow; private set => this.RaiseAndSetIfChanged(ref _glow, value); }
@@ -363,6 +371,7 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
         if (jukebox) Status = "Jukebox";
         else StartMicrophones(song);
 
+        Colours.StartSong();
         // UltraStar's #VIDEOGAP: video position = audio position + gap.
         if (entry.VideoPath is { } videoPath)
         {
@@ -559,6 +568,7 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
 
     internal void PublishResults(IReadOnlyList<PlayerResult> results)
     {
+        Colours.EndSong();
         _audio.Stop();
         StopMicrophones();
         _batch.Release(); // nobody is singing on the results screen
@@ -601,6 +611,7 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
             {
                 System.Runtime.InteropServices.Marshal.Copy(frame.Pixels, 0, buffer.Address, frame.Pixels.Length);
                 _hasVideoFrame = true;
+                Colours.Follow(frame.Pixels, video.Width, video.Height);
             }
         }
         finally

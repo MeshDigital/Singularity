@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Singularity.ViewModels.Karaoke"
+             xmlns:k="clr-namespace:Singularity.Views.Avalonia.Karaoke"
              x:Class="Singularity.Views.Avalonia.Karaoke.KaraokeSettingsView"
              x:DataType="vm:KaraokeSettingsViewModel"
              x:CompileBindings="True"
@@ -161,6 +162,11 @@
                         <Slider Grid.Column="1" Minimum="0.75" Maximum="2" SmallChange="0.05" LargeChange="0.25" Value="{Binding TextScale}"/>
                         <TextBlock Grid.Column="2" Text="{Binding TextScaleText}" VerticalAlignment="Center" Margin="12,0,0,0"/>
                     </Grid>
+                    <Grid ColumnDefinitions="220,280">
+                        <TextBlock Classes="label" Text="Background colours" VerticalAlignment="Top" Margin="0,9,0,0"/>
+                        <k:ColourPicker Grid.Column="1" DataContext="{Binding Colours}"/>
+                    </Grid>
+                    <TextBlock Classes="hint" Margin="0,-6,0,0" Text="A song's video always plays behind the lyrics; the colours then show in the bands behind the notes and words." TextWrapping="Wrap"/>
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <Button Classes="quiet" Content="Microphones and latency…" Command="{Binding OpenMicrophoneCommand}"/>
                     </StackPanel>

@@ -19,6 +19,8 @@
                 </RadialGradientBrush>
             </Grid.Background>
             <Image Source="{Binding Backdrop}" Stretch="UniformToFill" Opacity="0.6"/>
+            <Border Background="#08070B" IsHitTestVisible="False" IsVisible="{Binding Colours.Background, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            <Border Background="{Binding Colours.Background}" Opacity="0.75" IsHitTestVisible="False" IsVisible="{Binding Colours.Background, Converter={x:Static ObjectConverters.IsNotNull}}"/>
         </Grid>
 
         <k:SingStage x:Name="Stage"/>
@@ -71,6 +73,8 @@
             </Border.Styles>
             <Panel>
                 <Image Source="{Binding Backdrop}" Stretch="UniformToFill" Opacity="0.55"/>
+                <Border Background="#08070B" IsHitTestVisible="False" IsVisible="{Binding Colours.ResultsBackground, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                <Border Background="{Binding Colours.ResultsBackground}" Opacity="0.9" IsHitTestVisible="False" IsVisible="{Binding Colours.ResultsBackground, Converter={x:Static ObjectConverters.IsNotNull}}"/>
                 <Border Background="#8008070B"/>
                 <Viewbox Stretch="Uniform">
                     <Grid Width="1600" Height="900" RowDefinitions="Auto,*,Auto">

@@ -69,6 +69,8 @@ Quote paths with spaces. In PowerShell, pass the whole argument string to `Start
   icon; `Border.panel`; `ListBox.segments`; and the text classes poster, page-title, lead and hint.
 - Player 1 is blue and player 2 red everywhere, and gold is only for golden notes, records and the winner.
 - Titles, scores and lyrics use Barlow Condensed (`assets/fonts`, SIL Open Font License), everything else Inter.
+- `StageColours` holds the colours behind song select, the stage and the results: the song's, or the gradient the user
+  picked. `StageColours.Deep` keeps a band dark enough for white text.
 - Covers behind a page are blurred once, when they load (`CoverArt.Backdrop`), not on every frame.
 
 ## ChartBench

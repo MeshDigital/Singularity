@@ -39,7 +39,8 @@ ORBIT's search, download, library and playlist engine and builds the karaoke gam
   singing an octave off is fine. High scores per song, difficulty and singer.
 - Sort and filter song select (new, video, duets, community or AI chart, language, year, best score); skip intros;
   a jukebox that plays songs with lyrics and video between singers.
-- The music video behind the notes, in sync; or the cover, blurred into a glow of its own colour.
+- The music video behind the notes and lyrics, in sync; or the cover, blurred into a glow of its own colour. The
+  colours follow the song and its video, or you pick a gradient.
 - Real karaoke: remove the original vocals with one click, or for the whole collection overnight, then sing with
   them off, as a quiet guide, or full (V while singing).
 - A party queue, filled from guests' phones: they scan a QR code on the projector, pick a song and join; the

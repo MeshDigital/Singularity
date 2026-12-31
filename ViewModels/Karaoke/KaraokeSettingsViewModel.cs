@@ -226,6 +226,8 @@ public sealed class KaraokeSettingsViewModel : ReactiveObject
 
     public string TextScaleText => $"{TextScale:P0}";
 
+    public StageColours Colours => _sing.Colours;
+
     public ICommand OpenMicrophoneCommand { get; }
 
     // ── System ─────────────────────────────────────────────────────────────

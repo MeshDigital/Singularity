@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Singularity.ViewModels.Karaoke"
+             xmlns:k="clr-namespace:Singularity.Views.Avalonia.Karaoke"
              xmlns:controls="clr-namespace:Singularity.Views.Avalonia.Controls"
              x:Class="Singularity.Views.Avalonia.Karaoke.SongSelectPage"
              x:DataType="vm:SongSelectViewModel"
@@ -47,6 +48,8 @@
     <Panel>
         <!-- The page takes the highlighted song's colours: its cover, blurred, fading into the wall. -->
         <Image Source="{Binding Browse.Backdrop}" Stretch="UniformToFill" Opacity="0.55" IsHitTestVisible="False"/>
+        <Border Background="#08070B" IsHitTestVisible="False" IsVisible="{Binding Colours.Background, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        <Border Background="{Binding Colours.Background}" Opacity="0.6" IsHitTestVisible="False" IsVisible="{Binding Colours.Background, Converter={x:Static ObjectConverters.IsNotNull}}"/>
         <Border IsHitTestVisible="False">
             <Border.Background>
                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
@@ -173,6 +176,10 @@
                                         </Grid>
                                         <Slider Minimum="0.75" Maximum="2" SmallChange="0.05" LargeChange="0.25" Value="{Binding TextScale}"
                                                 ToolTip.Tip="+ and - change it while singing"/>
+                                    </StackPanel>
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="Background colours" FontWeight="SemiBold"/>
+                                        <k:ColourPicker DataContext="{Binding Colours}"/>
                                     </StackPanel>
                                     <StackPanel Spacing="8">
                                         <TextBlock Text="Collection" FontWeight="SemiBold"/>

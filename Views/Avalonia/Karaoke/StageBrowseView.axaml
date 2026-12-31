@@ -9,6 +9,8 @@
     <Panel>
         <!-- Outside the scaled part, so the colour reaches the edges whatever the projector's shape. -->
         <Image Source="{Binding Backdrop}" Stretch="UniformToFill" Opacity="0.8"/>
+        <Border Background="#08070B" IsHitTestVisible="False" IsVisible="{Binding Colours.Background, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        <Border Background="{Binding Colours.Background}" Opacity="0.8" IsHitTestVisible="False" IsVisible="{Binding Colours.Background, Converter={x:Static ObjectConverters.IsNotNull}}"/>
         <Border>
             <Border.Background>
                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">

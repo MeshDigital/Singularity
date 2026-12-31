@@ -58,6 +58,8 @@ public sealed class StageBrowseViewModel : ReactiveObject
         Follow();
     }
 
+    public StageColours Colours => _songs.Colours;
+
     public bool HasUpNext => _songs.UpNext.Count > 0;
 
     private Singularity.Services.Karaoke.Party.PhoneRemoteServer? _phones;

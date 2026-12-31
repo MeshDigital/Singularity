@@ -490,6 +490,9 @@ public sealed class SongSelectViewModel : ReactiveObject
 
     public string TextScaleText => $"{TextScale:P0}";
 
+    /// <summary>The colours behind this page and the stage.</summary>
+    public StageColours Colours => _sing.Colours;
+
     private StageBrowseViewModel? _browse;
 
     /// <summary>Song select as the projector shows it.</summary>

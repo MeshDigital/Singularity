@@ -49,6 +49,9 @@ public class AppConfig
     /// <summary>Size of everything drawn on the sing stage (lyrics, scores, ratings, notes), 0.75-2.0.</summary>
     public double KaraokeTextScale { get; set; } = 1.0;
 
+    /// <summary>The colours behind the karaoke pages: "Song", a gradient's name, or "Own:hue:hue" (see StageColours).</summary>
+    public string KaraokeColours { get; set; } = "Song";
+
     /// <summary>Seconds of rest between songs when removing vocals for the whole collection (lets a laptop GPU cool).</summary>
     public int KaraokeBatchRestSeconds { get; set; } = 3;
 

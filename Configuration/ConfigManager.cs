@@ -219,6 +219,7 @@ public class ConfigManager
                 KaraokeWatchedPlaylists = config["Karaoke:WatchedPlaylists"] ?? "",
                 KaraokeDownloadVideos = !bool.TryParse(config["Karaoke:DownloadVideos"], out var videos) || videos,
                 KaraokeInferenceFolder = config["Karaoke:InferenceFolder"] ?? "",
+                KaraokeColours = config["Karaoke:Colours"] ?? "Song",
                 KaraokeTextScale = double.TryParse(config["Karaoke:TextScale"], System.Globalization.NumberStyles.Float,
                     System.Globalization.CultureInfo.InvariantCulture, out var textScale) ? Math.Clamp(textScale, 0.75, 2.0) : 1.0,
                 KaraokeMicLatencyMs = double.TryParse(config["Karaoke:MicLatencyMs"], System.Globalization.NumberStyles.Float,
@@ -439,6 +440,7 @@ public class ConfigManager
         iniContent.AppendLine($"WatchedPlaylists = {config.KaraokeWatchedPlaylists}");
         iniContent.AppendLine($"DownloadVideos = {config.KaraokeDownloadVideos}");
         iniContent.AppendLine($"InferenceFolder = {config.KaraokeInferenceFolder}");
+        iniContent.AppendLine($"Colours = {config.KaraokeColours}");
         iniContent.AppendLine($"TextScale = {config.KaraokeTextScale.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}");
         iniContent.AppendLine($"MicLatencyMs = {config.KaraokeMicLatencyMs.ToString("0", System.Globalization.CultureInfo.InvariantCulture)}");
 

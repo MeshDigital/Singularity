@@ -72,6 +72,35 @@ public class StageTests
     });
 
     [Fact]
+    public void Lyrics_AreDrawnOverTheVideo_InItsColours() => HeadlessUi.Run(ui =>
+    {
+        var (vm, entry) = StartSong(ui, 0);
+        var pixels = ColourTests.Frame();
+        vm.Colours.Follow(pixels, 640, 360);
+        StageOf(ui).Still = Moment(entry, 1) with { Video = ColourTests.Picture(pixels) };
+        vm.Status = "";
+        ui.Settle();
+        ui.Photo("stage-video");
+        try
+        {
+            vm.Colours.Selected = vm.Colours.Choices.Single(c => c.Key == "Ocean");
+            ui.Settle();
+            ui.Photo("stage-video-ocean");
+            // The hardest case for the text: a nearly white scene.
+            var white = ColourTests.Frame(Avalonia.Media.Color.FromRgb(235, 235, 230));
+            vm.Colours.Selected = vm.Colours.Choices[0];
+            for (int i = 0; i < 100; i++) vm.Colours.Follow(white, 640, 360);
+            Assert.Equal(1, vm.Colours.ShadeOverVideo);
+            StageOf(ui).Still = Moment(entry, 1) with { Video = ColourTests.Picture(white) };
+            ui.Photo("stage-video-white");
+        }
+        finally { vm.Colours.Selected = vm.Colours.Choices[0]; }
+        vm.BackCommand.Execute(null);
+        ui.Settle();
+        Assert.Equal(StageColours.FromSong, vm.Colours.Selected.Key);
+    });
+
+    [Fact]
     public void Results_NameTheWinner_AndADrawHasNone() => HeadlessUi.Run(ui =>
     {
         var (vm, _) = StartSong(ui, 9);

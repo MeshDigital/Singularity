@@ -125,6 +125,9 @@ The settings for singing:
   costs part of its line's bonus (at most a quarter of it, from 0.4 s late), and the results say how much of your
   singing was on time.
 - **Sing on**, behind the screen button at the top right: this window, or a projector or TV (see below).
+- **Background colours**, in the same place and in Settings: from the song (its cover, or its music video while that
+  plays), a ready-made gradient, or two colours of your own. A song's video always plays behind the notes and lyrics;
+  the colours then tint the bands behind them.
 - **Text size**, in the same place: the size of lyrics, notes and scores on the stage.
 
 **Charts that may be wrong.** Each song Singularity makes is checked against the original singer: an AI chart's notes

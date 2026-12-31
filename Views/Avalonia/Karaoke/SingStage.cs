@@ -40,18 +40,32 @@ public sealed class SingStage : Control
     private static readonly Typeface Font = new(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
     private static readonly Typeface BoldFont = new(Display, FontStyle.Normal, FontWeight.Bold);
 
-    private static readonly IBrush LaneBrush = Fade((0, 0), (0.14, 170), (0.86, 170), (1, 0));
+    private static readonly Color Dark = Color.FromRgb(8, 7, 11);
 
-    /// <summary>Darkens the stage under the lyrics, towards the bottom edge.</summary>
-    private static readonly IBrush LyricsShade = Fade((0, 0), (0.4, 120), (1, 215));
+    /// <summary>The band behind the notes, and the shade under the lyrics towards the bottom edge.</summary>
+    private readonly Shade _lane = new((0, 0), (0.14, 170), (0.86, 170), (1, 0)), _lowerLane = new((0, 0), (0.14, 170), (0.86, 170), (1, 0)),
+        _lyrics = new((0, 0), (0.4, 120), (1, 215));
 
-    /// <summary>A top-to-bottom fade of the stage's black: (where, how dark).</summary>
-    private static IBrush Fade(params (double At, byte Alpha)[] stops)
+    /// <summary>A top-to-bottom fade: (where, how dark). The brush is kept until the colour changes.</summary>
+    private sealed class Shade(params (double At, byte Alpha)[] stops)
     {
-        var brush = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative) };
-        foreach (var (at, alpha) in stops) brush.GradientStops.Add(new GradientStop(Color.FromArgb(alpha, 8, 7, 11), at));
-        return brush.ToImmutable();
+        private (Color, double) _made;
+        private IBrush? _brush;
+
+        public IBrush Of(Color colour, double strength)
+        {
+            if (_brush is not null && _made == (colour, strength)) return _brush;
+            var brush = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative) };
+            foreach (var (at, alpha) in stops) brush.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(alpha * strength), colour.R, colour.G, colour.B), at));
+            _made = (colour, strength);
+            return _brush = brush.ToImmutable();
+        }
     }
+
+    // Over a video the bands take its colours, or the ones the user picked; over a backdrop, which has its own, black.
+    private Color _laneColour = Dark, _lyricsColour = Dark;
+
+    private double _shade = 1; // a synced music video is worth seeing, so the bands are lighter over it
 
     private static readonly IPen GuidePen = new Pen(new SolidColorBrush(Color.FromArgb(14, 255, 255, 255)), 1);
     private static readonly IBrush NoteBrush = new LinearGradientBrush
@@ -70,7 +84,7 @@ public sealed class SingStage : Control
     private static readonly IPen FreestylePen = new Pen(new SolidColorBrush(Color.FromArgb(120, 255, 255, 255)), 1.5, DashStyle.Dash);
     private static readonly IBrush Unsung = Brushes.White;
     private static readonly IBrush Outline = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0));
-    private static readonly IBrush VideoShade = new SolidColorBrush(Color.FromArgb(110, 0, 0, 0));
+    private static readonly IBrush VideoShade = new SolidColorBrush(Color.FromArgb(64, 0, 0, 0));
     private static readonly IBrush Dim = new SolidColorBrush(Color.FromArgb(185, 225, 228, 235));
     private static readonly IBrush TrackBrush = new SolidColorBrush(Color.FromArgb(60, 255, 255, 255));
 
@@ -184,10 +198,13 @@ public sealed class SingStage : Control
 
     public override void Render(DrawingContext ctx)
     {
-        if (DataContext is not SingViewModel || _frame is not { } s) return;
+        if (DataContext is not SingViewModel vm || _frame is not { } s) return;
         double w = Bounds.Width, h = Bounds.Height;
         if (w < 100 || h < 100) return;
 
+        (_laneColour, _lyricsColour) = s.Video is not null && vm.Colours.OverVideo is { } c
+            ? (StageColours.Deep(c.Top), StageColours.Deep(c.Bottom)) : (Dark, Dark);
+        _shade = s.Video is not null && !s.VideoAmbient ? vm.Colours.ShadeOverVideo : 1;
         if (s.Video is { } video) DrawVideo(ctx, video, w, h, s.VideoAmbient);
 
         // Everything scales with the stage height (so a 1080p or 4K projector gets proportionally large,
@@ -196,7 +213,7 @@ public sealed class SingStage : Control
         if (s.Jukebox)
         {
             // Listening, not singing: just the lyrics, a little larger, and a label.
-            ctx.DrawRectangle(LyricsShade, null, new Rect(0, h * 0.58, w, h * 0.42));
+            ctx.DrawRectangle(_lyrics.Of(_lyricsColour, _shade), null, new Rect(0, h * 0.58, w, h * 0.42));
             if (s.Players.Count > 0)
                 DrawLyrics(ctx, w, s.Players[0].Lyrics, h * 0.70, h * 0.70 + h * 0.095 * k + 12, Math.Max(20, h * 0.08 * k), JukeboxBrush);
             DrawOutlinedText(ctx, "Jukebox", Math.Max(14, h * 0.022), Dim, new Point(w - 24, 18), alignRight: true, bold: true);
@@ -205,7 +222,7 @@ public sealed class SingStage : Control
         }
         if (s.Players.Count == 1)
         {
-            ctx.DrawRectangle(LyricsShade, null, new Rect(0, h * 0.60, w, h * 0.40));
+            ctx.DrawRectangle(_lyrics.Of(_lyricsColour, _shade), null, new Rect(0, h * 0.60, w, h * 0.40));
             DrawPlayer(ctx, s, s.Players[0], new Rect(w * 0.04, h * 0.08, w * 0.92, h * 0.52), lyricsY: h * 0.68, nextY: h * 0.68 + h * 0.092 * k + 8,
                 lyricSize: Math.Max(20, h * 0.078 * k), w, h, k, showName: false);
         }
@@ -226,7 +243,7 @@ public sealed class SingStage : Control
         var colour = ColourOf(p.Player);
         var colourBrush = BrushOf(p.Player);
         // With two singers the band carries on under the lyrics, which have no shade of their own.
-        ctx.DrawRectangle(LaneBrush, null, new Rect(0, lane.Top - h * 0.03, w, lane.Height + h * (nextY is null ? 0.13 : 0.06)));
+        ctx.DrawRectangle(p.Player == 2 ? _lowerLane.Of(_lyricsColour, _shade) : _lane.Of(_laneColour, _shade), null, new Rect(0, lane.Top - h * 0.03, w, lane.Height + h * (nextY is null ? 0.13 : 0.06)));
         double scoreSize = Math.Max(26, h * (showName ? 0.062 : 0.085) * k), ratingSize = Math.Max(20, h * 0.042 * k);
         // The notes stop short of the score, so a high note coming in never runs through the number.
         var notes = lane.WithWidth(lane.Width - Math.Min(lane.Width * 0.3, scoreSize * 2.7));
