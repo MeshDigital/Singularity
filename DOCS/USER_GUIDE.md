@@ -11,7 +11,12 @@ Start Singularity. The menu on the left has three groups:
 - **Get music**: Search (find a single file on Soulseek by hand) and Downloads
 - **System**: Dashboard, Library, Users and Settings, mostly inherited from ORBIT
 
-Open **Settings** and work through the cards from the top.
+The first time Singularity starts, **Get ready to sing** shows what your PC has: microphones, the AI part, a graphics
+card for it, the music video tools and a Kinect. **Install everything** fetches what is missing, with its size and
+progress; the Kinect's software has its own button. You can skip the page, or sing while it installs. An install that was
+stopped carries on when you start it again. The page is in Settings → System → **Check and install…** afterwards.
+
+Then open **Settings** and work through the cards from the top.
 
 ### Accounts
 
@@ -278,7 +283,7 @@ profiles).
 | The score stays low though you sing well | Run the click test on the Microphone page; try Easy; check that the level passes the gate line |
 | Songs stay at *Searching Soulseek* | Check that Soulseek is connected (Settings → Accounts) |
 | A song fails at *Couldn't be downloaded* | Nobody on Soulseek shared it at that moment; **Retry failed** later |
-| No AI charts, no vocal removal | Settings → System shows whether the AI worker is installed; **Set up AI worker…** there installs it (several GB) |
+| No AI charts, no vocal removal | Settings → System shows whether the AI worker is installed; **Check and install…** there installs it (several GB) |
 | No music videos | Settings → System shows whether yt-dlp is installed; *Find the music video* must be on |
 | "No Kinect found" | The Kinect needs its own power supply and a USB 3 port, and takes up to 10 seconds to wake up. *Check the Kinect* on the Microphone page says what is wrong |
 | A dancer keeps losing their place | Stand further back and apart: someone hidden behind another dancer isn't seen |

@@ -12,6 +12,9 @@ public sealed record InferenceWorkerOptions
     public const string PythonEnvironmentVariable = "SINGULARITY_INFERENCE_PYTHON";
     public const string WorkerDirectoryEnvironmentVariable = "SINGULARITY_INFERENCE_DIR";
 
+    /// <summary>A file in .venv while the worker is being installed, or when that was cut short; such a worker isn't used.</summary>
+    public const string UnfinishedMarker = "singularity-unfinished";
+
     /// <summary>The interpreter that has singularity_inference installed, normally inference\.venv\Scripts\python.exe.</summary>
     public required string PythonExecutable { get; init; }
 
@@ -66,6 +69,10 @@ public sealed record InferenceWorkerOptions
         return Directory.Exists(packages) && Directory.EnumerateDirectories(packages, "torch-*+cpu.dist-info").Any();
     }
 
+    /// <summary>The interpreter in …\.venv\Scripts is there, and its worker isn't half installed.</summary>
+    private static bool IsFinished(string python) =>
+        File.Exists(python) && !File.Exists(Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(python))!, UnfinishedMarker));
+
     public static InferenceWorkerOptions? Discover(string? startDirectory = null)
     {
         var ffmpeg = AudioIngestionPipeline.ResolveFfmpegPath();
@@ -86,7 +93,7 @@ public sealed record InferenceWorkerOptions
             var workerPython = OperatingSystem.IsWindows()
                 ? Path.Combine(workerDir, ".venv", "Scripts", "python.exe")
                 : Path.Combine(workerDir, ".venv", "bin", "python");
-            if (File.Exists(workerPython))
+            if (IsFinished(workerPython))
                 return new InferenceWorkerOptions { PythonExecutable = workerPython, WorkerDirectory = workerDir, FfmpegPath = Ffmpeg() };
         }
 
@@ -96,7 +103,7 @@ public sealed record InferenceWorkerOptions
             var venvPython = OperatingSystem.IsWindows()
                 ? Path.Combine(workerDir, ".venv", "Scripts", "python.exe")
                 : Path.Combine(workerDir, ".venv", "bin", "python");
-            if (File.Exists(venvPython))
+            if (IsFinished(venvPython))
                 return new InferenceWorkerOptions { PythonExecutable = venvPython, WorkerDirectory = workerDir, FfmpegPath = Ffmpeg() };
         }
         return null;

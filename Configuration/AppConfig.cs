@@ -106,6 +106,9 @@ public class AppConfig
 
     /// <summary>The AI worker's folder (holding .venv), when it isn't next to the app.</summary>
     public string KaraokeInferenceFolder { get; set; } = "";
+
+    /// <summary>The first-start setup was shown and left; it stays available in Settings.</summary>
+    public bool KaraokeSetupSeen { get; set; }
     public int ListenPort { get; set; } = 49998;
     public bool UseUPnP { get; set; } = false;
     public int ConnectTimeout { get; set; } = 60000; // ms

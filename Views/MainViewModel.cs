@@ -416,6 +416,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         _navigationService.RegisterPage("Karaoke", typeof(Avalonia.Karaoke.SongSelectPage));
         _navigationService.RegisterPage("Sing", typeof(Avalonia.Karaoke.SingPage));
         _navigationService.RegisterPage("MicSetup", typeof(Avalonia.Karaoke.MicSetupPage));
+        _navigationService.RegisterPage("Setup", typeof(Avalonia.Setup.SetupPage));
         _navigationService.RegisterPage("AddSongs", typeof(Avalonia.Karaoke.AddSongsPage));
         _navigationService.RegisterPage("ChartEditor", typeof(Avalonia.Karaoke.ChartEditorPage));
 
@@ -822,6 +823,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         if (typeof(Avalonia.ImportPage).IsAssignableFrom(pageType) || typeof(Avalonia.ImportPreviewPage).IsAssignableFrom(pageType)) return PageType.Import;
         if (typeof(Avalonia.NowPlayingPage).IsAssignableFrom(pageType)) return PageType.NowPlaying;
         if (typeof(Avalonia.SettingsPage).IsAssignableFrom(pageType)) return PageType.Settings;
+        if (typeof(Avalonia.Setup.SetupPage).IsAssignableFrom(pageType)) return PageType.Settings; // opened from there
         if (typeof(Avalonia.UsersPage).IsAssignableFrom(pageType)) return PageType.Users;
         if (typeof(Avalonia.Karaoke.SongSelectPage).IsAssignableFrom(pageType)) return PageType.Karaoke;
         if (typeof(Avalonia.Karaoke.ChartEditorPage).IsAssignableFrom(pageType)) return PageType.Karaoke; // opened from Sing

@@ -110,6 +110,13 @@ placed chart that sat 3.6 s late (6% on its notes, 36% once moved).
 - Live, Mr. Brightside's USDB chart landed 36 ms from where the AI, working independently from the same file, put the
   first syllable.
 
+## Setup
+
+`Services/Setup` holds the first-start page's work: `SetupFacts` reads what the PC has, `SetupCheckup` turns that into the
+page's lines, and `AiInstaller`, `MediaTools` and `KinectInstaller` install what is missing. Tools go to
+`%LOCALAPPDATA%\Singularity\tools`. A worker that is being installed holds a `singularity-unfinished` file in `.venv` and
+isn't used until that is gone. `.github/workflows/setup.yml` runs these installs for real on Windows when they change.
+
 ## AI worker
 
 `inference/` is a Python 3.11 process that the app talks to over newline-delimited JSON on stdin and stdout

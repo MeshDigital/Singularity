@@ -266,7 +266,7 @@ public partial class App : Application
                             Services.GetRequiredService<WindowsToastService>().Initialize(toastHandle);
 
                             Services.GetRequiredService<UiStallWatchdog>().Start();
-                            OpenDevelopmentShortcuts();
+                            if (!OpenDevelopmentShortcuts() && !Singularity.Configuration.RuntimeOptions.Offline) ShowFirstStartSetup(mainVm!);
                             Services.GetRequiredService<Singularity.Services.Karaoke.Ingest.WatchedPlaylistService>().Start();
                             if (Singularity.Configuration.RuntimeOptions.PhonesLocal)
                                 Services.GetRequiredService<Singularity.Services.Karaoke.Party.PhoneRemoteServer>().Start(localOnly: true);
@@ -479,11 +479,8 @@ public partial class App : Application
         return services.BuildServiceProvider();
     }
 
-    /// <summary>
-    /// Shared service configuration used by both WPF and Avalonia
-    /// </summary>
-    /// <summary>--open-page / --sing / --import: jump straight to a page, a song or an import, for development runs.</summary>
-    private void OpenDevelopmentShortcuts()
+    /// <summary>--open-page / --sing / --import: jump straight to a page, a song or an import, for development runs. False when none was given.</summary>
+    private bool OpenDevelopmentShortcuts()
     {
         var navigation = Services.GetRequiredService<INavigationService>();
         if (Singularity.Configuration.RuntimeOptions.ImportLink is { } link)
@@ -500,7 +497,7 @@ public partial class App : Application
             if (entry is null)
             {
                 Serilog.Log.Warning("--sing: no playable song in {Folder}", folder);
-                return;
+                return true;
             }
             Services.GetRequiredService<ViewModels.Karaoke.SingViewModel>().Start(entry, Singularity.Configuration.RuntimeOptions.SingStartSeconds * 1000);
             navigation.NavigateTo("Sing");
@@ -511,7 +508,7 @@ public partial class App : Application
             if (entry is null || !ViewModels.Karaoke.ChartEditorViewModel.CanEdit(entry))
             {
                 Serilog.Log.Warning("--edit: no song Singularity made in {Folder}", editFolder);
-                return;
+                return true;
             }
             Services.GetRequiredService<ViewModels.Karaoke.ChartEditorViewModel>().Open(entry);
             navigation.NavigateTo("ChartEditor");
@@ -520,8 +517,26 @@ public partial class App : Application
         {
             navigation.NavigateTo(page);
         }
+        else return false;
+        return true;
     }
 
+    /// <summary>The setup page comes before the Soulseek login, which waits until the setup is done or skipped.</summary>
+    private void ShowFirstStartSetup(MainViewModel main)
+    {
+        bool login = false;
+        _ = Services.GetRequiredService<ViewModels.Setup.SetupViewModel>().ShowAtFirstStartAsync(
+            opening: () =>
+            {
+                login = main.ConnectionViewModel.IsLoginOverlayVisible;
+                main.ConnectionViewModel.IsLoginOverlayVisible = false;
+            },
+            left: () => main.ConnectionViewModel.IsLoginOverlayVisible |= login);
+    }
+
+    /// <summary>
+    /// Shared service configuration used by both WPF and Avalonia
+    /// </summary>
     public static void ConfigureSharedServices(IServiceCollection services)
     {
         // Logging - Use Serilog
@@ -780,6 +795,12 @@ public partial class App : Application
         services.AddTransient<Views.Avalonia.Karaoke.ChartEditorPage>();
         services.AddSingleton<ViewModels.Karaoke.KaraokeDownloadsViewModel>();
         services.AddSingleton<ViewModels.Karaoke.KaraokeSettingsViewModel>();
+        services.AddSingleton(_ => new Services.Setup.SetupDownloader(new System.Net.Http.HttpClient()));
+        services.AddSingleton<Services.Setup.MediaTools>();
+        services.AddSingleton<Services.Setup.AiInstaller>();
+        services.AddSingleton<Services.Setup.KinectInstaller>();
+        services.AddSingleton<ViewModels.Setup.SetupViewModel>();
+        services.AddTransient<Views.Avalonia.Setup.SetupPage>();
         services.AddTransient<Views.Avalonia.Karaoke.AddSongsPage>();
         services.AddTransient<Views.Avalonia.Karaoke.SongSelectPage>();
         services.AddTransient<Views.Avalonia.Karaoke.SingPage>();

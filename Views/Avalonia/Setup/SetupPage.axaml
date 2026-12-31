@@ -1,0 +1,57 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Singularity.ViewModels.Setup"
+             x:Class="Singularity.Views.Avalonia.Setup.SetupPage"
+             x:DataType="vm:SetupViewModel"
+             x:CompileBindings="True"
+             Background="{StaticResource BrushBg1}" Foreground="{StaticResource BrushText0}">
+    <ScrollViewer>
+        <StackPanel Margin="32,24" Spacing="12" MaxWidth="900" HorizontalAlignment="Left">
+            <StackPanel Spacing="4" Margin="0,0,0,4">
+                <TextBlock Classes="page-title" Text="Get ready to sing"/>
+                <TextBlock Classes="lead" Text="{Binding Lead}"/>
+            </StackPanel>
+
+            <ItemsControl ItemsSource="{Binding Items}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Spacing="10"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SetupItem">
+                        <Border Classes="panel" Padding="20,16">
+                            <Grid ColumnDefinitions="36,*,16,Auto" RowDefinitions="Auto,Auto">
+                                <Panel VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,2,0,0">
+                                    <PathIcon Data="{StaticResource icon_check}" Width="18" Height="18" Foreground="{StaticResource BrushSuccess}" IsVisible="{Binding IsReady}"/>
+                                    <PathIcon Data="{StaticResource icon_alert}" Width="18" Height="18" Foreground="{StaticResource BrushWarning}" IsVisible="{Binding IsMissing}"/>
+                                    <PathIcon Data="{StaticResource icon_info}" Width="18" Height="18" Foreground="{StaticResource BrushText2}" IsVisible="{Binding IsOptional}"/>
+                                </Panel>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold"/>
+                                    <TextBlock Classes="lead" Text="{Binding Found}" IsVisible="{Binding !IsInstalling}"/>
+                                    <TextBlock Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" Foreground="{StaticResource BrushError}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Button Classes="quiet" Content="{Binding LinkText}" Command="{Binding OpenCommand}" IsVisible="{Binding HasLink}"/>
+                                    <Button Classes="quiet" Content="{Binding InstallText}" Command="{Binding InstallCommand}" IsVisible="{Binding CanInstall}"/>
+                                    <Button Classes="quiet" Content="Stop" Command="{Binding CancelCommand}" IsVisible="{Binding IsInstalling}"
+                                            ToolTip.Tip="You can install it later; most of what is already downloaded is kept"/>
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Spacing="6" Margin="0,8,0,0" IsVisible="{Binding IsInstalling}">
+                                    <ProgressBar Minimum="0" Maximum="100" Value="{Binding Percent}" Height="8" CornerRadius="4" MinWidth="0"
+                                                 Background="{StaticResource BrushBg4}" Foreground="{StaticResource BrushAccent}"/>
+                                    <TextBlock Classes="hint" Text="{Binding ProgressText}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
+                <Button Classes="primary" Content="{Binding InstallAllText}" Command="{Binding InstallAllCommand}" IsVisible="{Binding CanInstallAll}" Padding="22,10"/>
+                <Button Classes="quiet" Content="{Binding FinishText}" Command="{Binding FinishCommand}" IsVisible="{Binding !FinishIsPrimary}" Padding="22,10"/>
+                <Button Classes="primary" Content="{Binding FinishText}" Command="{Binding FinishCommand}" IsVisible="{Binding FinishIsPrimary}" Padding="22,10"/>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
