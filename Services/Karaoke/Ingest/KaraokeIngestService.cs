@@ -74,7 +74,8 @@ public sealed class KaraokeIngestService : IDisposable
         KaraokeWorker worker,
         KaraokeLibrary songs,
         Singularity.Configuration.AppConfig config,
-        ILoggerFactory loggers)
+        ILoggerFactory loggers,
+        string? statePath = null)
     {
         _songs = songs;
         _config = config;
@@ -101,7 +102,7 @@ public sealed class KaraokeIngestService : IDisposable
         Queue.Changed += ForgetFinished;
         Queue.PackageReady += _ => songs.NotifySongsAdded();
         IngestFolder = () => songs.IngestFolder;
-        _statePath = Path.Combine(Path.GetDirectoryName(KaraokePackager.DefaultStagingRoot)!, "ingest-pending.json");
+        _statePath = statePath ?? Path.Combine(Path.GetDirectoryName(KaraokePackager.DefaultStagingRoot)!, "ingest-pending.json");
         _subscription = events.GetEvent<TrackStateChangedEvent>().Subscribe(e => _ = OnTrackStateAsync(e));
         _ = ResumeAsync();
     }
@@ -166,7 +167,12 @@ public sealed class KaraokeIngestService : IDisposable
     private async Task<string?> ImportYouTubeAsync(string id)
     {
         if (!_youTube.IsAvailable) return "YouTube links need yt-dlp, which isn't installed (see Settings, System).";
-        if (Queue.Items.Any(i => i.Key == "youtube:" + id && i.State != IngestState.Failed)) return "That video is already in the list below.";
+        if (Queue.Items.FirstOrDefault(i => i.Key == "youtube:" + id && i.State != IngestState.Failed) is { } listed)
+        {
+            if (!listed.IsPaused) return "That video is already in the list below.";
+            ResumePaused(listed.Key);
+            return null;
+        }
         if (await _youTube.DescribeAsync(id, CancellationToken.None) is not { } song)
             return "YouTube didn't return that video: it may be private, removed or live.";
         lock (_lock)
@@ -178,6 +184,20 @@ public sealed class KaraokeIngestService : IDisposable
         _logger.LogInformation("Karaoke import of a YouTube video ({Id}): {Artist} - {Title}", id, song.Artist, song.Title);
         _ = DownloadYouTubeAsync(song);
         return null;
+    }
+
+    /// <summary>More unfinished songs than this wait at the start until someone asks for them.</summary>
+    internal const int MostToResume = 10;
+
+    /// <summary>Goes on with the unfinished songs that were paused at the start: one, or all of them.</summary>
+    public void ResumePaused(string? key = null)
+    {
+        foreach (var resumed in Queue.Resume(key))
+        {
+            Pending? p;
+            lock (_lock) p = _pending.GetValueOrDefault(resumed);
+            if (p?.YouTubeId is { } id) _ = DownloadYouTubeAsync(new YouTubeSong(id, p.Artist, p.Title, p.Details?.DurationMs ?? 0));
+        }
     }
 
     private static string YouTubeFolder(string id) =>
@@ -219,7 +239,11 @@ public sealed class KaraokeIngestService : IDisposable
     {
         var key = Singularity.Karaoke.Library.SongClusters.KeyOf(artist, title);
         bool IsIt(string? a, string? t) => Singularity.Karaoke.Library.SongClusters.KeyOf(a ?? "", t ?? "") == key;
-        if (Queue.Items.Any(i => i.State is not (IngestState.Ready or IngestState.Failed) && IsIt(i.Artist, i.Title))) return;
+        if (Queue.Items.FirstOrDefault(i => i.State is not (IngestState.Ready or IngestState.Failed) && IsIt(i.Artist, i.Title)) is { } listed)
+        {
+            ResumePaused(listed.Key);
+            return;
+        }
 
         // The downloader skips what it has downloaded before, so such a song wouldn't come by itself.
         var downloaded = (await _library.GetAllPlaylistTracksAsync()).FirstOrDefault(t =>
@@ -260,6 +284,7 @@ public sealed class KaraokeIngestService : IDisposable
             Save();
         }
         Queue.Track(hash, track.Artist, track.Title);
+        ResumePaused(hash);
         _downloads.QueueTracks(new List<PlaylistTrack> { track });
         _logger.LogInformation("Karaoke import of one song ({From}): {Artist} - {Title}", from, track.Artist, track.Title);
         return null;
@@ -402,6 +427,7 @@ public sealed class KaraokeIngestService : IDisposable
     /// </summary>
     public async Task<(int Queued, int Skipped)> MakeSongsFromDownloadsAsync(CancellationToken ct = default)
     {
+        ResumePaused();
         int queued = 0, skipped = 0;
         var tracks = (await _library.GetAllPlaylistTracksAsync())
             .Where(t => t.Status == TrackStatus.Downloaded && !string.IsNullOrEmpty(t.ResolvedFilePath) && File.Exists(t.ResolvedFilePath))
@@ -490,13 +516,23 @@ public sealed class KaraokeIngestService : IDisposable
         CoverUrl: t.AlbumArtUrl,
         Year: t.ReleaseDate?.Year);
 
-    /// <summary>After a restart: songs whose download finished meanwhile are built; the rest are listed as waiting.</summary>
+    /// <summary>
+    /// After a restart: songs whose download finished meanwhile are built; the rest are listed as waiting. A long list
+    /// (an evening's import of hundreds of songs) is paused instead: it would keep the graphics card busy for hours
+    /// from every start.
+    /// </summary>
     private async Task ResumeAsync()
     {
         try
         {
             if (!File.Exists(_statePath)) return;
             var saved = JsonSerializer.Deserialize<Dictionary<string, Pending>>(await File.ReadAllTextAsync(_statePath)) ?? new();
+            bool paused = saved.Count > MostToResume;
+            if (paused)
+            {
+                Queue.Pause(saved.Keys);
+                _logger.LogInformation("Karaoke import: {Count} unfinished songs are paused until asked for", saved.Count);
+            }
             lock (_lock)
             {
                 foreach (var (hash, p) in saved) _pending.TryAdd(hash, p);
@@ -505,7 +541,8 @@ public sealed class KaraokeIngestService : IDisposable
             {
                 if (p.YouTubeId is { } youTubeId)
                 {
-                    _ = DownloadYouTubeAsync(new YouTubeSong(youTubeId, p.Artist, p.Title, p.Details?.DurationMs ?? 0));
+                    if (paused) Queue.Track(hash, p.Artist, p.Title);
+                    else _ = DownloadYouTubeAsync(new YouTubeSong(youTubeId, p.Artist, p.Title, p.Details?.DurationMs ?? 0));
                     continue;
                 }
                 PlaylistTrack? done = null;

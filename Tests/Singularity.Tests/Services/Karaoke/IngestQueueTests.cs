@@ -95,6 +95,28 @@ public sealed class IngestQueueTests : IDisposable
         Assert.Equal(new[] { "One", "Two" }, _ready.Select(f => Path.GetFileName(f)!.Replace("Artist - ", "")));
     }
 
+    [Fact]
+    public async Task PausedSongs_WaitUntilResumed_WhileNewOnesAreBuilt()
+    {
+        _queue.Pause(new[] { "a", "b" });
+        _queue.Enqueue("a", Source("One"));
+        _queue.Enqueue("b", Source("Two"));
+        _queue.Enqueue("c", Source("New"));
+        await _queue.WhenIdleAsync();
+        Assert.Equal(IngestState.Ready, Item("c").State);
+        Assert.Equal(1, _analyzer.Runs);
+        Assert.True(Item("a").IsPaused);
+
+        Assert.Equal(new[] { "b" }, _queue.Resume("b"));
+        await _queue.WhenIdleAsync();
+        Assert.Equal((IngestState.InQueue, IngestState.Ready), (Item("a").State, Item("b").State));
+
+        _queue.Resume();
+        await _queue.WhenIdleAsync();
+        Assert.Equal(IngestState.Ready, Item("a").State);
+        Assert.False(Item("a").IsPaused);
+    }
+
     private static async Task WaitFor(Func<bool> condition)
     {
         for (int i = 0; i < 500 && !condition(); i++) await Task.Delay(10);

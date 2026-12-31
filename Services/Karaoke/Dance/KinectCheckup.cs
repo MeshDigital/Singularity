@@ -6,7 +6,7 @@ namespace Singularity.Services.Karaoke.Dance;
 public enum CheckResult { Good, Problem, Busy, Unknown }
 
 /// <summary>One line of the Kinect check: what was looked at, what was found, and what to do about it.</summary>
-/// <param name="Link">A page that helps, opened by a button.</param>
+/// <param name="Link">A page that helps, or <see cref="KinectCheckup.SoundSettings"/>; opened by a button.</param>
 public sealed record KinectCheck(string Name, CheckResult Result, string Found, string? Fix = null, string? Link = null);
 
 /// <summary>Turns what Windows and the running sensor say into a list a person can follow from top to bottom.</summary>
@@ -15,10 +15,14 @@ public static class KinectCheckup
     /// <summary>Microsoft's page for the runtime with the driver, version 2.2.1811.</summary>
     public const string RuntimePage = "https://www.microsoft.com/en-us/download/details.aspx?id=57578";
 
+    /// <summary>Not a page: Windows' own window with the recording devices.</summary>
+    public const string SoundSettings = "sound";
+
     /// <summary>The sensor sends 30 frames a second, or 15 in a dark room.</summary>
     public const double SlowFps = 14;
 
-    public static IReadOnlyList<KinectCheck> Evaluate(KinectFacts facts, BodySourceState sensor, double fps, int people)
+    /// <param name="dropouts">How often the sensor stopped sending during the check.</param>
+    public static IReadOnlyList<KinectCheck> Evaluate(KinectFacts facts, BodySourceState sensor, double fps, int people, int dropouts = 0)
     {
         if (!facts.IsWindows)
             return new[] { new KinectCheck("Kinect software", CheckResult.Problem, "The Kinect only works on Windows.") };
@@ -55,6 +59,11 @@ public static class KinectCheckup
 
         var tracking = sensor switch
         {
+            // Windows' effects on the Kinect's microphone make the whole sensor restart, over and over (seen 2026-12-31: 8 s on, 5 s off).
+            BodySourceState.Watching or BodySourceState.Starting when dropouts > 0 => new KinectCheck("Seeing people", problem,
+                $"It works, but stopped {(dropouts == 1 ? "once" : $"{dropouts} times")} since the check began.",
+                "This is usually caused by Windows' audio enhancements on the Kinect's microphone. Open the recording devices, double-click \"Microphone Array (Xbox NUI Sensor)\", "
+                + "and on the Advanced tab untick \"Enable audio enhancements\". Then run this check again for half a minute. If it still stops, try another USB 3 port.", SoundSettings),
             BodySourceState.Watching when fps is > 0 and < SlowFps => new KinectCheck("Seeing people", problem, $"Only {fps:0} pictures a second arrive; it should be 30.",
                 "Turn on more light, close other programs that use the Kinect or a lot of the PC, or try another USB 3 port."),
             BodySourceState.Watching => new KinectCheck("Seeing people", good, (fps > 0 ? $"Working, {fps:0} times a second. " : "Working. ") + people switch

@@ -83,6 +83,12 @@
                     </ItemsControl>
                 </StackPanel>
             </Border>
+            <Border Classes="panel" Padding="16" Width="920" HorizontalAlignment="Left" IsVisible="{Binding HasPaused}">
+                <Grid ColumnDefinitions="*,16,Auto">
+                    <TextBlock Text="{Binding PausedText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <Button Grid.Column="2" Classes="quiet" Content="Make them now" Command="{Binding ResumePausedCommand}" VerticalAlignment="Center"/>
+                </Grid>
+            </Border>
             <TextBlock Text="{Binding HeldText}" Foreground="{StaticResource BrushWarning}" FontSize="12"
                        IsVisible="{Binding HeldText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
         </StackPanel>
