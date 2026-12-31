@@ -52,6 +52,7 @@ Open **Add songs** and paste one of:
 
 - a Spotify **song** link: becomes a single song in your library;
 - a Spotify **album** or **playlist** link: every song in it;
+- a **YouTube** link: the sound and the video both come from that video, without Soulseek;
 - songs as text, one per line: `Queen - Bohemian Rhapsody`.
 
 A label under the box says what it recognised ("Spotify playlist", "12 songs"). Press **Add** or Enter

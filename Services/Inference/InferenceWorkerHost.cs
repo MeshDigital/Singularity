@@ -302,6 +302,10 @@ public sealed class InferenceWorkerHost : IAsyncDisposable
             case ReadyEvent ready:
                 if (ready.MissingModels is { Count: > 0 } missing)
                     _logger.LogWarning("Inference worker is missing models: {Models}", string.Join(", ", missing));
+                if (_options.MissesTheGraphicsCard)
+                    _logger.LogWarning("Inference worker runs on the processor although this PC has an NVIDIA card: making songs takes minutes longer. Set up the AI worker again in Settings.");
+                else
+                    _logger.LogInformation("Inference worker runs on {Device}", ready.Device);
                 worker.Ready.TrySetResult(ready);
                 return;
             case LogEvent log:

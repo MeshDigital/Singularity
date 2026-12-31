@@ -22,7 +22,7 @@
             <StackPanel Spacing="6">
                 <TextBlock Classes="page-title" Text="Add songs"/>
                 <TextBlock Classes="lead"
-                           Text="Paste a Spotify link, or type songs as Artist - Title, one per line. Each song is downloaded, gets a community chart from USDB or an AI chart, and lands in your library with its music video."/>
+                           Text="Paste a Spotify or YouTube link, or type songs as Artist - Title, one per line. Each song is downloaded, gets a community chart from USDB or an AI chart, and lands in your library with its music video."/>
             </StackPanel>
 
             <!-- One box for everything: a link or a list. Enter adds; Shift+Enter starts a new line. -->

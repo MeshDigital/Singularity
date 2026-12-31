@@ -1117,14 +1117,20 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         }
     }
 
-    private void HydrateAndAddEntities(List<PlaylistTrackEntity> entities)
+    internal void HydrateAndAddEntities(List<PlaylistTrackEntity> entities)
     {
         lock (_collectionLock)
         {
             var batchBuffer = new List<(PlaylistTrack, PlaylistTrackState?)>();
             
+            // Checked here, under the lock: refills run side by side, and each read the database with a list of known
+            // tracks from before the others added theirs. A track then came in twice, and one song was searched for
+            // and downloaded twice at the same time.
+            var known = _downloads.Select(d => d.Model.Id).ToHashSet();
             foreach (var t in entities)
             {
+                if (!known.Add(t.Id)) continue;
+
                 // Map PlaylistTrackEntity -> PlaylistTrack Model
                 var model = new PlaylistTrack 
                 { 
@@ -2657,6 +2663,15 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         }
     }
 
+    private async Task UntilLoggedInAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (!_soulseek.IsLoggedIn) await Task.Delay(500, ct);
+        }
+        catch (OperationCanceledException) { /* the wait ended another way */ }
+    }
+
     private async Task ProcessQueueLoop(CancellationToken token)
     {
         int disconnectBackoff = 0;
@@ -2724,7 +2739,8 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                         var networkRestoredTask = _networkAvailabilitySignal.WaitAsync(delayCts.Token);
                         try
                         {
-                            var completed = await Task.WhenAny(delayTask, networkRestoredTask);
+                            // Signing in ends the wait too: a song asked for while offline sat out up to a minute more.
+                            var completed = await Task.WhenAny(delayTask, networkRestoredTask, UntilLoggedInAsync(delayCts.Token));
                             if (completed == networkRestoredTask)
                             {
                                 _logger.LogInformation("🌐 Network came back early — re-checking Soulseek connection instead of waiting out the remaining {Seconds}s backoff.", delaySeconds);
