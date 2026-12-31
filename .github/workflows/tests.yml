@@ -1,0 +1,96 @@
+# Builds the app and runs Tests/Singularity.Tests on every push and pull request.
+#
+# Not run here, because a hosted runner doesn't have what they need:
+#   - needs a real UltraStar song collection (SINGULARITY_SONGS_DIR); xunit reports these as skipped:
+#       UltraStarCorpusTests.EverySongParses_AndRoundTripsThroughTheWriter
+#       MedleyFinderTests.AgreesWithHumanMedleyTags
+#       SongScannerTests.RealCollection_ScansWithoutFailures
+#   - needs a folder of FLAC files (SINGULARITY_LIVE_AUDIO_DIR); it returns early and would count as
+#     passed without testing anything, so --filter below leaves it out:
+#       ExactSeekTests.Flac_SeeksExactly_WhereCurrentTimeFails
+# No test needs a GPU or an account: the AI worker tests use its model-free "fake" backend.
+name: Tests
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # A newer push replaces an older run, except on master, where every push gets its result.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+jobs:
+  test:
+    name: Build and test
+    # The app targets Windows (NAudio, DPAPI, DirectML), and some tests only check anything there.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      # Turns on the tests that are off unless their feature profile is named.
+      SINGULARITY_FEATURE_PROFILE: frequent-sources
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 9.0.x
+
+      # The runner also has newer SDKs, and dotnet picks the newest unless told otherwise.
+      - name: Use the .NET 9 SDK
+        run: |
+          dotnet new globaljson --sdk-version 9.0.100 --roll-forward latestFeature
+          dotnet --version
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      # Only the worker's light dependencies: no PyTorch, no model weights.
+      - name: Set up the AI worker (fake backend)
+        working-directory: inference
+        run: |
+          python -m venv .venv
+          .venv\Scripts\python -m pip install --disable-pip-version-check -e .
+
+      # Without ffmpeg, PlayableAudioTests.OpusFile_PlaysThroughAnFfmpegDecodedWav passes without testing anything.
+      - name: Install ffmpeg
+        run: |
+          choco install ffmpeg --yes --no-progress
+          ffmpeg -version
+
+      - name: Build
+        run: dotnet build Singularity.sln
+
+      - name: Test
+        run: >
+          dotnet test Tests/Singularity.Tests/Singularity.Tests.csproj --no-build
+          --filter "FullyQualifiedName!~Flac_SeeksExactly_WhereCurrentTimeFails"
+          --logger "console;verbosity=normal" --logger "trx;LogFileName=tests.trx"
+          --results-directory TestResults
+
+      - name: Summarize
+        if: ${{ !cancelled() && hashFiles('TestResults/tests.trx') != '' }}
+        run: |
+          [xml]$trx = Get-Content TestResults/tests.trx -Raw
+          $results = @($trx.TestRun.Results.UnitTestResult)
+          $failed = @($results | Where-Object outcome -eq 'Failed')
+          $skipped = @($results | Where-Object outcome -eq 'NotExecuted')
+          $passed = @($results | Where-Object outcome -eq 'Passed')
+          $lines = @("**$($passed.Count) passed, $($failed.Count) failed, $($skipped.Count) skipped**")
+          if ($failed) { $lines += '', '### Failed'; $lines += $failed | ForEach-Object { "- ``$($_.testName)``" } }
+          if ($skipped) { $lines += '', '### Skipped'; $lines += $skipped | ForEach-Object { "- ``$($_.testName)``: $($_.Output.ErrorInfo.Message)" } }
+          $lines | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: test-results
+          path: TestResults
+          if-no-files-found: ignore
