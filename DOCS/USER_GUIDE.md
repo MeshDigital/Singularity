@@ -209,6 +209,14 @@ the projector: guests on the same Wi-Fi scan it, type their name once, search th
 to install. Only phones on your network with the code's key get in, and the key changes every time Singularity starts.
 The first time, Windows asks whether Singularity may use the network: allow it for private networks.
 
+**Song requests.** A guest who can't find a song asks for it on the same page, by artist and title. Singularity
+downloads it and makes the karaoke song by itself, as on *Add songs*, where you can follow it. When it's ready the
+guest's phone says **Your song is ready** with a **Sing this** button (and a sound, and a buzz on Android), and the
+projector shows it as *New* between songs for ten minutes. The phone can only say so while the page is open: a locked
+phone shows it when it's unlocked. New songs are made between songs, not while someone sings, so on a busy night a
+request can take a while. Each guest can have three requests on their way, and the room twenty. To switch requests
+off, untick *Guests may request songs that aren't here* under Settings → Phones.
+
 ## 5. Downloads
 
 **Downloads** lists every song on its way, with one status from *Searching Soulseek* to *Ready to sing*, and counts

@@ -180,6 +180,7 @@
                     <CheckBox IsChecked="{Binding PhoneRemote}" Content="Guests pick songs and join the queue from their phone"/>
                     <TextBlock Text="Only phones on this network, with the QR code shown on the projector. Windows asks once whether Singularity may use the network: allow it for private networks."
                                Foreground="{DynamicResource BrushText2}" FontSize="12" TextWrapping="Wrap"/>
+                    <CheckBox IsChecked="{Binding PhoneRequests}" IsEnabled="{Binding PhoneRemote}" Content="Guests may request songs that aren't here (downloaded over Soulseek)"/>
                     <TextBlock Text="{Binding PhoneStatus}" Foreground="{StaticResource BrushInfo}" FontSize="13" TextWrapping="Wrap"/>
                     <StackPanel Orientation="Horizontal" Spacing="16" IsVisible="{Binding HasPhoneQr}">
                         <Border Background="White" CornerRadius="8" Padding="6">

@@ -54,6 +54,15 @@
                         </StackPanel>
                     </StackPanel>
 
+                    <!-- Requested songs that just arrived. -->
+                    <Border Grid.Column="1" VerticalAlignment="Bottom" HorizontalAlignment="Left" Margin="72,0,48,0" Background="#A608070B" CornerRadius="16" Padding="22,12"
+                            IsVisible="{Binding HasArrived}">
+                        <StackPanel Orientation="Horizontal" Spacing="16">
+                            <TextBlock Classes="poster" Text="New" FontSize="32" Foreground="{StaticResource BrushSuccess}" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding ArrivedText}" FontSize="26" MaxWidth="560" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
                     <!-- For the room: who sings next, and how to join in. -->
                     <StackPanel Grid.Column="2" Width="340" Spacing="32" Margin="0,24,0,0">
                         <StackPanel Spacing="14" IsVisible="{Binding HasUpNext}">

@@ -102,6 +102,7 @@ public sealed class HeadlessUi
         // Settings, queue, scores and stems go to the throwaway folder, never to the profile of whoever runs the tests.
         services.AddSingleton(new ConfigManager(Path.Combine(root, "config.ini")));
         services.AddSingleton(new Singularity.Karaoke.Party.PartyQueue(Path.Combine(root, "party-queue.json")));
+        services.AddSingleton(new Singularity.Karaoke.Party.SongRequests(Path.Combine(root, "song-requests.json")));
         services.AddSingleton(sp => new HighScoreStore(sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<HighScoreStore>>(), Path.Combine(root, "highscores.json")));
         services.AddSingleton(new StemStore(Path.Combine(root, "stems")));
         Services = services.BuildServiceProvider();

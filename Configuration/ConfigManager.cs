@@ -216,6 +216,7 @@ public class ConfigManager
                 KaraokeIngestAllDownloads = !bool.TryParse(config["Karaoke:IngestAllDownloads"], out var ingestAll) || ingestAll,
                 KaraokeUseCommunityCharts = !bool.TryParse(config["Karaoke:UseCommunityCharts"], out var community) || community,
                 KaraokePhoneRemote = bool.TryParse(config["Karaoke:PhoneRemote"], out var phones) && phones,
+                KaraokePhoneRequests = !bool.TryParse(config["Karaoke:PhoneRequests"], out var phoneRequests) || phoneRequests,
                 KaraokeWatchedPlaylists = config["Karaoke:WatchedPlaylists"] ?? "",
                 KaraokeDownloadVideos = !bool.TryParse(config["Karaoke:DownloadVideos"], out var videos) || videos,
                 KaraokeInferenceFolder = config["Karaoke:InferenceFolder"] ?? "",
@@ -437,6 +438,7 @@ public class ConfigManager
         iniContent.AppendLine($"IngestAllDownloads = {config.KaraokeIngestAllDownloads}");
         iniContent.AppendLine($"UseCommunityCharts = {config.KaraokeUseCommunityCharts}");
         iniContent.AppendLine($"PhoneRemote = {config.KaraokePhoneRemote}");
+        iniContent.AppendLine($"PhoneRequests = {config.KaraokePhoneRequests}");
         iniContent.AppendLine($"WatchedPlaylists = {config.KaraokeWatchedPlaylists}");
         iniContent.AppendLine($"DownloadVideos = {config.KaraokeDownloadVideos}");
         iniContent.AppendLine($"InferenceFolder = {config.KaraokeInferenceFolder}");
