@@ -64,6 +64,8 @@ public sealed class SetupTests : IDisposable
     {
         Assert.Equal(SetupState.Optional, Check(Complete, SetupPart.Kinect).State);
         Assert.Equal(SetupState.Missing, Check(Complete with { Kinect = NoKinect with { Connected = true } }, SetupPart.Kinect).State);
+        Assert.NotNull(Check(Complete, SetupPart.Kinect).Install);
+        Assert.Null(Check(Complete with { KinectDriver = true }, SetupPart.Kinect).Install); // only plugging it in is left
         Assert.Equal(SetupState.Ready, Check(Complete with { Kinect = new(true, "2.2", true, true, 0, "2", true, true) }, SetupPart.Kinect).State);
     }
 
@@ -150,18 +152,6 @@ public sealed class SetupTests : IDisposable
         using (var tar = new TarWriter(gz)) tar.WriteEntry(source, "package/deno.exe");
         MediaTools.Untar(tgz, to, "deno.exe");
         Assert.Equal(new[] { "deno.exe", "ffmpeg.exe", "ffprobe.exe" }, Directory.GetFiles(to).Select(Path.GetFileName).Order());
-    }
-
-    [Fact]
-    public void TheKinectInstaller_IsTheOneAtTheTop_NotADriversHelper()
-    {
-        foreach (var file in new[] { "drivers/K4W/K4WRuntimeInstallService.exe", "KinectRuntime-Setup.exe" })
-        {
-            var path = Path.Combine(_folder, file);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, "");
-        }
-        Assert.Equal("KinectRuntime-Setup.exe", Path.GetFileName(KinectInstaller.Installer(_folder)));
     }
 
     [Fact]

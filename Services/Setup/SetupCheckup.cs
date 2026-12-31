@@ -84,6 +84,11 @@ public static class SetupCheckup
         const string name = "Kinect for dancers";
         var k = f.Kinect;
         if (!k.IsWindows) return new(SetupPart.Kinect, name, SetupState.Optional, "Only works on Windows.");
+        if (k.RuntimeVersion is null && f.KinectDriver)
+            return new(SetupPart.Kinect, name, k.Connected ? SetupState.Missing : SetupState.Optional, k.Connected
+                    ? "Windows is setting up the Kinect. If this stays, unplug it, wait ten seconds and plug it in again."
+                    : "Its software is ready. Plug the Kinect into a USB 3 port and Windows does the rest.",
+                LinkText: "Check the Kinect", Link: "page:MicSetup");
         if (k.RuntimeVersion is null)
             return new(SetupPart.Kinect, name, k.Connected ? SetupState.Missing : SetupState.Optional, k.Connected
                     ? "Connected, but Microsoft's Kinect software is missing. Unplug the Kinect, install the software, then plug it in again."

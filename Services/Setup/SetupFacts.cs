@@ -26,12 +26,13 @@ public sealed record AiModel(string Name, string Does, long Bytes);
 /// <param name="JavaScript">Deno, which yt-dlp needs to read YouTube.</param>
 /// <param name="Microphones">Names of the recording devices; null when they can't be listed.</param>
 /// <param name="MicrophonesBlocked">Windows' privacy settings keep apps from the microphones.</param>
+/// <param name="KinectDriver">Windows holds the Kinect's driver and finishes installing it when a Kinect is plugged in.</param>
 public sealed record SetupFacts(
     bool EngineInstalled, bool EngineProcessorOnly, IReadOnlyList<AiModel> MissingModels, bool AiSource,
     IReadOnlyList<string> GraphicsCards, bool NvidiaDriver,
     bool YtDlp, bool Ffmpeg, bool JavaScript,
     IReadOnlyList<string>? Microphones, bool MicrophonesBlocked,
-    KinectFacts Kinect)
+    KinectFacts Kinect, bool KinectDriver = false)
 {
     public static SetupFacts Read()
     {
@@ -48,7 +49,8 @@ public sealed record SetupFacts(
             MediaTools.LocateJavaScript() is not null,
             OperatingSystem.IsWindows() ? Try<IReadOnlyList<string>?>(() => MicrophoneCapture.ListDevices().Select(d => d.Name).ToList(), null) : null,
             Try(AreMicrophonesBlocked, false),
-            Try(KinectHardware.Read, new KinectFacts(OperatingSystem.IsWindows(), null, false, false, 0, null, null, false)));
+            Try(KinectHardware.Read, new KinectFacts(OperatingSystem.IsWindows(), null, false, false, 0, null, null, false)),
+            Try(() => KinectInstaller.IsDriverStored, false));
     }
 
     /// <summary>The driver's own DLL: there even while a laptop has the card switched off.</summary>

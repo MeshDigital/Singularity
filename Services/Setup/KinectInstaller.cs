@@ -9,12 +9,27 @@ using System.Threading.Tasks;
 
 namespace Singularity.Services.Setup;
 
-/// <summary>Fetches Microsoft's Kinect software and starts its installer, which asks for permission and shows its own licence.</summary>
+/// <summary>
+/// Installs Microsoft's Kinect software the way their download page says: the package is a driver, installed through its
+/// kinectsensor.inf (never its .msi), with the Kinect unplugged. Windows asks for permission, and puts the rest in place
+/// when the Kinect is plugged in.
+/// </summary>
 public sealed class KinectInstaller(SetupDownloader downloader)
 {
     // Linked from https://www.microsoft.com/en-us/download/details.aspx?id=57578
     private const string Url = "https://download.microsoft.com/download/5/0/3/503f0020-b1f0-4da6-a575-ea5c5b9ebf95/KinectRuntime-v2.2_1811.zip";
     public const long Bytes = 75_000_000;
+
+    /// <summary>Windows holds the driver, whether or not a Kinect was ever plugged in.</summary>
+    public static bool IsDriverStored
+    {
+        get
+        {
+            if (!OperatingSystem.IsWindows()) return false;
+            var store = Path.Combine(Environment.SystemDirectory, "DriverStore", "FileRepository");
+            return Directory.Exists(store) && Directory.EnumerateDirectories(store, "kinectsensor.inf_*").Any();
+        }
+    }
 
     public async Task InstallAsync(IProgress<SetupProgress> progress, CancellationToken ct)
     {
@@ -22,27 +37,32 @@ public sealed class KinectInstaller(SetupDownloader downloader)
         var work = Directory.CreateTempSubdirectory("singularity-kinect-").FullName;
         try
         {
-            var installer = await FetchAsync(work, progress, ct).ConfigureAwait(false);
-            progress.Report(new SetupProgress("Follow the steps in Microsoft's window", Bytes, Bytes));
-            using var process = Process.Start(new ProcessStartInfo(installer) { UseShellExecute = true });
+            var driver = await FetchAsync(work, progress, ct).ConfigureAwait(false);
+            progress.Report(new SetupProgress("Say yes to Windows' question", Bytes, Bytes));
+            // What "Install" in the file's right-click menu runs.
+            using var process = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "InfDefaultInstall.exe"))
+            {
+                Arguments = $"\"{driver}\"", UseShellExecute = true, Verb = "runas",
+            });
             if (process is not null) await process.WaitForExitAsync(ct).ConfigureAwait(false);
+            if (!IsDriverStored) throw new SetupException("Windows didn't install the Kinect software. Try again, or follow the steps on Microsoft's page.");
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) // "no" to Windows' question
         {
             throw new SetupException("Windows needs your permission to install the Kinect software. Try again and choose Yes.", ex);
         }
-        catch (Exception ex) when (ex is Win32Exception or InvalidDataException or IOException)
+        catch (Exception ex) when (ex is Win32Exception or InvalidDataException or IOException or UnauthorizedAccessException)
         {
-            throw new SetupException("Microsoft's installer couldn't be started: " + ex.Message, ex);
+            throw new SetupException("The Kinect software couldn't be installed: " + ex.Message, ex);
         }
         finally
         {
             try { Directory.Delete(work, recursive: true); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* still open after a cancel; Windows clears its temp folder */ }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* still open after a stop; Windows clears its temp folder */ }
         }
     }
 
-    /// <summary>Downloads and unpacks Microsoft's package; the path of its installer.</summary>
+    /// <summary>Downloads and unpacks Microsoft's package; the path of its kinectsensor.inf.</summary>
     internal async Task<string> FetchAsync(string work, IProgress<SetupProgress> progress, CancellationToken ct)
     {
         var zip = Path.Combine(work, "kinect.zip");
@@ -50,14 +70,7 @@ public sealed class KinectInstaller(SetupDownloader downloader)
             (done, size) => progress.Report(new SetupProgress("Downloading from Microsoft", done, size ?? Bytes)), ct).ConfigureAwait(false);
         var files = Path.Combine(work, "files");
         await Task.Run(() => ZipFile.ExtractToDirectory(zip, files), ct).ConfigureAwait(false);
-        return Installer(files)
-               ?? throw new SetupException("Microsoft's download holds no installer. Use the link to their page instead.");
+        return Directory.EnumerateFiles(files, "kinectsensor.inf", SearchOption.AllDirectories).FirstOrDefault()
+               ?? throw new SetupException("Microsoft's download isn't what was expected. Use the link to their page instead.");
     }
-
-    /// <summary>The setup program at the top of the package; the driver folders below it hold helper programs of their own.</summary>
-    internal static string? Installer(string files) => Directory.EnumerateFiles(files, "*.exe", SearchOption.AllDirectories)
-        .OrderBy(f => Path.GetRelativePath(files, f).Count(c => c == Path.DirectorySeparatorChar))
-        .ThenByDescending(f => Path.GetFileName(f).Contains("setup", StringComparison.OrdinalIgnoreCase))
-        .ThenByDescending(f => new FileInfo(f).Length)
-        .FirstOrDefault();
 }

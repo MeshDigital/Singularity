@@ -45,16 +45,20 @@ public class RealSetupTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task KinectSoftware_IsWhereMicrosoftSays()
+    public async Task KinectSoftware_Installs()
     {
         if (!Enabled) return;
         var work = Directory.CreateTempSubdirectory().FullName;
-        var installer = await new KinectInstaller(new SetupDownloader(new HttpClient())).FetchAsync(work, new Heard(output), default);
-        foreach (var file in Directory.EnumerateFiles(work, "*", SearchOption.AllDirectories)) output.WriteLine($"{new FileInfo(file).Length,12} {Path.GetRelativePath(work, file)}");
-        output.WriteLine($"Starts {installer}");
-        // The program a person would double-click, not one of the driver's helpers.
-        Assert.DoesNotContain("drivers", Path.GetRelativePath(work, installer), StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Kinect", System.Diagnostics.FileVersionInfo.GetVersionInfo(installer).FileDescription ?? "", StringComparison.OrdinalIgnoreCase);
+        var installer = new KinectInstaller(new SetupDownloader(new HttpClient()));
+        output.WriteLine(await File.ReadAllTextAsync(await installer.FetchAsync(work, new Heard(output), default)));
+
+        // Nobody is there to close a window it may leave open, so that is given up after a while.
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        try { await installer.InstallAsync(new Heard(output), limit.Token); }
+        catch (OperationCanceledException) { output.WriteLine("Still open after 90 s"); }
+        var facts = SetupFacts.Read();
+        output.WriteLine($"Driver stored: {facts.KinectDriver}, {facts.Kinect}");
+        Assert.True(facts.KinectDriver);
     }
 
     /// <summary>The processor version first, then the switch to the graphics card version, which needs no card to install.</summary>
