@@ -13,16 +13,16 @@
         <StackPanel Grid.Row="0" Spacing="8" Margin="0,10,0,16">
             <TextBlock Text="Rename Files" FontSize="18" FontWeight="SemiBold" Foreground="White"/>
             <TextBlock Text="{Binding TrackCount, StringFormat='Applies to {0} selected track(s). The original file extension is always kept.'}"
-                       FontSize="12" Foreground="#AAA" TextWrapping="Wrap"/>
-            <Border Background="#204EC9B0" CornerRadius="4" Padding="8" Margin="0,4,0,0">
+                       FontSize="12" Foreground="{DynamicResource BrushText1}" TextWrapping="Wrap"/>
+            <Border Background="#20FF5C97" CornerRadius="4" Padding="8" Margin="0,4,0,0">
                 <TextBlock Text="Tokens: {artist} {title} {album} {tracknumber} {year} {genre}"
-                           Foreground="#4EC9B0" FontSize="11" TextWrapping="Wrap"/>
+                           Foreground="{DynamicResource BrushAccent}" FontSize="11" TextWrapping="Wrap"/>
             </Border>
         </StackPanel>
 
         <!-- Pattern -->
         <StackPanel Grid.Row="1" Spacing="5" Margin="0,0,0,14">
-            <TextBlock Text="Pattern" Foreground="#AAA" FontSize="12" FontWeight="SemiBold"/>
+            <TextBlock Text="Pattern" Foreground="{DynamicResource BrushText1}" FontSize="12" FontWeight="SemiBold"/>
             <TextBox Text="{Binding Pattern, Mode=TwoWay}" Watermark="{}{artist} - {title}"
                      Background="#1E1E2E" Foreground="White" BorderThickness="1" BorderBrush="#3E3E42"
                      CornerRadius="6" Padding="10,8"/>
@@ -30,7 +30,7 @@
 
         <!-- Live preview -->
         <StackPanel Grid.Row="2" Spacing="5">
-            <TextBlock Text="Preview" Foreground="#AAA" FontSize="12" FontWeight="SemiBold"/>
+            <TextBlock Text="Preview" Foreground="{DynamicResource BrushText1}" FontSize="12" FontWeight="SemiBold"/>
             <Border Background="#1A1A24" BorderBrush="#3E3E42" BorderThickness="1" CornerRadius="6" Padding="10">
                 <StackPanel Spacing="4">
                     <ItemsControl ItemsSource="{Binding PreviewLines}">
@@ -40,7 +40,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock Text="Select at least one track to preview." Foreground="#666" FontSize="11"
+                    <TextBlock Text="Select at least one track to preview." Foreground="{DynamicResource BrushText2}" FontSize="11"
                                IsVisible="{Binding !HasPreview}"/>
                 </StackPanel>
             </Border>
@@ -48,10 +48,10 @@
 
         <!-- Buttons -->
         <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12" Margin="0,16,0,0">
-            <Button Content="Cancel" Click="Cancel_Click" Background="Transparent" Foreground="#AAA" Padding="16,8"/>
+            <Button Content="Cancel" Click="Cancel_Click" Background="Transparent" Foreground="{DynamicResource BrushText1}" Padding="16,8"/>
             <Button Content="Rename" Click="Save_Click"
                     IsEnabled="{Binding CanSave}"
-                    Background="#4EC9B0" Foreground="#151520" Padding="16,8" CornerRadius="6" FontWeight="Bold"/>
+                    Background="{DynamicResource BrushAccentFill}" Foreground="#151520" Padding="16,8" CornerRadius="6" FontWeight="Bold"/>
         </StackPanel>
     </Grid>
 </Window>

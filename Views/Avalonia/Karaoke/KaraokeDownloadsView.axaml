@@ -4,13 +4,8 @@
              x:Class="Singularity.Views.Avalonia.Karaoke.KaraokeDownloadsView"
              x:DataType="vm:KaraokeDownloadsViewModel"
              x:CompileBindings="True"
-             Background="{DynamicResource BrushBg1}" Foreground="White">
+             Background="{DynamicResource BrushBg1}" Foreground="{StaticResource BrushText0}">
     <UserControl.Styles>
-        <Style Selector="Button.quiet">
-            <Setter Property="Background" Value="#1AFFFFFF"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="12,6"/>
-        </Style>
         <Style Selector="Button.count">
             <Setter Property="Background" Value="#0FFFFFFF"/>
             <Setter Property="BorderBrush" Value="Transparent"/>
@@ -22,11 +17,11 @@
         </Style>
         <Style Selector="Button.count.picked">
             <Setter Property="Background" Value="#26FFFFFF"/>
-            <Setter Property="BorderBrush" Value="#B48CF0"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
         </Style>
         <Style Selector="Button.link">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#B48CF0"/>
+            <Setter Property="Foreground" Value="{StaticResource BrushAccent}"/>
             <Setter Property="Padding" Value="4,2"/>
         </Style>
     </UserControl.Styles>
@@ -35,8 +30,8 @@
     <Grid RowDefinitions="Auto,Auto,*" Margin="32,26">
         <Grid ColumnDefinitions="*,Auto">
             <StackPanel Spacing="6">
-                <TextBlock Text="Downloads" FontSize="32" FontWeight="Bold"/>
-                <TextBlock Text="Songs on their way: found on Soulseek, downloaded, then made into karaoke songs." Foreground="#9AA" FontSize="14"/>
+                <TextBlock Classes="page-title" Text="Downloads"/>
+                <TextBlock Text="Songs on their way: found on Soulseek, downloaded, then made into karaoke songs." Foreground="{DynamicResource BrushText1}" FontSize="14"/>
             </StackPanel>
             <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowAdvanced}" OnContent="Advanced" OffContent="Advanced" VerticalAlignment="Top"
                           ToolTip.Tip="The full download center: peers, priorities, quality profiles"/>
@@ -47,24 +42,24 @@
             <WrapPanel>
                 <Button Classes="count" Classes.picked="{Binding IsComing}" Command="{Binding ShowCommand}" CommandParameter="Coming" Margin="0,0,10,8"
                         ToolTip.Tip="Show only songs being searched for or downloaded">
-                    <StackPanel><TextBlock Text="{Binding ComingCount}" FontSize="24" FontWeight="Bold"/><TextBlock Text="on their way" Foreground="#9AA" FontSize="12"/></StackPanel>
+                    <StackPanel><TextBlock Text="{Binding ComingCount}" FontSize="24" FontWeight="Bold"/><TextBlock Text="on their way" Foreground="{DynamicResource BrushText1}" FontSize="12"/></StackPanel>
                 </Button>
                 <Button Classes="count" Classes.picked="{Binding IsMaking}" Command="{Binding ShowCommand}" CommandParameter="Making" Margin="0,0,10,8"
                         ToolTip.Tip="Show only songs being made into karaoke songs">
-                    <StackPanel><TextBlock Text="{Binding MakingCount}" FontSize="24" FontWeight="Bold" Foreground="#9BD"/><TextBlock Text="becoming karaoke" Foreground="#9AA" FontSize="12"/></StackPanel>
+                    <StackPanel><TextBlock Text="{Binding MakingCount}" FontSize="24" FontWeight="Bold" Foreground="{StaticResource BrushInfo}"/><TextBlock Text="becoming karaoke" Foreground="{DynamicResource BrushText1}" FontSize="12"/></StackPanel>
                 </Button>
                 <Button Classes="count" Classes.picked="{Binding IsReadyFilter}" Command="{Binding ShowCommand}" CommandParameter="Ready" Margin="0,0,10,8"
                         ToolTip.Tip="Show only songs ready to sing">
-                    <StackPanel><TextBlock Text="{Binding ReadyCount}" FontSize="24" FontWeight="Bold" Foreground="#6C8"/><TextBlock Text="ready" Foreground="#9AA" FontSize="12"/></StackPanel>
+                    <StackPanel><TextBlock Text="{Binding ReadyCount}" FontSize="24" FontWeight="Bold" Foreground="{StaticResource BrushSuccess}"/><TextBlock Text="ready" Foreground="{DynamicResource BrushText1}" FontSize="12"/></StackPanel>
                 </Button>
                 <Button Classes="count" Classes.picked="{Binding IsFailedFilter}" Command="{Binding ShowCommand}" CommandParameter="Failed" Margin="0,0,10,8"
                         ToolTip.Tip="Show only songs that failed">
-                    <StackPanel><TextBlock Text="{Binding FailedCount}" FontSize="24" FontWeight="Bold" Foreground="#F77"/><TextBlock Text="failed" Foreground="#9AA" FontSize="12"/></StackPanel>
+                    <StackPanel><TextBlock Text="{Binding FailedCount}" FontSize="24" FontWeight="Bold" Foreground="{StaticResource BrushError}"/><TextBlock Text="failed" Foreground="{DynamicResource BrushText1}" FontSize="12"/></StackPanel>
                 </Button>
             </WrapPanel>
             <Grid ColumnDefinitions="Auto,Auto,*" MaxWidth="1000" HorizontalAlignment="Left">
                 <TextBox Watermark="Find a song" Text="{Binding SearchText}" Width="320"/>
-                <TextBlock Grid.Column="1" Text="{Binding ShownText}" Foreground="#889" VerticalAlignment="Center" Margin="14,0,0,0"/>
+                <TextBlock Grid.Column="1" Text="{Binding ShownText}" Foreground="{DynamicResource BrushText2}" VerticalAlignment="Center" Margin="14,0,0,0"/>
                 <Button Grid.Column="2" Classes="link" Content="Show all" Command="{Binding ShowCommand}" CommandParameter="All"
                         IsVisible="{Binding !IsAll}" VerticalAlignment="Center" Margin="10,0,0,0"/>
             </Grid>
@@ -77,10 +72,10 @@
         </StackPanel>
 
         <TextBlock Grid.Row="2" Text="Nothing on its way. Add songs from a Spotify link or a list on the Add songs page."
-                   Foreground="#778" IsVisible="{Binding !HasRows}"/>
+                   Foreground="{DynamicResource BrushText2}" IsVisible="{Binding !HasRows}"/>
 
         <TextBlock Grid.Row="2" Text="No songs match. Click the highlighted card again, or clear the search, to see them all."
-                   Foreground="#778" IsVisible="{Binding NothingMatches}"/>
+                   Foreground="{DynamicResource BrushText2}" IsVisible="{Binding NothingMatches}"/>
 
         <ListBox Grid.Row="2" ItemsSource="{Binding Shown}" Background="Transparent" MaxWidth="1000" HorizontalAlignment="Left"
                  IsVisible="{Binding HasShown}">
@@ -96,16 +91,16 @@
                             </Border>
                             <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center" Spacing="2">
                                 <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Text="{Binding Artist}" Foreground="#AAB" FontSize="13" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Text="{Binding Detail}" Foreground="#889" FontSize="11" TextTrimming="CharacterEllipsis"
+                                <TextBlock Text="{Binding Artist}" Foreground="{DynamicResource BrushText1}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource BrushText2}" FontSize="11" TextTrimming="CharacterEllipsis"
                                            IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="6">
                                 <TextBlock Text="{Binding StatusText}" FontSize="13" HorizontalAlignment="Right"
                                            Classes.ready="{Binding IsReady}" Classes.failed="{Binding IsFailed}">
                                     <TextBlock.Styles>
-                                        <Style Selector="TextBlock.ready"><Setter Property="Foreground" Value="#6C8"/></Style>
-                                        <Style Selector="TextBlock.failed"><Setter Property="Foreground" Value="#F77"/></Style>
+                                        <Style Selector="TextBlock.ready"><Setter Property="Foreground" Value="{StaticResource BrushSuccess}"/></Style>
+                                        <Style Selector="TextBlock.failed"><Setter Property="Foreground" Value="{StaticResource BrushError}"/></Style>
                                     </TextBlock.Styles>
                                 </TextBlock>
                                 <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" Height="5" CornerRadius="3" IsVisible="{Binding ShowProgress}"/>

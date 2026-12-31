@@ -12,7 +12,7 @@
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
              x:Class="Singularity.Views.Avalonia.TrackListView"
              x:DataType="vm:Library.TrackListViewModel"
-             Background="#1E1E1E">
+             Background="{DynamicResource BrushBg1}">
 
     <UserControl.Resources>
         <rootConv:BoolToWidthConverter x:Key="BoolToWidthConverter"/>
@@ -60,7 +60,7 @@
             <Setter Property="Background" Value="#1A00BFFF"/>
         </Style>
         <Style Selector="Border.track-row.focused">
-            <Setter Property="BorderBrush" Value="#4EC9B0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="4"/>
         </Style>
@@ -73,11 +73,11 @@
 
         <!-- Search, status filters and tools on one line (they used to take three rows). The track
              count lives in the search placeholder; Columns is an icon. -->
-        <Border Grid.Row="0" Background="#1E1E1E" BorderBrush="#3E3E3E" BorderThickness="0,0,0,1" Padding="12,6">
+        <Border Grid.Row="0" Background="{DynamicResource BrushBg1}" BorderBrush="#3E3E3E" BorderThickness="0,0,0,1" Padding="12,6">
             <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-                <Border Grid.Column="0" Background="#252526" CornerRadius="6" Padding="10,0" MinWidth="140" Margin="0,0,10,0">
+                <Border Grid.Column="0" Background="{DynamicResource BrushBg2}" CornerRadius="6" Padding="10,0" MinWidth="140" Margin="0,0,10,0">
                     <Grid ColumnDefinitions="Auto,*">
-                        <TextBlock Grid.Column="0" Text="🔍" FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="#888"/>
+                        <TextBlock Grid.Column="0" Text="🔍" FontSize="13" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource BrushText2}"/>
                         <TextBox Grid.Column="1" Text="{Binding SearchText, Mode=TwoWay}"
                                  Watermark="{Binding FilteredTracks.Count, StringFormat='Search {0} tracks, artists, albums…'}"
                                  Background="Transparent" BorderThickness="0" Padding="0,6" Foreground="White" VerticalContentAlignment="Center"/>
@@ -101,7 +101,7 @@
                             <Flyout Placement="BottomEdgeAlignedLeft">
                                 <Border Background="#1E1E2A" BorderBrush="#2E3040" BorderThickness="1" CornerRadius="8" Padding="14,12">
                                     <StackPanel Spacing="8">
-                                        <TextBlock Text="FORMAT" FontSize="9" FontWeight="Bold" Foreground="#555" LetterSpacing="1"/>
+                                        <TextBlock Text="FORMAT" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushText2}" LetterSpacing="1"/>
                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                             <ToggleButton Content="FLAC" IsChecked="{Binding IsFilterFlac, Mode=TwoWay}" Classes="chip" Padding="10,5" FontSize="11" ToolTip.Tip="FLAC tracks only"/>
                                             <ToggleButton Content="MP3" IsChecked="{Binding IsFilterMp3, Mode=TwoWay}" Classes="chip" Padding="10,5" FontSize="11" ToolTip.Tip="MP3 tracks only"/>
@@ -109,7 +109,7 @@
                                             <ToggleButton Content="Lossless" IsChecked="{Binding IsFilterLossless, Mode=TwoWay}" Classes="chip" Padding="10,5" FontSize="11" ToolTip.Tip="Lossless formats (FLAC, WAV, AIFF, ALAC)"/>
                                         </StackPanel>
                                         <Border Background="#2A2A35" Height="1" Margin="0,4"/>
-                                        <TextBlock Text="QUALITY" FontSize="9" FontWeight="Bold" Foreground="#555" LetterSpacing="1"/>
+                                        <TextBlock Text="QUALITY" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushText2}" LetterSpacing="1"/>
                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                             <ToggleButton Content="🥇 Gold" IsChecked="{Binding IsFilterQualityGold, Mode=TwoWay}" Classes="chip" Padding="10,5" FontSize="11" ToolTip.Tip="Gold-verified tracks only"/>
                                             <ToggleButton Content="🛡️ Verified" IsChecked="{Binding IsFilterQualityVerified, Mode=TwoWay}" Classes="chip" Padding="10,5" FontSize="11" ToolTip.Tip="Verified tracks only"/>
@@ -126,8 +126,8 @@
                     <Button Command="{Binding Operations.AddSelectedToQueueCommand}"
                             IsVisible="{Binding HasSelectedTracks}"
                             Padding="10,5" FontSize="11"
-                            Background="#1A2A3A" Foreground="#00BFFF"
-                            BorderBrush="#00BFFF" BorderThickness="1" CornerRadius="4"
+                            Background="#1A2A3A" Foreground="{DynamicResource BrushAccent}"
+                            BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1" CornerRadius="4"
                             ToolTip.Tip="{Binding SelectedCountText, StringFormat='Add {0} to the play queue'}">
                         <TextBlock Text="{Binding SelectedTracks.Count, StringFormat='＋ Queue ({0})'}" FontSize="11" VerticalAlignment="Center"/>
                     </Button>
@@ -142,7 +142,7 @@
                             <Flyout Placement="BottomEdgeAlignedRight">
                                 <Border Background="#1E1E2A" BorderBrush="#2E3040" BorderThickness="1" CornerRadius="8" Padding="14,12">
                                     <StackPanel Spacing="8">
-                                        <TextBlock Text="SHOW COLUMNS" FontSize="9" FontWeight="Bold" Foreground="#555" LetterSpacing="1"/>
+                                        <TextBlock Text="SHOW COLUMNS" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushText2}" LetterSpacing="1"/>
                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                             <ToggleButton Content="Format" IsChecked="{Binding IsFormatColumnVisible, Mode=TwoWay}" Classes="chip" Padding="10,5" FontSize="11" ToolTip.Tip="Toggle Format column"/>
                                             <ToggleButton Content="Forensics" IsChecked="{Binding IsForensicsColumnVisible, Mode=TwoWay}" Classes="chip" Padding="10,5" FontSize="11" ToolTip.Tip="Toggle Forensics column"/>
@@ -166,8 +166,8 @@
                 Padding="16,8"
                 IsVisible="{Binding IsColumnFilterStripVisible}">
             <StackPanel Orientation="Horizontal" Spacing="12">
-                <TextBlock Text="Artist:" VerticalAlignment="Center" FontSize="11" Foreground="#888"/>
-                <Border Background="#252526" BorderBrush="#3E3E3E" BorderThickness="1" CornerRadius="4" Padding="8,4" MinWidth="160">
+                <TextBlock Text="Artist:" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource BrushText2}"/>
+                <Border Background="{DynamicResource BrushBg2}" BorderBrush="#3E3E3E" BorderThickness="1" CornerRadius="4" Padding="8,4" MinWidth="160">
                     <TextBox Text="{Binding FilterArtist, Mode=TwoWay}"
                              Watermark="Filter by artist..."
                              Background="Transparent"
@@ -176,8 +176,8 @@
                              FontSize="11"
                              Foreground="White"/>
                 </Border>
-                <TextBlock Text="Title:" VerticalAlignment="Center" FontSize="11" Foreground="#888"/>
-                <Border Background="#252526" BorderBrush="#3E3E3E" BorderThickness="1" CornerRadius="4" Padding="8,4" MinWidth="200">
+                <TextBlock Text="Title:" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource BrushText2}"/>
+                <Border Background="{DynamicResource BrushBg2}" BorderBrush="#3E3E3E" BorderThickness="1" CornerRadius="4" Padding="8,4" MinWidth="200">
                     <TextBox Text="{Binding FilterTitle, Mode=TwoWay}"
                              Watermark="Filter by title..."
                              Background="Transparent"
@@ -188,7 +188,7 @@
                 </Border>
                 <Button Command="{Binding ToggleColumnFilterStripCommand}"
                         Padding="8,4" FontSize="10" Background="Transparent"
-                        Foreground="#666" BorderThickness="0"
+                        Foreground="{DynamicResource BrushText2}" BorderThickness="0"
                         ToolTip.Tip="Close filter strip">✕</Button>
             </StackPanel>
         </Border>
@@ -211,7 +211,7 @@
                     </Grid.ColumnDefinitions>
                     <!-- Column 0: Artwork/Status (Empty) -->
                     <!-- Column 1: Q -->
-                    <TextBlock Grid.Column="1" Text="Q" FontSize="10" FontWeight="Bold" Foreground="#555" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                    <TextBlock Grid.Column="1" Text="Q" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource BrushText2}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0"/>
                     <!-- Column 2: Insert-between affordance — no header label; it's a narrow
                          hover-only utility column, not a data column (see the row template's
                          Button.insert-affordance for what it does). -->
@@ -221,8 +221,8 @@
                             Command="{Binding SortByColumnCommand}" CommandParameter="{x:Static models:TrackSortColumn.Artist}">
                         <StackPanel Orientation="Horizontal" Spacing="3">
                             <TextBlock Classes="label" Text="ARTIST"/>
-                            <TextBlock Classes="label" Text="▲" Foreground="#4EC9B0" IsVisible="{Binding IsSortedByArtistAscending}"/>
-                            <TextBlock Classes="label" Text="▼" Foreground="#4EC9B0" IsVisible="{Binding IsSortedByArtistDescending}"/>
+                            <TextBlock Classes="label" Text="▲" Foreground="{DynamicResource BrushAccent}" IsVisible="{Binding IsSortedByArtistAscending}"/>
+                            <TextBlock Classes="label" Text="▼" Foreground="{DynamicResource BrushAccent}" IsVisible="{Binding IsSortedByArtistDescending}"/>
                         </StackPanel>
                     </Button>
                     <!-- Column 4: Title -->
@@ -230,13 +230,13 @@
                             Command="{Binding SortByColumnCommand}" CommandParameter="{x:Static models:TrackSortColumn.Title}">
                         <StackPanel Orientation="Horizontal" Spacing="3">
                             <TextBlock Classes="label" Text="TITLE"/>
-                            <TextBlock Classes="label" Text="▲" Foreground="#4EC9B0" IsVisible="{Binding IsSortedByTitleAscending}"/>
-                            <TextBlock Classes="label" Text="▼" Foreground="#4EC9B0" IsVisible="{Binding IsSortedByTitleDescending}"/>
+                            <TextBlock Classes="label" Text="▲" Foreground="{DynamicResource BrushAccent}" IsVisible="{Binding IsSortedByTitleAscending}"/>
+                            <TextBlock Classes="label" Text="▼" Foreground="{DynamicResource BrushAccent}" IsVisible="{Binding IsSortedByTitleDescending}"/>
                         </StackPanel>
                     </Button>
                     <!-- Column 5: Energy -->
                     <Panel Grid.Column="5" Width="90" IsVisible="{Binding ShowEnergyColumn}">
-                        <TextBlock Text="ENERGY" FontSize="10" FontWeight="Bold" Foreground="#555" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0"/>
+                        <TextBlock Text="ENERGY" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource BrushText2}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0"/>
                     </Panel>
                     <!-- Column 6: BPM / Key -->
                     <Button Grid.Column="6" Classes="sortableHeader" Margin="8,0"
@@ -244,32 +244,32 @@
                             ToolTip.Tip="Sort by BPM">
                         <StackPanel Orientation="Horizontal" Spacing="3">
                             <TextBlock Classes="label" Text="BPM / KEY"/>
-                            <TextBlock Classes="label" Text="▲" Foreground="#4EC9B0" IsVisible="{Binding IsSortedByBpmAscending}"/>
-                            <TextBlock Classes="label" Text="▼" Foreground="#4EC9B0" IsVisible="{Binding IsSortedByBpmDescending}"/>
+                            <TextBlock Classes="label" Text="▲" Foreground="{DynamicResource BrushAccent}" IsVisible="{Binding IsSortedByBpmAscending}"/>
+                            <TextBlock Classes="label" Text="▼" Foreground="{DynamicResource BrushAccent}" IsVisible="{Binding IsSortedByBpmDescending}"/>
                         </StackPanel>
                     </Button>
                     <!-- Column 7: Format -->
                     <Panel Grid.Column="7" Width="100" IsVisible="{Binding ShowFormatColumn}">
-                        <TextBlock Text="FORMAT" FontSize="10" FontWeight="Bold" Foreground="#555" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0"/>
+                        <TextBlock Text="FORMAT" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource BrushText2}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0"/>
                     </Panel>
                     <!-- Column 8: Forensics -->
                     <Panel Grid.Column="8" Width="120" IsVisible="{Binding ShowForensicsColumn}">
-                        <TextBlock Text="FORENSICS" FontSize="10" FontWeight="Bold" Foreground="#555" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0"/>
+                        <TextBlock Text="FORENSICS" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource BrushText2}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0"/>
                     </Panel>
                     <!-- Column 9: Duration -->
                     <Panel Grid.Column="9" Width="80" IsVisible="{Binding ShowDurationColumn}">
                     <Button Classes="sortableHeader" Margin="12,0" HorizontalAlignment="Right"
                             Command="{Binding SortByColumnCommand}" CommandParameter="{x:Static models:TrackSortColumn.Duration}">
                         <StackPanel Orientation="Horizontal" Spacing="3">
-                            <TextBlock Classes="label" Text="▲" Foreground="#4EC9B0" IsVisible="{Binding IsSortedByDurationAscending}"/>
-                            <TextBlock Classes="label" Text="▼" Foreground="#4EC9B0" IsVisible="{Binding IsSortedByDurationDescending}"/>
+                            <TextBlock Classes="label" Text="▲" Foreground="{DynamicResource BrushAccent}" IsVisible="{Binding IsSortedByDurationAscending}"/>
+                            <TextBlock Classes="label" Text="▼" Foreground="{DynamicResource BrushAccent}" IsVisible="{Binding IsSortedByDurationDescending}"/>
                             <TextBlock Classes="label" Text="DURATION"/>
                         </StackPanel>
                     </Button>
                     </Panel>
                     <!-- Column 10: Rating -->
                     <Panel Grid.Column="10" Width="84" IsVisible="{Binding ShowRatingColumn}">
-                        <TextBlock Text="RATING" FontSize="10" FontWeight="Bold" Foreground="#555" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0"/>
+                        <TextBlock Text="RATING" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource BrushText2}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0"/>
                     </Panel>
                 </Grid>
             </controls:VirtualGridHeader.HeaderContent>
@@ -383,7 +383,7 @@
                                         <!-- Status Overlay -->
                                         <Border VerticalAlignment="Bottom" HorizontalAlignment="Right" Width="8" Height="8" Margin="0,0,2,2" CornerRadius="4"
                                                 Background="{Binding State, Converter={StaticResource TrackStateToColorConverter}}"
-                                                BorderBrush="#1E1E1E" BorderThickness="1"/>
+                                                BorderBrush="{DynamicResource BrushBg1}" BorderThickness="1"/>
                                     </Panel>
                                 </Border>
                             </Panel>
@@ -416,8 +416,8 @@
                             <Panel Grid.Column="5" Width="90" IsVisible="{Binding $parent[UserControl].DataContext.ShowEnergyColumn}">
                             <controls:SparklineControl
                                 Points="{Binding EnergyCurvePoints}"
-                                LineBrush="#4EC9B0"
-                                FillBrush="#224EC9B0"
+                                LineBrush="#FF5C97"
+                                FillBrush="#22FF5C97"
                                 LineThickness="1.2"
                                 Height="22"
                                 Margin="8,0"
@@ -444,8 +444,8 @@
                             <Panel Grid.Column="7" Width="100" IsVisible="{Binding $parent[UserControl].DataContext.ShowFormatColumn}">
                             <Border Background="#1A1F2C" BorderBrush="#3300BFFF" BorderThickness="1" CornerRadius="4" Padding="6,2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0">
                                 <StackPanel Orientation="Horizontal" Spacing="4">
-                                    <TextBlock Text="{Binding Format}" FontSize="9" FontWeight="Bold" Foreground="#00BFFF" Opacity="0.8"/>
-                                    <TextBlock Text="{Binding Bitrate, StringFormat='{}{0}k'}" FontSize="9" Foreground="#00BFFF"/>
+                                    <TextBlock Text="{Binding Format}" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Opacity="0.8"/>
+                                    <TextBlock Text="{Binding BitrateFormatted}" FontSize="9" Foreground="{DynamicResource BrushAccent}"/>
                                 </StackPanel>
                             </Border>
                             </Panel>
@@ -505,11 +505,11 @@
             <TextBlock Text="No tracks here yet"
                        FontSize="15"
                        FontWeight="SemiBold"
-                       Foreground="#555"
+                       Foreground="{DynamicResource BrushText2}"
                        HorizontalAlignment="Center"/>
             <TextBlock Text="Search and download tracks, or import a folder from Settings → Library Sources."
                        FontSize="12"
-                       Foreground="#444"
+                       Foreground="{DynamicResource BrushText2}"
                        HorizontalAlignment="Center"
                        TextAlignment="Center"
                        MaxWidth="280"

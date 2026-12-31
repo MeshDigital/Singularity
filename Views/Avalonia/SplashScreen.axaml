@@ -13,18 +13,18 @@
         Background="Transparent"
         TransparencyLevelHint="Transparent">
     
-    <Border Background="#1E1E1E" BorderBrush="#3E3E3E" BorderThickness="1" CornerRadius="12" Margin="10">
+    <Border Background="{DynamicResource BrushBg1}" BorderBrush="#3E3E3E" BorderThickness="1" CornerRadius="12" Margin="10">
         <Border.Effect>
             <DropShadowDirectionEffect ShadowDepth="4" BlurRadius="10" Opacity="0.4" Color="Black" Direction="270" />
         </Border.Effect>
 
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="24">
             <TextBlock Text="Singularity" FontSize="48" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" LetterSpacing="8"/>
-            <TextBlock Text="INITIALIZATION SEQUENCE" FontSize="12" FontWeight="SemiBold" Foreground="#4EC9B0" HorizontalAlignment="Center" LetterSpacing="2" Margin="0,-16,0,0"/>
+            <TextBlock Text="INITIALIZATION SEQUENCE" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushAccent}" HorizontalAlignment="Center" LetterSpacing="2" Margin="0,-16,0,0"/>
             
             <StackPanel Spacing="16" Margin="0,24,0,0">
-                <ProgressBar IsIndeterminate="True" Width="280" Height="4" Foreground="#4EC9B0" Background="#333333"/>
-                <TextBlock x:Name="StatusTextBlock" Text="Ready" FontSize="13" Foreground="#888888" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="340"/>
+                <ProgressBar IsIndeterminate="True" Width="280" Height="4" Foreground="{DynamicResource BrushAccent}" Background="{DynamicResource BrushBg4}"/>
+                <TextBlock x:Name="StatusTextBlock" Text="Ready" FontSize="13" Foreground="{DynamicResource BrushText2}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="340"/>
             </StackPanel>
         </StackPanel>
     </Border>

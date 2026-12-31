@@ -91,7 +91,8 @@ public class BackgroundJobQueueTests
         queue.Enqueue(job);
         await executed.Task;
 
-        await WaitUntil(() => progressEvents.Any(p => p.IsCompleted || p.IsFailed), "completion progress event");
+        // Progress<T> reports on the thread pool, so "halfway" can arrive after the completion event.
+        await WaitUntil(() => progressEvents.Any(p => p.Fraction == 0.5) && progressEvents.Any(p => p.IsCompleted || p.IsFailed), "both progress events");
         cts.Cancel();
         await workerTask;
 

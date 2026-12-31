@@ -28,7 +28,7 @@ This project follows a code of conduct to ensure a welcoming environment for all
 ## 🚀 Getting Started
 
 ### Prerequisites
-- **.NET 9.0 SDK** - Download from [Microsoft](https://dotnet.microsoft.com/download)
+- **.NET 10 SDK** - Download from [Microsoft](https://dotnet.microsoft.com/download)
 - **Git** - Version control system
 - **Visual Studio 2022** or **VS Code** with C# extensions
 - **SQLite** - Included with .NET, no separate installation needed
@@ -112,7 +112,7 @@ Examples:
 ```
 feat(audio): add spectral analysis for transcoding detection
 fix(downloads): resolve connection timeout in poor network conditions
-docs(readme): update installation instructions for .NET 9.0
+docs(readme): update installation instructions for .NET 10
 ```
 
 ### Branch Naming

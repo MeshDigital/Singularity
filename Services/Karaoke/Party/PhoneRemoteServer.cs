@@ -10,6 +10,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Threading;
 using EmbedIO;
 using EmbedIO.Actions;
 using Microsoft.Extensions.Logging;
@@ -37,17 +38,23 @@ public sealed class PhoneRemoteServer : IDisposable
     private readonly PartyQueue _queue;
     private readonly Func<IReadOnlyList<SongCardViewModel>> _songs;
     private readonly ILogger<PhoneRemoteServer> _logger;
+    private readonly Action? _loadSongs;
+    private readonly SongRequestService? _requests;
     private WebServer? _server;
     private CancellationTokenSource? _cts;
 
-    public PhoneRemoteServer(PartyQueue queue, SongSelectViewModel songs, ILogger<PhoneRemoteServer> logger)
-        : this(queue, () => songs.AllSongs, logger)
+    public PhoneRemoteServer(PartyQueue queue, SongSelectViewModel songs, SongRequestService requests, ILogger<PhoneRemoteServer> logger)
+        : this(queue, () => songs.AllSongs, logger, () => Dispatcher.UIThread.Post(() => _ = songs.EnsureLoadedAsync()), requests)
     {
         songs.Phones = this; // the projector shows the QR code from there (song select can't take the server: it needs song select)
     }
 
-    internal PhoneRemoteServer(PartyQueue queue, Func<IReadOnlyList<SongCardViewModel>> songs, ILogger<PhoneRemoteServer> logger)
+    /// <param name="loadSongs">Called when the server starts: the songs are otherwise only scanned when the Sing page is first shown.</param>
+    internal PhoneRemoteServer(PartyQueue queue, Func<IReadOnlyList<SongCardViewModel>> songs, ILogger<PhoneRemoteServer> logger, Action? loadSongs = null,
+        SongRequestService? requests = null)
     {
+        _requests = requests;
+        _loadSongs = loadSongs;
         _queue = queue;
         _songs = songs;
         _logger = logger;
@@ -97,6 +104,7 @@ public sealed class PhoneRemoteServer : IDisposable
         Url = $"http://{address}:{Port}/?k={Key}";
         if (localOnly) _logger.LogInformation("Phones (this computer only, for testing): {Url}", Url);
         else _logger.LogInformation("Phones: open http://{Address}:{Port}/ (key in the QR code)", address, Port);
+        _loadSongs?.Invoke();
         StateChanged?.Invoke();
     }
 
@@ -143,7 +151,15 @@ public sealed class PhoneRemoteServer : IDisposable
                 await Json(ctx, QueueView());
                 break;
             case ("/api/queue", HttpVerbs.Post):
-                await Json(ctx, await AddAsync(ctx));
+                var picked = await BodyAsync<AddRequest>(ctx);
+                await Json(ctx, Add(picked?.Id, picked?.Singer));
+                break;
+            case ("/api/requests", HttpVerbs.Get):
+                await Json(ctx, RequestsView(DeviceOf(ctx)));
+                break;
+            case ("/api/requests", HttpVerbs.Post):
+                var asked = await BodyAsync<SongRequestBody>(ctx);
+                await Json(ctx, await RequestAsync(asked?.Artist, asked?.Title, asked?.Singer, DeviceOf(ctx)));
                 break;
             default:
                 if (path.StartsWith("/api/cover/", StringComparison.Ordinal) && ctx.Request.HttpVerb == HttpVerbs.Get)
@@ -183,22 +199,73 @@ public sealed class PhoneRemoteServer : IDisposable
 
     internal object QueueView() => _queue.Items.Select((q, i) => new { place = i + 1, singer = q.Singer, title = q.Title, artist = q.Artist }).ToList();
 
-    private async Task<object> AddAsync(IHttpContext ctx)
+    /// <summary>A request's JSON body; null when it is too long or isn't JSON.</summary>
+    private static async Task<T?> BodyAsync<T>(IHttpContext ctx) where T : class
     {
-        if (ctx.Request.ContentLength64 > MaxBodyBytes) return new { ok = false, message = "Too much." };
+        if (ctx.Request.ContentLength64 > MaxBodyBytes) return null;
         using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
         var buffer = new char[MaxBodyBytes];
         int read = await reader.ReadBlockAsync(buffer, 0, buffer.Length);
         try
         {
-            var body = JsonSerializer.Deserialize<AddRequest>(new string(buffer, 0, read), JsonOptions);
-            return Add(body?.Id, body?.Singer);
+            return JsonSerializer.Deserialize<T>(new string(buffer, 0, read), JsonOptions);
         }
         catch (JsonException)
         {
-            return new { ok = false, message = "Something went wrong; try again." };
+            return null;
         }
     }
+
+    /// <summary>The random id a phone made for itself, to know its own requests by; empty when missing or odd.</summary>
+    private static string DeviceOf(IHttpContext ctx) =>
+        ctx.Request.Headers["X-Device"] is { Length: > 0 and <= 40 } id && id.All(char.IsAsciiLetterOrDigit) ? id : "";
+
+    /// <summary>The songs guests asked for, newest first. One that is in the list of songs is ready, with the id to queue it by.</summary>
+    internal object RequestsView(string device)
+    {
+        var items = _requests?.Items ?? Array.Empty<SongRequest>();
+        var arrived = items.Count == 0 ? new Dictionary<string, SongCardViewModel>()
+            : _songs().Where(c => c.Entry.IsPlayable).GroupBy(c => c.Cluster.Key).ToDictionary(g => g.Key, g => g.First());
+        return new
+        {
+            on = _requests?.IsOn == true,
+            items = items.Reverse().Select(r =>
+            {
+                var card = arrived.GetValueOrDefault(r.SongKey);
+                return new
+                {
+                    id = r.Id.ToString("N"),
+                    title = r.Title,
+                    artist = r.Artist,
+                    singer = r.Singer,
+                    mine = device.Length > 0 && r.Device == device,
+                    state = card is not null ? "ready" : r.State == SongRequestState.Failed ? "failed" : "open",
+                    text = card is not null ? "Ready to sing" : _requests!.StatusText(r),
+                    song = card is null ? null : IdOf(card.Entry.Folder),
+                };
+            }).ToList(),
+        };
+    }
+
+    private async Task<object> RequestAsync(string? artist, string? title, string? singer, string device)
+    {
+        if (_requests is null || device.Length == 0) return new { ok = false, message = "Something went wrong; scan the QR code again." };
+        var (ok, message) = await _requests.RequestAsync(artist, title, singer, device);
+        if (ok) _logger.LogInformation("Phones: {Singer} asked for {Artist} - {Title}", PartyQueue.CleanName(singer), SongRequests.CleanText(artist), SongRequests.CleanText(title));
+        return new { ok, message };
+    }
+
+    /// <summary>Raised when a guest's request is added, arrives or fails (on any thread).</summary>
+    public event Action? RequestsChanged
+    {
+        add { if (_requests is not null) _requests.Changed += value; }
+        remove { if (_requests is not null) _requests.Changed -= value; }
+    }
+
+    /// <summary>The songs asked for that arrived within <paramref name="within"/>, newest first, for the projector.</summary>
+    public IReadOnlyList<SongRequest> JustArrived(TimeSpan within) => (_requests?.Items ?? Array.Empty<SongRequest>())
+        .Where(r => r.State == SongRequestState.Ready && DateTime.UtcNow - r.FinishedUtc < within)
+        .OrderByDescending(r => r.FinishedUtc).ToList();
 
     internal object Add(string? id, string? singer)
     {
@@ -212,6 +279,8 @@ public sealed class PhoneRemoteServer : IDisposable
     }
 
     private sealed record AddRequest(string? Id, string? Singer);
+
+    private sealed record SongRequestBody(string? Artist, string? Title, string? Singer);
 
     private async Task CoverAsync(IHttpContext ctx, string id)
     {

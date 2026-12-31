@@ -4,21 +4,8 @@
              x:Class="Singularity.Views.Avalonia.Karaoke.AddSongsPage"
              x:DataType="vm:AddSongsViewModel"
              x:CompileBindings="True"
-             Background="{DynamicResource BrushBg1}" Foreground="White">
+             Background="{DynamicResource BrushBg1}" Foreground="{StaticResource BrushText0}">
     <UserControl.Styles>
-        <Style Selector="Button.primary">
-            <Setter Property="Background" Value="{DynamicResource BrushAccent}"/>
-            <Setter Property="Foreground" Value="#0B1A17"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FontSize" Value="15"/>
-            <Setter Property="Padding" Value="22,10"/>
-            <Setter Property="CornerRadius" Value="10"/>
-        </Style>
-        <Style Selector="Button.quiet">
-            <Setter Property="Background" Value="#1AFFFFFF"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="12,6"/>
-        </Style>
         <Style Selector="TextBox.drop">
             <Setter Property="FontSize" Value="15"/>
             <Setter Property="Padding" Value="16,14"/>
@@ -33,25 +20,25 @@
     <Grid RowDefinitions="Auto,*" Margin="32,26">
         <StackPanel Spacing="16" MaxWidth="960" HorizontalAlignment="Left">
             <StackPanel Spacing="6">
-                <TextBlock Text="Add songs" FontSize="32" FontWeight="Bold"/>
-                <TextBlock Foreground="#9AA" TextWrapping="Wrap" FontSize="14"
-                           Text="Paste a Spotify link, or type songs as Artist - Title, one per line. Each song is downloaded, gets a community chart from USDB or an AI chart, and lands in your library with its music video."/>
+                <TextBlock Classes="page-title" Text="Add songs"/>
+                <TextBlock Classes="lead"
+                           Text="Paste a Spotify or YouTube link, or type songs as Artist - Title, one per line. Each song is downloaded, gets a community chart from USDB or an AI chart, and lands in your library with its music video."/>
             </StackPanel>
 
             <!-- One box for everything: a link or a list. Enter adds; Shift+Enter starts a new line. -->
-            <Border Background="#0FFFFFFF" CornerRadius="16" Padding="16" Width="920" HorizontalAlignment="Left">
+            <Border Classes="panel" Padding="16" Width="920" HorizontalAlignment="Left">
                 <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto">
                     <TextBox x:Name="Input" Classes="drop" Text="{Binding Link}" AcceptsReturn="True" TextWrapping="Wrap"
                              Watermark="https://open.spotify.com/playlist/…   or   Queen - Bohemian Rhapsody"/>
-                    <Button Grid.Column="1" Classes="primary" Content="Add" Command="{Binding ImportCommand}"
+                    <Button Grid.Column="1" Classes="primary" Content="Add" FontSize="16" CornerRadius="12" Command="{Binding ImportCommand}"
                             VerticalAlignment="Top" Margin="12,0,0,0" MinHeight="54" MinWidth="110"
                             HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
                     <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="10" Margin="2,10,0,0">
-                        <Border Background="#264EC9B0" CornerRadius="8" Padding="10,3"
+                        <Border Background="#26FF5C97" CornerRadius="8" Padding="10,3"
                                 IsVisible="{Binding DetectedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                             <TextBlock Text="{Binding DetectedText}" Foreground="{DynamicResource BrushAccent}" FontSize="12" FontWeight="SemiBold"/>
                         </Border>
-                        <TextBlock Text="Songs · albums · playlists · lists" Foreground="#667" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock Text="Songs · albums · playlists · lists" Foreground="{DynamicResource BrushText2}" FontSize="12" VerticalAlignment="Center"/>
                         <CheckBox Content="Keep checking this playlist for new songs" IsChecked="{Binding WatchThis}" IsVisible="{Binding IsPlaylistLink}"
                                   FontSize="12" Margin="8,0,0,0"
                                   ToolTip.Tip="Songs added to the playlist on Spotify become karaoke songs by themselves (checked every 30 minutes)."/>
@@ -59,9 +46,9 @@
                 </Grid>
             </Border>
 
-            <TextBlock Text="{Binding Message}" Foreground="#CCD" TextWrapping="Wrap"
+            <TextBlock Text="{Binding Message}" Foreground="{StaticResource BrushText0}" TextWrapping="Wrap"
                        IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-            <TextBlock Text="{Binding OfflineText}" Foreground="#FC6" TextWrapping="Wrap" IsVisible="{Binding IsOffline}"/>
+            <TextBlock Text="{Binding OfflineText}" Foreground="{StaticResource BrushWarning}" TextWrapping="Wrap" IsVisible="{Binding IsOffline}"/>
 
             <WrapPanel Orientation="Horizontal">
                 <Button Classes="quiet" Content="Audio file…" Click="OnAddFile" Margin="0,0,10,8"
@@ -71,10 +58,10 @@
                 <CheckBox Content="Every download becomes a karaoke song" IsChecked="{Binding IngestAllDownloads}" Margin="0,0,0,8"
                           ToolTip.Tip="Downloads from Search and other pages too. Songs the collection already has are skipped."/>
             </WrapPanel>
-            <TextBlock Text="{Binding FolderText}" Foreground="#667" FontSize="12"/>
+            <TextBlock Text="{Binding FolderText}" Foreground="{DynamicResource BrushText2}" FontSize="12"/>
 
             <!-- Playlists checked now and then for songs added on Spotify. -->
-            <Border Background="#0AFFFFFF" CornerRadius="12" Padding="14,10" Width="920" HorizontalAlignment="Left" IsVisible="{Binding HasWatched}">
+            <Border Classes="panel" Padding="16,12" Width="920" HorizontalAlignment="Left" IsVisible="{Binding HasWatched}">
                 <StackPanel Spacing="6">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Text="Watched playlists" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -86,7 +73,7 @@
                                 <Grid ColumnDefinitions="*,Auto" Margin="0,2">
                                     <StackPanel>
                                         <TextBlock Text="{Binding Url}" FontSize="13" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding Status}" Foreground="#889" FontSize="12"/>
+                                        <TextBlock Text="{Binding Status}" Foreground="{DynamicResource BrushText2}" FontSize="12"/>
                                     </StackPanel>
                                     <Button Grid.Column="1" Classes="quiet" Content="Stop watching" VerticalAlignment="Center"
                                             Command="{Binding $parent[ItemsControl].((vm:AddSongsViewModel)DataContext).UnwatchCommand}" CommandParameter="{Binding}"/>
@@ -96,7 +83,13 @@
                     </ItemsControl>
                 </StackPanel>
             </Border>
-            <TextBlock Text="{Binding HeldText}" Foreground="#FC6" FontSize="12"
+            <Border Classes="panel" Padding="16" Width="920" HorizontalAlignment="Left" IsVisible="{Binding HasPaused}">
+                <Grid ColumnDefinitions="*,16,Auto">
+                    <TextBlock Text="{Binding PausedText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <Button Grid.Column="2" Classes="quiet" Content="Make them now" Command="{Binding ResumePausedCommand}" VerticalAlignment="Center"/>
+                </Grid>
+            </Border>
+            <TextBlock Text="{Binding HeldText}" Foreground="{StaticResource BrushWarning}" FontSize="12"
                        IsVisible="{Binding HeldText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
         </StackPanel>
 
@@ -104,19 +97,19 @@
                  IsVisible="{Binding HasRows}">
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:IngestRowViewModel">
-                    <Border Background="#0DFFFFFF" CornerRadius="12" Padding="16,12" Width="900">
+                    <Border Background="{StaticResource BrushBg2}" CornerRadius="12" Padding="16,12" Width="900">
                         <Grid ColumnDefinitions="*,240">
                             <StackPanel Spacing="3" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Song}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Text="{Binding Detail}" Foreground="#889" FontSize="12" TextWrapping="Wrap"
+                                <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource BrushText2}" FontSize="12" TextWrapping="Wrap"
                                            IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center" Margin="16,0,0,0">
                                 <TextBlock Text="{Binding StateText}" FontSize="13" HorizontalAlignment="Right"
                                            Classes.failed="{Binding IsFailed}" Classes.ready="{Binding IsReady}">
                                     <TextBlock.Styles>
-                                        <Style Selector="TextBlock.failed"><Setter Property="Foreground" Value="#F77"/></Style>
-                                        <Style Selector="TextBlock.ready"><Setter Property="Foreground" Value="#6C8"/></Style>
+                                        <Style Selector="TextBlock.failed"><Setter Property="Foreground" Value="{StaticResource BrushError}"/></Style>
+                                        <Style Selector="TextBlock.ready"><Setter Property="Foreground" Value="{StaticResource BrushSuccess}"/></Style>
                                     </TextBlock.Styles>
                                 </TextBlock>
                                 <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" Height="5" CornerRadius="3" IsVisible="{Binding ShowProgress}"/>

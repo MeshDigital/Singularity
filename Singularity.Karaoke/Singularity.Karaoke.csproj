@@ -3,7 +3,7 @@
   <!-- The singing game's core, free of UI and audio-device code: microphone pitch detection,
        scoring and timing. Driven by the app; tested headless. -->
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>Singularity.Karaoke</RootNamespace>

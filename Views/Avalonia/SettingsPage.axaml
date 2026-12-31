@@ -8,7 +8,7 @@
              xmlns:karaoke="clr-namespace:Singularity.Views.Avalonia.Karaoke"
              mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
              x:Class="Singularity.Views.Avalonia.SettingsPage"
-             Background="#1E1E1E" Foreground="White">
+             Background="{DynamicResource BrushBg1}" Foreground="White">
 
     <UserControl.Resources>
         <conv:RankColorConverter x:Key="RankColorConverter"/>
@@ -40,7 +40,7 @@
         </Style>
         <Style Selector="ToggleButton.profileChip.strict:checked">
             <Setter Property="Background" Value="#112A3A"/>
-            <Setter Property="BorderBrush" Value="#00BFFF"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
         </Style>
         <Style Selector="ToggleButton.profileChip.stricter:checked">
             <Setter Property="Background" Value="#3A2D11"/>
@@ -58,7 +58,7 @@
         </Style>
         <Style Selector="TabControl.settingsTabs TabItem:selected">
             <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderBrush" Value="#0078D4"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
         </Style>
         <Style Selector="TabControl.settingsTabs TabItem:pointerover">
             <Setter Property="Foreground" Value="#CCC"/>
@@ -78,7 +78,7 @@
             <StackPanel Spacing="8">
                 <TextBlock Text="Settings" FontSize="28" FontWeight="Bold" Foreground="White"/>
                 <TextBlock Text="Configure your download preferences and Soulseek settings"
-                           FontSize="13" Foreground="#A0A0A0"/>
+                           FontSize="13" Foreground="{DynamicResource BrushText1}"/>
             </StackPanel>
 
             <!-- Search — filters the active tab's sections by keyword. Always visible regardless
@@ -88,8 +88,8 @@
                 <TextBox Grid.Column="1"
                          Text="{Binding SettingsSearchText, Mode=TwoWay}"
                          Watermark="Search settings on this tab..."
-                         Background="#1A1A1A"
-                         BorderBrush="#333"
+                         Background="{DynamicResource BrushBg1}"
+                         BorderBrush="{DynamicResource BrushBg4}"
                          Foreground="White"
                          Padding="10,8"/>
             </Grid>
@@ -101,7 +101,7 @@
             <StackPanel Spacing="24" Margin="0,16,0,0">
 
             <!-- Soulseek Connection (first-run: credentials live here) -->
-            <Border Background="#0D1117" CornerRadius="8" Padding="20" BorderBrush="#0078D4" BorderThickness="1"
+            <Border Background="#0D1117" CornerRadius="8" Padding="20" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1"
                     Tag="Soulseek Connection||Enter your Soulseek username and password here. These credentials are used to connect to the Soulseek P2P network for searching and downloading music. Your password is stored locally and never sent anywhere except the Soulseek server."
                     IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Soulseek Connection username auto-connect startup remember password connect disconnect reconnect'}">
                 <StackPanel Spacing="16">
@@ -109,10 +109,10 @@
                         <StackPanel Grid.Column="0" Spacing="4">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="🌐" FontSize="20" VerticalAlignment="Center"/>
-                                <TextBlock Text="Soulseek Connection" FontSize="16" FontWeight="SemiBold" Foreground="#0078D4"/>
+                                <TextBlock Text="Soulseek Connection" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrushAccent}"/>
                             </StackPanel>
                             <TextBlock Text="Manage your connection to the Soulseek peer-to-peer network for music sharing and downloads."
-                                       Foreground="#666" FontSize="12" TextWrapping="Wrap"/>
+                                       Foreground="{DynamicResource BrushText2}" FontSize="12" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Grid>
 
@@ -124,23 +124,23 @@
                         <TextBox Grid.Column="1"
                                  Text="{Binding SoulseekUsername, Mode=TwoWay}"
                                  Watermark="Your Soulseek username"
-                                 Background="#1E1E1E"/>
+                                 Background="{DynamicResource BrushBg1}"/>
                     </Grid>
 
                     <!-- Connection Options -->
                     <StackPanel Spacing="8">
                         <CheckBox Content="Auto-connect on startup"
                                   IsChecked="{Binding SoulseekAutoConnectEnabled, Mode=TwoWay}"
-                                  Foreground="#AAA"/>
+                                  Foreground="{DynamicResource BrushText1}"/>
                         <CheckBox Content="Remember password"
                                   IsChecked="{Binding SoulseekRememberPassword, Mode=TwoWay}"
-                                  Foreground="#AAA"/>
+                                  Foreground="{DynamicResource BrushText1}"/>
                     </StackPanel>
 
                     <!-- Connection Buttons -->
                     <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Left">
                         <Button Command="{Binding SoulseekConnectCommand}"
-                                Background="#0078D4"
+                                Background="{DynamicResource BrushAccentFill}"
                                 Foreground="White"
                                 Padding="16,8"
                                 IsEnabled="{Binding SoulseekIsDisconnected}">
@@ -148,7 +148,7 @@
                         </Button>
 
                         <Button Command="{Binding SoulseekDisconnectCommand}"
-                                Background="#2D2D2D"
+                                Background="{DynamicResource BrushBg3}"
                                 Foreground="#FF5555"
                                 BorderBrush="#FF5555"
                                 BorderThickness="1"
@@ -176,7 +176,7 @@
             </Border>
 
             <!-- NEW REFACORTED SPOTIFY INTEGRATION -->
-            <Border Background="#252526" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
+            <Border Background="{DynamicResource BrushBg2}" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
                     Tag="Spotify Integration||Connect your Spotify account to import Liked Songs and playlists. Singularity uses the Spotify API to match tracks so it knows what to search for. Your Spotify credentials are only used to read your library — no data is modified."
                     IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Spotify Integration import playlists liked songs matching connect disconnect'}">
                 <StackPanel Spacing="16">
@@ -186,7 +186,7 @@
                                 <PathIcon Data="{StaticResource icons_spotify}" Width="20" Height="20" Foreground="#1DB954"/>
                                 <TextBlock Text="Spotify Integration" FontSize="16" FontWeight="SemiBold" Foreground="White"/>
                              </StackPanel>
-                             <TextBlock Text="Connect to import playlists and improve matching" Foreground="#AAA" FontSize="12"/>
+                             <TextBlock Text="Connect to import playlists and improve matching" Foreground="{DynamicResource BrushText1}" FontSize="12"/>
                              <StackPanel Orientation="Horizontal" Spacing="10">
                                  <TextBlock Text="{Binding SpotifyState, StringFormat='State: {0}'}" Foreground="Cyan"/>
                                  <TextBlock Text="{Binding IsSpotifyDisconnected, StringFormat='Disc: {0}'}" Foreground="Yellow"/>
@@ -201,7 +201,7 @@
                          </Border>
                     </Grid>
 
-                    <Separator Background="#333" Height="1"/>
+                    <Separator Background="{DynamicResource BrushBg4}" Height="1"/>
 
                     <!-- Panel 1: Disconnected State -->
                     <StackPanel IsVisible="{Binding IsSpotifyDisconnected}" Spacing="12">
@@ -224,7 +224,7 @@
                     <StackPanel IsVisible="{Binding IsSpotifyConnecting}" Spacing="16" HorizontalAlignment="Center">
                         <TextBlock Text="Connecting to Spotify..." FontSize="16" FontWeight="SemiBold"/>
                         <ProgressBar IsIndeterminate="True" Width="200" Height="4" Foreground="#1DB954"/>
-                        <TextBlock Text="Please complete the login in your browser window." Foreground="#AAA"/>
+                        <TextBlock Text="Please complete the login in your browser window." Foreground="{DynamicResource BrushText1}"/>
 
                         <Button Command="{Binding RestartSpotifyAuthCommand}"
                                 Content="Restart / Cancel"
@@ -232,7 +232,7 @@
                                 BorderBrush="#444"
                                 BorderThickness="1"
                                 CornerRadius="16"
-                                Foreground="#AAA"
+                                Foreground="{DynamicResource BrushText1}"
                                 Margin="0,8,0,0"/>
                     </StackPanel>
 
@@ -242,12 +242,12 @@
                             <!-- Avatar placeholder could go here -->
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="You are connected." Foreground="#DDD"/>
-                                <TextBlock Text="Private playlists and liked songs are available for import." Foreground="#888" FontSize="11"/>
+                                <TextBlock Text="Private playlists and liked songs are available for import." Foreground="{DynamicResource BrushText2}" FontSize="11"/>
                             </StackPanel>
 
                             <Button Grid.Column="2"
                                     Command="{Binding DisconnectSpotifyCommand}"
-                                    Background="#2D2D2D"
+                                    Background="{DynamicResource BrushBg3}"
                                     BorderBrush="#FF5555"
                                     BorderThickness="1"
                                     CornerRadius="6"
@@ -261,7 +261,7 @@
                      <Expander Header="Troubleshooting &amp; Advanced"
                                HorizontalAlignment="Stretch"
                                Background="Transparent"
-                               BorderBrush="#333"
+                               BorderBrush="{DynamicResource BrushBg4}"
                                BorderThickness="1"
                                CornerRadius="4"
                                Margin="0,8,0,0">
@@ -269,22 +269,22 @@
                             <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
                                 <!-- Test Connection -->
                                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Test Connection Status" VerticalAlignment="Center" Foreground="#DDD"/>
-                                <Button Grid.Row="0" Grid.Column="1" Command="{Binding TestSpotifyConnectionCommand}" Content="Run Test" Background="#333"/>
+                                <Button Grid.Row="0" Grid.Column="1" Command="{Binding TestSpotifyConnectionCommand}" Content="Run Test" Background="{DynamicResource BrushBg4}"/>
 
                                 <!-- Clear Cache -->
                                 <TextBlock Grid.Row="1" Grid.Column="0" Text="Clear Metadata Cache" VerticalAlignment="Center" Foreground="#DDD" Margin="0,12,0,0"/>
-                                <Button Grid.Row="1" Grid.Column="1" Command="{Binding ClearSpotifyCacheCommand}" Content="Clear Cache" Background="#333" Margin="0,12,0,0"/>
+                                <Button Grid.Row="1" Grid.Column="1" Command="{Binding ClearSpotifyCacheCommand}" Content="Clear Cache" Background="{DynamicResource BrushBg4}" Margin="0,12,0,0"/>
 
                                 <!-- Revoke -->
                                 <TextBlock Grid.Row="2" Grid.Column="0" Text="Revoke &amp; Re-authenticate (Full Reset)" VerticalAlignment="Center" Foreground="#FF8888" Margin="0,12,0,0"/>
                                 <Button Grid.Row="2" Grid.Column="1" Command="{Binding RevokeAndReAuthCommand}" Content="Revoke All" Background="#552222" Foreground="#FF8888" Margin="0,12,0,0"/>
                             </Grid>
 
-                            <Separator Background="#333" Height="1" Margin="0,8"/>
+                            <Separator Background="{DynamicResource BrushBg4}" Height="1" Margin="0,8"/>
 
                             <!-- Client ID Override -->
                             <Grid ColumnDefinitions="120,*">
-                                <TextBlock Grid.Column="0" Text="Client ID:" VerticalAlignment="Center" Foreground="#666"/>
+                                <TextBlock Grid.Column="0" Text="Client ID:" VerticalAlignment="Center" Foreground="{DynamicResource BrushText2}"/>
                                 <TextBox Grid.Column="1" Text="{Binding SpotifyClientId}" Watermark="Default (Singularity)" Background="#111" BorderThickness="0"/>
                             </Grid>
                         </StackPanel>
@@ -300,7 +300,7 @@
             <StackPanel Spacing="24" Margin="0,16,0,0">
 
             <!-- Download Settings -->
-            <Border Background="#252526" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
+            <Border Background="{DynamicResource BrushBg2}" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
                     Tag="Download Settings||Configure where Singularity saves downloaded files, how many simultaneous downloads to allow, and which file formats to accept. The download folder is created automatically if it does not exist."
                     IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Download Settings download path file name format check duplicates verification challenges'}">
                 <StackPanel Spacing="16">
@@ -312,11 +312,11 @@
                         <TextBox Grid.Column="1"
                                  Text="{Binding DownloadPath, Mode=TwoWay}"
                                  IsReadOnly="True"
-                                 Background="#1E1E1E"
+                                 Background="{DynamicResource BrushBg1}"
                                  Margin="0,0,8,0"/>
                         <Button Grid.Column="2"
                                 Command="{Binding BrowseDownloadPathCommand}"
-                                Background="#0078D4"
+                                Background="{DynamicResource BrushAccentFill}"
                                 Foreground="White"
                                 Padding="12,8">
                             <TextBlock Text="Browse..."/>
@@ -328,10 +328,10 @@
                         <TextBlock Grid.Column="0" Text="File Name Format:" VerticalAlignment="Center" Foreground="#DDD"/>
                         <TextBox Grid.Column="1"
                                  Text="{Binding FileNameFormat, Mode=TwoWay}"
-                                 Background="#1E1E1E"/>
+                                 Background="{DynamicResource BrushBg1}"/>
                     </Grid>
                     <TextBlock Text="Placeholders: {{artist}}, {{title}}, {{album}}, {{filename}}, {{bitrate}}, {{format}}, {{length}}, {{user}}"
-                               Foreground="#666"
+                               Foreground="{DynamicResource BrushText2}"
                                FontSize="11"
                                Margin="180,0,0,0"/>
 
@@ -341,7 +341,7 @@
                         <CheckBox Grid.Column="1"
                                   IsChecked="{Binding CheckForDuplicates, Mode=TwoWay}"
                                   Content="Skip tracks that already exist in library"
-                                  Foreground="#AAA"/>
+                                  Foreground="{DynamicResource BrushText1}"/>
                     </Grid>
 
                     <!-- Peer verification-gate auto-reply -->
@@ -350,20 +350,20 @@
                         <CheckBox Grid.Column="1"
                                   IsChecked="{Binding AutoSolveDownloadVerificationChallenges, Mode=TwoWay}"
                                   Content="Auto-reply to peers who require a chat reply to unlock downloads (e.g. &quot;reply with this word: 1234&quot;)"
-                                  Foreground="#AAA"/>
+                                  Foreground="{DynamicResource BrushText1}"/>
                     </Grid>
                 </StackPanel>
             </Border>
 
             <!-- Automatic Downloads Strict Mode -->
-            <Border Background="#1B232A" CornerRadius="8" Padding="20" BorderBrush="#00BFFF" BorderThickness="1"
+            <Border Background="#1B232A" CornerRadius="8" Padding="20" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1"
             IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Automatic Downloads Strict Mode exact first only allow fuzzy fallback initial extended wait bitrate extensions excluded phrases match score'}">
                 <StackPanel Spacing="16">
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Grid.Column="0" Spacing="4">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <TextBlock Text="⚡" FontSize="20" VerticalAlignment="Center"/>
-                                <TextBlock Text="Automatic Downloads" FontSize="16" FontWeight="SemiBold" Foreground="#00BFFF"/>
+                                <TextBlock Text="Automatic Downloads" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrushAccent}"/>
                             </StackPanel>
                             <TextBlock Text="Opt-in exact-first download mode with local-only filtering and no telemetry."
                                        Foreground="#8AA9BB" FontSize="12" TextWrapping="Wrap"/>
@@ -381,93 +381,93 @@
                             <Grid ColumnDefinitions="220,120,*">
                                 <StackPanel Grid.Column="0" Spacing="2">
                                     <TextBlock Text="Initial Wait" FontWeight="SemiBold" Foreground="#DDD"/>
-                                    <TextBlock Text="Milliseconds to wait for fast exact matches." Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Milliseconds to wait for fast exact matches." Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <NumericUpDown Grid.Column="1"
                                                Value="{Binding AutoDownloadInitialWaitMs, Mode=TwoWay}"
                                                Minimum="1000"
                                                Maximum="10000"
                                                Increment="500"
-                                               Background="#1E1E1E"
+                                               Background="{DynamicResource BrushBg1}"
                                                Foreground="White"/>
-                                <TextBlock Grid.Column="2" Text="ms" VerticalAlignment="Center" Foreground="#666" Margin="12,0,0,0"/>
+                                <TextBlock Grid.Column="2" Text="ms" VerticalAlignment="Center" Foreground="{DynamicResource BrushText2}" Margin="12,0,0,0"/>
                             </Grid>
 
                             <Grid ColumnDefinitions="220,120,*">
                                 <StackPanel Grid.Column="0" Spacing="2">
                                     <TextBlock Text="Extended Wait" FontWeight="SemiBold" Foreground="#DDD"/>
-                                    <TextBlock Text="Milliseconds allowed for the filtered fallback pass." Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Milliseconds allowed for the filtered fallback pass." Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <NumericUpDown Grid.Column="1"
                                                Value="{Binding AutoDownloadExtendedWaitMs, Mode=TwoWay}"
                                                Minimum="5000"
                                                Maximum="60000"
                                                Increment="1000"
-                                               Background="#1E1E1E"
+                                               Background="{DynamicResource BrushBg1}"
                                                Foreground="White"/>
-                                <TextBlock Grid.Column="2" Text="ms" VerticalAlignment="Center" Foreground="#666" Margin="12,0,0,0"/>
+                                <TextBlock Grid.Column="2" Text="ms" VerticalAlignment="Center" Foreground="{DynamicResource BrushText2}" Margin="12,0,0,0"/>
                             </Grid>
 
                             <Grid ColumnDefinitions="220,*,*">
                                 <StackPanel Grid.Column="0" Spacing="2">
                                     <TextBlock Text="Allowed Extensions" FontWeight="SemiBold" Foreground="#DDD"/>
-                                    <TextBlock Text="Comma-separated quality formats." Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Comma-separated quality formats." Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <TextBox Grid.Column="1"
                                          Grid.ColumnSpan="2"
                                          Text="{Binding AutoDownloadAllowedExtensions, Mode=TwoWay}"
-                                         Background="#1E1E1E"/>
+                                         Background="{DynamicResource BrushBg1}"/>
                             </Grid>
 
                             <Grid ColumnDefinitions="220,120,*">
                                 <StackPanel Grid.Column="0" Spacing="2">
                                     <TextBlock Text="Min File Size" FontWeight="SemiBold" Foreground="#DDD"/>
-                                    <TextBlock Text="Reject tiny or stub files early." Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Reject tiny or stub files early." Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <NumericUpDown Grid.Column="1"
                                                Value="{Binding AutoDownloadMinFileSizeBytes, Mode=TwoWay}"
                                                Minimum="262144"
                                                Maximum="5242880"
                                                Increment="262144"
-                                               Background="#1E1E1E"
+                                               Background="{DynamicResource BrushBg1}"
                                                Foreground="White"/>
-                                <TextBlock Grid.Column="2" Text="bytes" VerticalAlignment="Center" Foreground="#666" Margin="12,0,0,0"/>
+                                <TextBlock Grid.Column="2" Text="bytes" VerticalAlignment="Center" Foreground="{DynamicResource BrushText2}" Margin="12,0,0,0"/>
                             </Grid>
 
                             <Grid ColumnDefinitions="220,120,*">
                                 <StackPanel Grid.Column="0" Spacing="2">
                                     <TextBlock Text="Min Bitrate" FontWeight="SemiBold" Foreground="#DDD"/>
-                                    <TextBlock Text="Minimum bitrate for strict-mode fallback." Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Minimum bitrate for strict-mode fallback." Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <NumericUpDown Grid.Column="1"
                                                Value="{Binding AutoDownloadMinBitrateKbps, Mode=TwoWay}"
                                                Minimum="128"
                                                Maximum="320"
                                                Increment="32"
-                                               Background="#1E1E1E"
+                                               Background="{DynamicResource BrushBg1}"
                                                Foreground="White"/>
-                                <TextBlock Grid.Column="2" Text="kbps" VerticalAlignment="Center" Foreground="#666" Margin="12,0,0,0"/>
+                                <TextBlock Grid.Column="2" Text="kbps" VerticalAlignment="Center" Foreground="{DynamicResource BrushText2}" Margin="12,0,0,0"/>
                             </Grid>
 
                             <Grid ColumnDefinitions="220,120,*">
                                 <StackPanel Grid.Column="0" Spacing="2">
                                     <TextBlock Text="Min Match Score" FontWeight="SemiBold" Foreground="#DDD"/>
-                                    <TextBlock Text="Minimum score required before a candidate can be accepted." Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Minimum score required before a candidate can be accepted." Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <NumericUpDown Grid.Column="1"
                                                Value="{Binding AutoDownloadMinMatchScore, Mode=TwoWay}"
                                                Minimum="0"
                                                Maximum="100"
                                                Increment="1"
-                                               Background="#1E1E1E"
+                                               Background="{DynamicResource BrushBg1}"
                                                Foreground="White"/>
-                                <TextBlock Grid.Column="2" Text="points" VerticalAlignment="Center" Foreground="#666" Margin="12,0,0,0"/>
+                                <TextBlock Grid.Column="2" Text="points" VerticalAlignment="Center" Foreground="{DynamicResource BrushText2}" Margin="12,0,0,0"/>
                             </Grid>
 
                             <Grid ColumnDefinitions="220,Auto">
                                 <StackPanel Grid.Column="0" Spacing="2">
                                     <TextBlock Text="Exact First Only" FontWeight="SemiBold" Foreground="#DDD"/>
-                                    <TextBlock Text="Do not accept the filtered fallback if exact search fails." Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Do not accept the filtered fallback if exact search fails." Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <ToggleSwitch Grid.Column="1"
                                               IsChecked="{Binding AutoDownloadExactFirstOnly, Mode=TwoWay}"
@@ -479,7 +479,7 @@
                             <Grid ColumnDefinitions="220,Auto">
                                 <StackPanel Grid.Column="0" Spacing="2">
                                     <TextBlock Text="Allow Fuzzy Fallback" FontWeight="SemiBold" Foreground="#DDD"/>
-                                    <TextBlock Text="When off, strict search misses return no match instead of legacy fallback search." Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                    <TextBlock Text="When off, strict search misses return no match instead of legacy fallback search." Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <ToggleSwitch Grid.Column="1"
                                               IsChecked="{Binding AutoDownloadAllowFuzzyFallback, Mode=TwoWay}"
@@ -491,48 +491,48 @@
                             <Grid ColumnDefinitions="220,120,*">
                                 <StackPanel Grid.Column="0" Spacing="2">
                                     <TextBlock Text="Duration Tolerance" FontWeight="SemiBold" Foreground="#DDD"/>
-                                    <TextBlock Text="Allowed duration delta before candidates are treated as mismatched." Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Allowed duration delta before candidates are treated as mismatched." Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <NumericUpDown Grid.Column="1"
                                                Value="{Binding AutoDownloadDurationToleranceSeconds, Mode=TwoWay}"
                                                Minimum="0"
                                                Maximum="30"
                                                Increment="1"
-                                               Background="#1E1E1E"
+                                               Background="{DynamicResource BrushBg1}"
                                                Foreground="White"/>
-                                <TextBlock Grid.Column="2" Text="seconds" VerticalAlignment="Center" Foreground="#666" Margin="12,0,0,0"/>
+                                <TextBlock Grid.Column="2" Text="seconds" VerticalAlignment="Center" Foreground="{DynamicResource BrushText2}" Margin="12,0,0,0"/>
                             </Grid>
 
                             <Grid ColumnDefinitions="220,120,*">
                                 <StackPanel Grid.Column="0" Spacing="2">
                                     <TextBlock Text="Max Candidates" FontWeight="SemiBold" Foreground="#DDD"/>
-                                    <TextBlock Text="Cap the number of candidates scored." Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Cap the number of candidates scored." Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <NumericUpDown Grid.Column="1"
                                                Value="{Binding AutoDownloadMaxCandidatesToScore, Mode=TwoWay}"
                                                Minimum="10"
                                                Maximum="200"
                                                Increment="10"
-                                               Background="#1E1E1E"
+                                               Background="{DynamicResource BrushBg1}"
                                                Foreground="White"/>
-                                <TextBlock Grid.Column="2" Text="candidates" VerticalAlignment="Center" Foreground="#666" Margin="12,0,0,0"/>
+                                <TextBlock Grid.Column="2" Text="candidates" VerticalAlignment="Center" Foreground="{DynamicResource BrushText2}" Margin="12,0,0,0"/>
                             </Grid>
 
                             <Grid ColumnDefinitions="220,*,*">
                                 <StackPanel Grid.Column="0" Spacing="2">
                                     <TextBlock Text="Excluded Phrases" FontWeight="SemiBold" Foreground="#DDD"/>
-                                    <TextBlock Text="Comma-separated variants to skip." Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Comma-separated variants to skip." Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <TextBox Grid.Column="1"
                                          Grid.ColumnSpan="2"
                                          Text="{Binding AutoDownloadExcludedPhrases, Mode=TwoWay}"
-                                         Background="#1E1E1E"/>
+                                         Background="{DynamicResource BrushBg1}"/>
                             </Grid>
 
                             <Grid ColumnDefinitions="220,Auto">
                                 <StackPanel Grid.Column="0" Spacing="2">
                                     <TextBlock Text="Diagnostics Logging" FontWeight="SemiBold" Foreground="#DDD"/>
-                                    <TextBlock Text="Write local-only AutoDownload audit entries." Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Write local-only AutoDownload audit entries." Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <ToggleSwitch Grid.Column="1"
                                               IsChecked="{Binding AutoDownloadDiagnosticsEnabled, Mode=TwoWay}"
@@ -544,16 +544,16 @@
                             <Grid ColumnDefinitions="220,120,*">
                                 <StackPanel Grid.Column="0" Spacing="2">
                                     <TextBlock Text="Min Search Duration" FontWeight="SemiBold" Foreground="#DDD"/>
-                                    <TextBlock Text="Minimum discovery window before failure." Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Minimum discovery window before failure." Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <NumericUpDown Grid.Column="1"
                                                Value="{Binding MinSearchDurationSeconds, Mode=TwoWay}"
                                                Minimum="1"
                                                Maximum="60"
                                                Increment="1"
-                                               Background="#1E1E1E"
+                                               Background="{DynamicResource BrushBg1}"
                                                Foreground="White"/>
-                                <TextBlock Grid.Column="2" Text="seconds" VerticalAlignment="Center" Foreground="#666" Margin="12,0,0,0"/>
+                                <TextBlock Grid.Column="2" Text="seconds" VerticalAlignment="Center" Foreground="{DynamicResource BrushText2}" Margin="12,0,0,0"/>
                             </Grid>
                         </StackPanel>
                     </Expander>
@@ -562,12 +562,12 @@
 
             <!-- Phase 8: Self-Healing Library (Upgrade Scout) — Advanced -->
             <Expander Header="Library Self-Healing (Upgrade Scout)" IsExpanded="False" Padding="0" Margin="0">
-            <Border Background="#252526" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1" Margin="0,4,0,0"
+            <Border Background="{DynamicResource BrushBg2}" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1" Margin="0,4,0,0"
             IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Library Self-Healing Upgrade Scout bitrate threshold gain auto queue'}">
                 <StackPanel Spacing="16">
                     <TextBlock Text="Library Self-Healing (Upgrade Scout)" FontSize="16" FontWeight="SemiBold" Foreground="White"/>
 
-                    <TextBlock TextWrapping="Wrap" Foreground="#AAA" FontSize="12">
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource BrushText1}" FontSize="12">
                         Automatically scan your library for low-quality or faked tracks and search for high-fidelity replacements.
                     </TextBlock>
 
@@ -586,9 +586,9 @@
                                        Maximum="320"
                                        Increment="32"
                                        IsEnabled="{Binding UpgradeScoutEnabled}"
-                                       Background="#1E1E1E"/>
+                                       Background="{DynamicResource BrushBg1}"/>
                         <TextBlock Grid.Column="2" Text="Upgrade everything below this bitrate"
-                                   VerticalAlignment="Center" Foreground="#666" FontSize="11" Margin="12,0,0,0"/>
+                                   VerticalAlignment="Center" Foreground="{DynamicResource BrushText2}" FontSize="11" Margin="12,0,0,0"/>
                     </Grid>
 
                     <Grid ColumnDefinitions="180,120,*">
@@ -599,9 +599,9 @@
                                        Maximum="320"
                                        Increment="32"
                                        IsEnabled="{Binding UpgradeScoutEnabled}"
-                                       Background="#1E1E1E"/>
+                                       Background="{DynamicResource BrushBg1}"/>
                         <TextBlock Grid.Column="2" Text="Only upgrade if bitrate gain >= this value"
-                                   VerticalAlignment="Center" Foreground="#666" FontSize="11" Margin="12,0,0,0"/>
+                                   VerticalAlignment="Center" Foreground="{DynamicResource BrushText2}" FontSize="11" Margin="12,0,0,0"/>
                     </Grid>
 
                     <Grid ColumnDefinitions="180,*">
@@ -610,7 +610,7 @@
                                   IsChecked="{Binding UpgradeAutoQueueEnabled, Mode=TwoWay}"
                                   IsEnabled="{Binding UpgradeScoutEnabled}"
                                   Content="Automatically queue found upgrades for download"
-                                  Foreground="#AAA"/>
+                                  Foreground="{DynamicResource BrushText1}"/>
                     </Grid>
                 </StackPanel>
             </Border>
@@ -635,7 +635,7 @@
                                 <TextBlock Text="Library Sharing" FontSize="16" FontWeight="SemiBold" Foreground="#1DB954"/>
                             </StackPanel>
                             <TextBlock Text="Shares every enabled Library Sources folder automatically. Your share count directly affects your reputation and download priority from quality peers."
-                                       Foreground="#666" FontSize="12" TextWrapping="Wrap"/>
+                                       Foreground="{DynamicResource BrushText2}" FontSize="12" TextWrapping="Wrap"/>
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1"
                                       IsChecked="{Binding EnableLibrarySharing, Mode=TwoWay}"
@@ -652,11 +652,11 @@
                         <TextBox Grid.Column="1"
                                  Text="{Binding SharedFolderPath, Mode=TwoWay}"
                                  IsReadOnly="True"
-                                 Background="#1E1E1E"
+                                 Background="{DynamicResource BrushBg1}"
                                  Margin="0,0,8,0"/>
                         <Button Grid.Column="2"
                                 Command="{Binding BrowseSharedFolderCommand}"
-                                Background="#0078D4"
+                                Background="{DynamicResource BrushAccentFill}"
                                 Foreground="White"
                                 Padding="12,8">
                             <TextBlock Text="Browse..."/>
@@ -673,7 +673,7 @@
                                      Margin="0,0,10,0"/>
                             <TextBlock Grid.Column="1"
                                        Text="{Binding ShareStatusSummary}"
-                                       Foreground="#AAA" FontSize="11"
+                                       Foreground="{DynamicResource BrushText1}" FontSize="11"
                                        VerticalAlignment="Center"
                                        TextWrapping="Wrap"/>
                             <Button Grid.Column="2"
@@ -685,7 +685,7 @@
                                     Padding="10,4"
                                     VerticalAlignment="Center"
                                     Margin="12,0,0,0">
-                                <TextBlock Text="↻ Refresh" Foreground="#888" FontSize="10"/>
+                                <TextBlock Text="↻ Refresh" Foreground="{DynamicResource BrushText2}" FontSize="10"/>
                             </Button>
                         </Grid>
                     </Border>
@@ -693,14 +693,14 @@
             </Border>
 
             <!-- Frequent Sources (local-only, opt-in) -->
-            <Border Background="#252526" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
+            <Border Background="{DynamicResource BrushBg2}" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
                     Tag="Frequent Sources||Tracks repeated source/folder pairs and prefetches staging locally, entirely on-device — disabled by default and never uploads any telemetry."
                     IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Frequent Sources staging prefetch local opt-in'}">
                 <StackPanel Spacing="16">
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Grid.Column="0" Spacing="4">
                             <TextBlock Text="Frequent Sources" FontSize="16" FontWeight="SemiBold" Foreground="White"/>
-                            <TextBlock Text="Track repeated source/folder pairs and prefetch staging locally. Disabled by default and never uploads telemetry." Foreground="#AAA" FontSize="12" TextWrapping="Wrap"/>
+                            <TextBlock Text="Track repeated source/folder pairs and prefetch staging locally. Disabled by default and never uploads telemetry." Foreground="{DynamicResource BrushText1}" FontSize="12" TextWrapping="Wrap"/>
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1"
                                       IsChecked="{Binding EnableFrequentSources, Mode=TwoWay}"
@@ -708,23 +708,23 @@
                                       VerticalAlignment="Top"/>
                     </Grid>
 
-                    <Separator Background="#333" Height="1"/>
+                    <Separator Background="{DynamicResource BrushBg4}" Height="1"/>
 
                     <Grid ColumnDefinitions="220,*,Auto,Auto" IsEnabled="{Binding EnableFrequentSources}">
                         <StackPanel Grid.Column="0" Spacing="2">
                             <TextBlock Text="Local Staging Path" FontWeight="SemiBold" Foreground="#DDD"/>
-                            <TextBlock Text="Folder used for temporary prefetch files before verification." Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                            <TextBlock Text="Folder used for temporary prefetch files before verification." Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                         </StackPanel>
 
                         <TextBox Grid.Column="1"
                                  Text="{Binding FrequentSourcesStagingPath, Mode=TwoWay}"
                                  Watermark="Optional local folder path"
-                                 Background="#1E1E1E"
+                                 Background="{DynamicResource BrushBg1}"
                                  Margin="0,0,8,0"/>
 
                         <Button Grid.Column="2"
                                 Command="{Binding BrowseFrequentSourcesStagingPathCommand}"
-                                Background="#2D2D2D"
+                                Background="{DynamicResource BrushBg3}"
                                 BorderBrush="#3E3E3E"
                                 BorderThickness="1"
                                 Padding="12,8"
@@ -735,21 +735,21 @@
                         <TextBlock Grid.Column="3"
                                    Text="local-only"
                                    VerticalAlignment="Center"
-                                   Foreground="#888"
+                                   Foreground="{DynamicResource BrushText2}"
                                    FontSize="11"/>
                     </Grid>
                 </StackPanel>
             </Border>
 
             <!-- Library Folders -->
-            <Border Background="#252526" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
+            <Border Background="{DynamicResource BrushBg2}" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
                     Tag="Library Folders||Add the folders where your music files live. Singularity will scan these directories recursively to build your library. Changes take effect after the next library rescan."
                     IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Library Folders add remove browse'}">
                 <StackPanel Spacing="16">
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Grid.Column="0" Spacing="4">
                              <TextBlock Text="Library Folders" FontSize="16" FontWeight="SemiBold" Foreground="White"/>
-                             <TextBlock Text="Manage additional folders to scan for music." Foreground="#AAA" FontSize="12"/>
+                             <TextBlock Text="Manage additional folders to scan for music." Foreground="{DynamicResource BrushText1}" FontSize="12"/>
                         </StackPanel>
                         <Button Grid.Column="1" Command="{Binding AddLibraryFolderCommand}" Background="#1DB954" Foreground="White" Padding="12,6">
                              <StackPanel Orientation="Horizontal" Spacing="6">
@@ -761,9 +761,9 @@
 
                     <ListBox ItemsSource="{Binding LibraryFolders}"
                              SelectedItem="{Binding SelectedLibraryFolder}"
-                             Background="#1E1E1E"
+                             Background="{DynamicResource BrushBg1}"
                              BorderThickness="1"
-                             BorderBrush="#333"
+                             BorderBrush="{DynamicResource BrushBg4}"
                              Height="150">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
@@ -777,7 +777,7 @@
 
                     <Button Command="{Binding RemoveLibraryFolderCommand}"
                             IsEnabled="{Binding SelectedLibraryFolder, Converter={x:Static ObjectConverters.IsNotNull}}"
-                            Background="#2D2D2D"
+                            Background="{DynamicResource BrushBg3}"
                             BorderBrush="#FF5555"
                             BorderThickness="1"
                             HorizontalAlignment="Right">
@@ -788,19 +788,19 @@
             </Border>
 
             <!-- Library Navigation Behavior -->
-            <Border Background="#252526" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
+            <Border Background="{DynamicResource BrushBg2}" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
                     Tag="Library Navigation||Controls how Singularity behaves when you select a track in the library. You can choose whether clicking a track adds it to the workstation deck, opens the inspector, or does nothing until you explicitly drag it."
                     IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Library Navigation Behavior auto-hide collapsed sidebar activation'}">
                 <StackPanel Spacing="16">
                     <StackPanel Spacing="4">
                         <TextBlock Text="Library Navigation" FontSize="16" FontWeight="SemiBold" Foreground="White"/>
-                        <TextBlock Text="Control whether the library playlist panel reacts to mouse hover." Foreground="#AAA" FontSize="12"/>
+                        <TextBlock Text="Control whether the library playlist panel reacts to mouse hover." Foreground="{DynamicResource BrushText1}" FontSize="12"/>
                     </StackPanel>
 
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Grid.Column="0" Spacing="2">
                             <TextBlock Text="Enable Hover Auto-Hide" FontWeight="SemiBold" Foreground="#DDD"/>
-                            <TextBlock Text="When off, the playlist panel only opens/closes when you click the arrow." Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                            <TextBlock Text="When off, the playlist panel only opens/closes when you click the arrow." Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1"
                                       IsChecked="{Binding LibraryNavigationAutoHideEnabled, Mode=TwoWay}"
@@ -813,21 +813,21 @@
                           IsEnabled="{Binding LibraryNavigationAutoHideEnabled}">
                         <StackPanel Grid.Column="0" Spacing="2" Margin="0,0,12,0">
                             <TextBlock Text="Activation Clicks" FontWeight="SemiBold" Foreground="#DDD"/>
-                            <TextBlock Text="Hover behavior activates only after you manually collapse the panel this many times." Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                            <TextBlock Text="Hover behavior activates only after you manually collapse the panel this many times." Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                         </StackPanel>
                         <NumericUpDown Grid.Column="1"
                                        Value="{Binding LibraryNavigationAutoHideActivationToggleCount, Mode=TwoWay}"
                                        Minimum="2"
                                        Maximum="10"
                                        Increment="1"
-                                       Background="#1E1E1E"
+                                       Background="{DynamicResource BrushBg1}"
                                        Foreground="White"/>
                     </Grid>
                 </StackPanel>
             </Border>
 
             <!-- Database & Maintenance -->
-            <Border Background="#252526" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
+            <Border Background="{DynamicResource BrushBg2}" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
             IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Database Maintenance reset schema scan reconcile full sync enrich missing metadata removal candidates'}">
                 <StackPanel Spacing="16">
                     <StackPanel Spacing="4">
@@ -836,17 +836,17 @@
                             <TextBlock Text="Database &amp; Maintenance" FontSize="16" FontWeight="SemiBold" Foreground="White"/>
                         </StackPanel>
                         <TextBlock Text="Manage your local library data and system health."
-                                   Foreground="#AAA" FontSize="12"/>
+                                   Foreground="{DynamicResource BrushText1}" FontSize="12"/>
                     </StackPanel>
 
-                    <Separator Background="#333" Height="1"/>
+                    <Separator Background="{DynamicResource BrushBg4}" Height="1"/>
 
                     <!-- Reset/Update Database Schema -->
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                             <TextBlock Text="Refresh Database Schema" FontWeight="SemiBold" Foreground="#FF8888"/>
                             <TextBlock Text="Safely resets the database file and restores your data from backup. Use this to enable new features (like AI columns) on an existing library."
-                                       Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                       Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                         </StackPanel>
                         <Button Grid.Column="1"
                                 Command="{Binding ResetDatabaseCommand}"
@@ -857,7 +857,7 @@
                                 VerticalAlignment="Center"/>
                     </Grid>
 
-                    <Separator Background="#333" Height="1"/>
+                    <Separator Background="{DynamicResource BrushBg4}" Height="1"/>
 
                     <!-- Manual Scan -->
                     <StackPanel Spacing="10">
@@ -887,7 +887,7 @@
                             <Button Command="{Binding ScanLibraryCommand}"
                                     IsEnabled="{Binding !IsScanning}"
                                     Classes="AccentBtn" HorizontalAlignment="Left"
-                                    Padding="16,8" Background="#0078D4">
+                                    Padding="16,8" Background="{DynamicResource BrushAccentFill}">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <PathIcon Data="{StaticResource search_regular}" Width="16" Height="16"/>
                                     <TextBlock Text="{Binding IsScanning, Converter={StaticResource BoolToTextConverter}, ConverterParameter='Scanning...|Scan Library'}" VerticalAlignment="Center" Foreground="White"/>
@@ -928,13 +928,13 @@
                                        Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12"/>
                         </StackPanel>
 
-                        <Border Background="#1D1F22" BorderBrush="#333" BorderThickness="1" CornerRadius="6" Padding="12">
+                        <Border Background="#1D1F22" BorderBrush="{DynamicResource BrushBg4}" BorderThickness="1" CornerRadius="6" Padding="12">
                             <StackPanel Spacing="10">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <StackPanel Grid.Column="0" Spacing="2">
                                         <TextBlock Text="Removal Candidates" FontWeight="SemiBold" Foreground="White"/>
                                         <TextBlock Text="Review lower-quality files that were replaced by better matches during scan consolidation."
-                                                   Foreground="#AAA" FontSize="11" TextWrapping="Wrap"/>
+                                                   Foreground="{DynamicResource BrushText1}" FontSize="11" TextWrapping="Wrap"/>
                                     </StackPanel>
                                     <Button Grid.Column="1"
                                             Command="{Binding RefreshRemovalCandidatesCommand}"
@@ -1008,17 +1008,17 @@
             <StackPanel Spacing="24" Margin="0,16,0,0">
 
             <!-- Search Filter Defaults -->
-            <Border Background="#252526" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
+            <Border Background="{DynamicResource BrushBg2}" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
                     Tag="Default Search Filters||Set the default quality thresholds used when Singularity evaluates search results. Stricter settings mean fewer results but higher confidence that files are genuine high-quality audio."
                     IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Search Filter Defaults preferred formats bitrate minimum maximum'}">
                 <StackPanel Spacing="16">
                     <TextBlock Text="Default Search Filters" FontSize="16" FontWeight="SemiBold" Foreground="White"/>
 
-                    <Border Background="#1E1E1E" BorderBrush="#333" BorderThickness="1" CornerRadius="8" Padding="12">
+                    <Border Background="{DynamicResource BrushBg1}" BorderBrush="{DynamicResource BrushBg4}" BorderThickness="1" CornerRadius="8" Padding="12">
                         <StackPanel Spacing="8">
                             <StackPanel Spacing="2">
                                 <TextBlock Text="Search Profile Overwrite" FontWeight="SemiBold" Foreground="#DDD"/>
-                                <TextBlock Text="Apply one of the shared runtime profiles used by Download Center." Foreground="#888" FontSize="11" TextWrapping="Wrap"/>
+                                <TextBlock Text="Apply one of the shared runtime profiles used by Download Center." Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <ToggleButton Classes="profileChip nonStrict" IsChecked="{Binding SearchProfileNonStrict, Mode=TwoWay}">
@@ -1052,12 +1052,12 @@
                                        Minimum="320"
                                        Maximum="1000"
                                        Increment="32"
-                                       Background="#1E1E1E"
+                                       Background="{DynamicResource BrushBg1}"
                                        Foreground="White"/>
                         <TextBlock Grid.Column="2"
                                    Text="kbps"
                                    VerticalAlignment="Center"
-                                   Foreground="#666"
+                                   Foreground="{DynamicResource BrushText2}"
                                    Margin="12,0,0,0"/>
                     </Grid>
 
@@ -1069,12 +1069,12 @@
                                        Minimum="0"
                                        Maximum="1000"
                                        Increment="32"
-                                       Background="#1E1E1E"
+                                       Background="{DynamicResource BrushBg1}"
                                        Foreground="White"/>
                         <TextBlock Grid.Column="2"
                                    Text="kbps"
                                    VerticalAlignment="Center"
-                                   Foreground="#666"
+                                   Foreground="{DynamicResource BrushText2}"
                                    Margin="12,0,0,0"/>
                     </Grid>
 
@@ -1083,18 +1083,18 @@
                         <TextBlock Grid.Column="0" Text="Preferred Formats:" VerticalAlignment="Center" Foreground="#DDD"/>
                         <TextBox Grid.Column="1"
                                  Text="{Binding PreferredFormats, Mode=TwoWay}"
-                                 Background="#1E1E1E"
+                                 Background="{DynamicResource BrushBg1}"
                                  Watermark="mp3,flac,aac"/>
                     </Grid>
                     <TextBlock Text="Comma-separated list of preferred audio formats"
-                               Foreground="#666"
+                               Foreground="{DynamicResource BrushText2}"
                                FontSize="11"
                                Margin="180,0,0,0"/>
                 </StackPanel>
             </Border>
 
             <!-- Brain 2.0 & Quality Guard -->
-            <Border Background="#252526" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
+            <Border Background="{DynamicResource BrushBg2}" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
                     Tag="Smart Features &amp; Integrity||These controls govern Singularity's adaptive search intelligence and fake-lossless detection. Spectral scanning detects transcoded files disguised as lossless. Auto-retry requeues failed downloads from a different peer."
                     IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Brain 2.0 Quality Guard fuzzy normalization relaxation strategy timeout VBR fraud detection'}">
                 <StackPanel Spacing="16">
@@ -1104,17 +1104,17 @@
                             <TextBlock Text="Smart Features &amp; Integrity" FontSize="16" FontWeight="SemiBold" Foreground="White"/>
                         </StackPanel>
                         <TextBlock Text="Sonic intelligence for adaptive search and upscale protection"
-                                   Foreground="#AAA" FontSize="12"/>
+                                   Foreground="{DynamicResource BrushText1}" FontSize="12"/>
                     </StackPanel>
 
-                    <Separator Background="#333" Height="1"/>
+                    <Separator Background="{DynamicResource BrushBg4}" Height="1"/>
 
                     <!-- Fuzzy Normalization -->
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Grid.Column="0" Spacing="2">
                             <TextBlock Text="Fuzzy Normalization" FontWeight="SemiBold" Foreground="#DDD"/>
                             <TextBlock Text="Auto-corrects titles, strips special characters, and handles 'feat.' variants."
-                                       Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                       Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1" IsChecked="{Binding EnableFuzzyNormalization}" OnContent="On" OffContent="Off"/>
                     </Grid>
@@ -1124,19 +1124,19 @@
                         <StackPanel Grid.Column="0" Spacing="2">
                             <TextBlock Text="VBR Fraud Detection (Upscale Guard)" FontWeight="SemiBold" Foreground="#DDD"/>
                             <TextBlock Text="Detects and flags fake 320kbps/FLAC files that were upscaled from low-quality sources."
-                                       Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                       Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1" IsChecked="{Binding EnableVbrFraudDetection}" OnContent="On" OffContent="Off"/>
                     </Grid>
 
-                    <Separator Background="#333" Height="1"/>
+                    <Separator Background="{DynamicResource BrushBg4}" Height="1"/>
 
                     <!-- Relaxation Strategy -->
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Grid.Column="0" Spacing="2">
                             <TextBlock Text="Adaptive Relaxation Strategy" FontWeight="SemiBold" Foreground="#DDD"/>
                             <TextBlock Text="If no perfect quality match is found after a timeout, progressively widens search filters."
-                                       Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                       Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1" IsChecked="{Binding EnableRelaxationStrategy}" OnContent="On" OffContent="Off"/>
                     </Grid>
@@ -1149,12 +1149,12 @@
                                        Minimum="5"
                                        Maximum="120"
                                        Increment="5"
-                                       Background="#1E1E1E"
+                                       Background="{DynamicResource BrushBg1}"
                                        Foreground="White"/>
                         <TextBlock Grid.Column="2"
                                    Text="seconds before widening search"
                                    VerticalAlignment="Center"
-                                   Foreground="#666"
+                                   Foreground="{DynamicResource BrushText2}"
                                    FontSize="11"
                                    Margin="12,0,0,0"/>
                     </Grid>
@@ -1168,7 +1168,7 @@
                                 <StackPanel Grid.Column="0" Spacing="2">
                                     <TextBlock Text="Auto-Retry Failed Downloads" FontWeight="SemiBold" Foreground="#DDD"/>
                                     <TextBlock Text="Automatically requeue failed tracks or searches with exponential backoff."
-                                               Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                               Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <ToggleSwitch Grid.Column="1" IsChecked="{Binding AutoRetryFailedDownloads}" OnContent="On" OffContent="Off"/>
                             </Grid>
@@ -1180,24 +1180,24 @@
                                                Minimum="1"
                                                Maximum="20"
                                                Increment="1"
-                                               Background="#1E1E1E"
+                                               Background="{DynamicResource BrushBg1}"
                                                Foreground="White"/>
                                 <TextBlock Grid.Column="2"
                                            Text="attempts"
                                            VerticalAlignment="Center"
-                                           Foreground="#666"
+                                           Foreground="{DynamicResource BrushText2}"
                                            FontSize="11"
                                            Margin="12,0,0,0"/>
                             </Grid>
 
-                            <Separator Background="#333" Height="1"/>
+                            <Separator Background="{DynamicResource BrushBg4}" Height="1"/>
 
                             <!-- Spotify Track Identification & Album Art Toggle -->
                             <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Grid.Column="0" Spacing="2">
                                     <TextBlock Text="Spotify Track &amp; Album Art" FontWeight="SemiBold" Foreground="#DDD"/>
                                     <TextBlock Text="Fetch track metadata (Title, Artist, Album Art, Duration, ISRC) from Spotify. Uses Search API - works even in Developer Mode."
-                                               Foreground="#666" FontSize="11" TextWrapping="Wrap"/>
+                                               Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                                 </StackPanel>
                                 <ToggleSwitch Grid.Column="1" IsChecked="{Binding SpotifyUseApi}" OnContent="On" OffContent="Off"/>
                             </Grid>
@@ -1208,7 +1208,7 @@
             </Border>
 
             <!-- Strategy Command Center -->
-            <Border Background="#252526" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
+            <Border Background="{DynamicResource BrushBg2}" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
             IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Strategy Command Center DJ Mode Data Saver Quality First Balanced safety gates enforce file integrity strict title match duration match'}">
                 <StackPanel Spacing="16">
                     <StackPanel Spacing="4">
@@ -1217,7 +1217,7 @@
                             <TextBlock Text="Search Strategy" FontSize="16" FontWeight="SemiBold" Foreground="White"/>
                         </StackPanel>
                         <TextBlock Text="Choose how Singularity prioritizes search results. This replaces the old slider system."
-                                   Foreground="#AAA" FontSize="12"/>
+                                   Foreground="{DynamicResource BrushText1}" FontSize="12"/>
                     </StackPanel>
 
                     <ItemsControl ItemsSource="{Binding Strategies}">
@@ -1250,26 +1250,26 @@
                     <StackPanel Spacing="4">
                         <TextBlock Text="Safety Gates" FontSize="13" FontWeight="SemiBold" Foreground="#DDD"/>
                         <TextBlock Text="Strict rules applied before ranking — candidates failing any enabled gate are rejected."
-                                   Foreground="#888" FontSize="11" TextWrapping="Wrap"/>
+                                   Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap"/>
                     </StackPanel>
                     <Grid ColumnDefinitions="*,Auto" Margin="0,2">
                         <StackPanel Grid.Column="0" Spacing="2">
                             <TextBlock Text="File Integrity" Foreground="#DDD" FontSize="12"/>
-                            <TextBlock Text="Reject fake FLAC / upscaled MP3 files" Foreground="#888" FontSize="10"/>
+                            <TextBlock Text="Reject fake FLAC / upscaled MP3 files" Foreground="{DynamicResource BrushText2}" FontSize="10"/>
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1" IsChecked="{Binding EnforceFileIntegrity, Mode=TwoWay}" VerticalAlignment="Center"/>
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto" Margin="0,2">
                         <StackPanel Grid.Column="0" Spacing="2">
                             <TextBlock Text="Strict Title Match" Foreground="#DDD" FontSize="12"/>
-                            <TextBlock Text="Reject if filename doesn't contain all query tokens" Foreground="#888" FontSize="10"/>
+                            <TextBlock Text="Reject if filename doesn't contain all query tokens" Foreground="{DynamicResource BrushText2}" FontSize="10"/>
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1" IsChecked="{Binding EnforceStrictTitleMatch, Mode=TwoWay}" VerticalAlignment="Center"/>
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto" Margin="0,2">
                         <StackPanel Grid.Column="0" Spacing="2">
                             <TextBlock Text="Duration Match" Foreground="#DDD" FontSize="12"/>
-                            <TextBlock Text="Reject if track duration differs significantly from target" Foreground="#888" FontSize="10"/>
+                            <TextBlock Text="Reject if track duration differs significantly from target" Foreground="{DynamicResource BrushText2}" FontSize="10"/>
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1" IsChecked="{Binding EnforceDurationMatch, Mode=TwoWay}" VerticalAlignment="Center"/>
                     </Grid>
@@ -1290,7 +1290,7 @@
                     <StackPanel Grid.Column="0" Spacing="4">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBlock Text="🔔" FontSize="20" VerticalAlignment="Center"/>
-                            <TextBlock Text="Check for Updates" FontSize="16" FontWeight="SemiBold" Foreground="#00BFFF"/>
+                            <TextBlock Text="Check for Updates" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrushAccent}"/>
                         </StackPanel>
                         <TextBlock Text="On launch, checks GitHub Releases for a newer version (at most once every 12 hours) and shows a toast if one is found. No account or telemetry involved."
                                    Foreground="#8AA9BB" FontSize="12" TextWrapping="Wrap"/>
@@ -1312,7 +1312,7 @@
                         <TextBlock Text="🌈" FontSize="20" VerticalAlignment="Center"/>
                         <TextBlock Text="Waveform Appearance" FontSize="16" FontWeight="SemiBold" Foreground="#00CFFF"/>
                     </StackPanel>
-                    <TextBlock Text="Controls the RGB tri-band waveform on the player and Now Playing view. Applies the next time a waveform is loaded." Foreground="#AAA" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock Text="Controls the RGB tri-band waveform on the player and Now Playing view. Applies the next time a waveform is loaded." Foreground="{DynamicResource BrushText1}" FontSize="12" TextWrapping="Wrap"/>
 
                     <Border Background="#000000" CornerRadius="6" ClipToBounds="True">
                         <controls:WaveformControl Height="90"
@@ -1334,7 +1334,7 @@
                     <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto">
                         <TextBlock Grid.Column="0" Text="Gain" Foreground="#DDD" VerticalAlignment="Center" Margin="0,0,10,0"/>
                         <Slider Grid.Column="1" Minimum="0.5" Maximum="2.0" Value="{Binding WaveformGain, Mode=TwoWay}" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="2" Text="{Binding WaveformGain, StringFormat={}{0:0.0}x}" Foreground="#AAA" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center" Width="32"/>
+                        <TextBlock Grid.Column="2" Text="{Binding WaveformGain, StringFormat={}{0:0.0}x}" Foreground="{DynamicResource BrushText1}" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center" Width="32"/>
                     </Grid>
 
                     <Separator Background="#1A2F3A" Height="1"/>
@@ -1351,7 +1351,7 @@
             </Border>
 
             <!-- Audio Output & Loudness -->
-            <Border Background="#252526" CornerRadius="8" Padding="20" BorderThickness="1" BorderBrush="#3E3E3E"
+            <Border Background="{DynamicResource BrushBg2}" CornerRadius="8" Padding="20" BorderThickness="1" BorderBrush="#3E3E3E"
             IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Audio Output Loudness Normalization device driver mode target LUFS crossfade pitch'}">
                 <StackPanel Spacing="0">
 
@@ -1371,7 +1371,7 @@
                         <ComboBox Grid.Row="0" Grid.Column="1"
                                   ItemsSource="{x:Static vm:SettingsViewModel.AvailableAudioOutputModes}"
                                   SelectedItem="{Binding AudioOutputMode, Mode=TwoWay}"
-                                  Background="#1A1A1A" Foreground="White" HorizontalAlignment="Left" MinWidth="220"/>
+                                  Background="{DynamicResource BrushBg1}" Foreground="White" HorizontalAlignment="Left" MinWidth="220"/>
 
                         <TextBlock Grid.Row="1" Grid.Column="0" Text="Device:" VerticalAlignment="Center" Foreground="#C8D0E0" FontSize="12" Margin="0,10,0,0"/>
                         <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
@@ -1379,10 +1379,10 @@
                                       ItemsSource="{Binding AvailableAudioOutputDevices}"
                                       SelectedItem="{Binding AudioOutputDeviceName, Mode=TwoWay}"
                                       PlaceholderText="System default"
-                                      Background="#1A1A1A" Foreground="White" HorizontalAlignment="Left" MinWidth="220"/>
+                                      Background="{DynamicResource BrushBg1}" Foreground="White" HorizontalAlignment="Left" MinWidth="220"/>
                             <Button Grid.Column="1" Command="{Binding RefreshAudioDevicesCommand}"
                                     Content="↺" ToolTip.Tip="Refresh device list"
-                                    Padding="10,6" Margin="8,0,0,0" Background="#1A1A1A" Foreground="#6A7A90" BorderBrush="#2A3A4A" BorderThickness="1"/>
+                                    Padding="10,6" Margin="8,0,0,0" Background="{DynamicResource BrushBg1}" Foreground="#6A7A90" BorderBrush="#2A3A4A" BorderThickness="1"/>
                         </Grid>
                         <TextBlock Grid.Row="2" Grid.Column="1" Margin="0,4,0,0" FontSize="11" Foreground="#4A5A70" TextWrapping="Wrap"
                                    Text="Device selection applies to WASAPI and ASIO modes. WaveOut always uses the system default and ignores it."/>
@@ -1401,7 +1401,7 @@
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                             <NumericUpDown Value="{Binding LoudnessNormalizationTargetLufs, Mode=TwoWay}"
                                            Minimum="-30" Maximum="-6" Increment="0.5" FormatString="F1"
-                                           Background="#1A1A1A" Foreground="White" Width="140"/>
+                                           Background="{DynamicResource BrushBg1}" Foreground="White" Width="140"/>
                             <TextBlock Text="LUFS  (streaming services typically target -14)" VerticalAlignment="Center" FontSize="11" Foreground="#5A6A80"/>
                         </StackPanel>
                     </Grid>
@@ -1411,17 +1411,17 @@
 
             <!-- Phase 8: Dependencies (FFmpeg Validation) — Advanced -->
             <Expander Header="Dependencies" IsExpanded="False" Padding="0" Margin="0">
-            <Border Background="#252526" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1" Margin="0,4,0,0"
+            <Border Background="{DynamicResource BrushBg2}" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1" Margin="0,4,0,0"
             IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Dependencies FFmpeg check download install'}">
                 <StackPanel Spacing="16">
                     <TextBlock Text="Dependencies" FontSize="16" FontWeight="SemiBold" Foreground="White"/>
 
-                    <TextBlock TextWrapping="Wrap" Foreground="#AAA" FontSize="12">
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource BrushText1}" FontSize="12">
                         Smart features require external dependencies. Ensure these are installed for full functionality.
                     </TextBlock>
 
                     <!-- FFmpeg Status Card -->
-                    <Border Background="#2D2D2D"
+                    <Border Background="{DynamicResource BrushBg3}"
                             CornerRadius="8"
                             Padding="16"
                             BorderBrush="{Binding FfmpegBorderColor}"
@@ -1434,7 +1434,7 @@
                                            Foreground="White"/>
                                 <TextBlock Text="{Binding FfmpegStatus}"
                                            FontSize="12"
-                                           Foreground="#AAA"/>
+                                           Foreground="{DynamicResource BrushText1}"/>
                             </StackPanel>
 
                             <StackPanel Grid.Column="2"
@@ -1442,7 +1442,7 @@
                                         Spacing="8">
                                 <Button Command="{Binding CheckFfmpegCommand}"
                                         Content="Check"
-                                        Background="#0078D4"
+                                        Background="{DynamicResource BrushAccentFill}"
                                         Foreground="White"
                                         Padding="16,6"/>
 
@@ -1481,10 +1481,10 @@
                                 <Bold>Windows:</Bold> Download from gyan.dev (full builds)
                             </TextBlock>
                             <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="#CCC">
-                                <Bold>macOS:</Bold> Run: <Span Foreground="#0078D4">brew install ffmpeg</Span>
+                                <Bold>macOS:</Bold> Run: <Span Foreground="{DynamicResource BrushAccent}">brew install ffmpeg</Span>
                             </TextBlock>
                             <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="#CCC">
-                                <Bold>Linux:</Bold> Run: <Span Foreground="#0078D4">sudo apt install ffmpeg</Span>
+                                <Bold>Linux:</Bold> Run: <Span Foreground="{DynamicResource BrushAccent}">sudo apt install ffmpeg</Span>
                             </TextBlock>
                         </StackPanel>
                     </Border>
@@ -1503,17 +1503,17 @@
                                 <TextBlock Text="Security Transparency" FontSize="16" FontWeight="SemiBold" Foreground="#30C97A"/>
                             </StackPanel>
                             <TextBlock Text="Live audit trail of every guardrail decision made by the Shield, Gate, Forensic Lab, and Blacklist."
-                                       Foreground="#666" FontSize="12" TextWrapping="Wrap"/>
+                                       Foreground="{DynamicResource BrushText2}" FontSize="12" TextWrapping="Wrap"/>
                         </StackPanel>
                         <Button Grid.Column="1"
                                 Command="{Binding ClearSecurityAuditCommand}"
                                 Background="Transparent"
-                                BorderBrush="#333"
+                                BorderBrush="{DynamicResource BrushBg4}"
                                 BorderThickness="1"
                                 CornerRadius="4"
                                 Padding="10,4"
                                 VerticalAlignment="Top">
-                            <TextBlock Text="Clear" Foreground="#666" FontSize="11"/>
+                            <TextBlock Text="Clear" Foreground="{DynamicResource BrushText2}" FontSize="11"/>
                         </Button>
                     </Grid>
 
@@ -1521,7 +1521,7 @@
 
                     <!-- Feed (shown only when there are entries) -->
                     <TextBlock Text="No security events recorded yet. Events will appear here once a search is running."
-                               Foreground="#444" FontSize="11" FontStyle="Italic"
+                               Foreground="{DynamicResource BrushText2}" FontSize="11" FontStyle="Italic"
                                IsVisible="{Binding !SecurityAuditFeed.Count}"/>
 
                     <ScrollViewer MaxHeight="240"
@@ -1541,7 +1541,7 @@
                                             <!-- Timestamp -->
                                             <TextBlock Grid.Column="0"
                                                        Text="{Binding TimeLabel}"
-                                                       Foreground="#555" FontSize="10"
+                                                       Foreground="{DynamicResource BrushText2}" FontSize="10"
                                                        FontFamily="Consolas,Courier New,monospace"
                                                        VerticalAlignment="Center"
                                                        Margin="0,0,10,0"/>
@@ -1556,7 +1556,7 @@
                                                            Foreground="#DDD" FontSize="12" FontWeight="SemiBold"
                                                            TextTrimming="CharacterEllipsis"/>
                                                 <TextBlock Text="{Binding Detail}"
-                                                           Foreground="#666" FontSize="10"
+                                                           Foreground="{DynamicResource BrushText2}" FontSize="10"
                                                            TextWrapping="NoWrap"
                                                            TextTrimming="CharacterEllipsis"
                                                            IsVisible="{Binding Detail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
@@ -1713,19 +1713,19 @@
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Border Classes="statCard">
                             <StackPanel Spacing="2">
-                                <TextBlock Text="SOULSEEK / 4MIN" FontSize="9" FontWeight="Bold" Foreground="#555"/>
-                                <TextBlock Text="{Binding SoulseekCallsLast4Min}" FontSize="16" FontWeight="Bold" Foreground="#4EC9B0"/>
+                                <TextBlock Text="SOULSEEK / 4MIN" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushText2}"/>
+                                <TextBlock Text="{Binding SoulseekCallsLast4Min}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}"/>
                             </StackPanel>
                         </Border>
                         <Border Classes="statCard">
                             <StackPanel Spacing="2">
-                                <TextBlock Text="HTTP / 4MIN" FontSize="9" FontWeight="Bold" Foreground="#555"/>
+                                <TextBlock Text="HTTP / 4MIN" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushText2}"/>
                                 <TextBlock Text="{Binding HttpCallsLast4Min}" FontSize="16" FontWeight="Bold" Foreground="#00D4FF"/>
                             </StackPanel>
                         </Border>
                         <Border Classes="statCard">
                             <StackPanel Spacing="2">
-                                <TextBlock Text="SOCKET CONNECTS / 4MIN" FontSize="9" FontWeight="Bold" Foreground="#555"/>
+                                <TextBlock Text="SOCKET CONNECTS / 4MIN" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushText2}"/>
                                 <TextBlock Text="{Binding SocketConnectsLast4Min}" FontSize="16" FontWeight="Bold" Foreground="#D7BA7D"/>
                             </StackPanel>
                         </Border>
@@ -1803,13 +1803,13 @@
 
             <!-- Import & Search Activity Log -->
             <Expander Header="🔧 Import &amp; Search Activity Log" IsExpanded="False" Padding="0" Margin="0,12,0,0">
-            <Border Background="#0D1B2A" CornerRadius="8" Padding="20" BorderBrush="#4EC9B0" BorderThickness="1" Margin="0,8,0,0"
+            <Border Background="#0D1B2A" CornerRadius="8" Padding="20" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1" Margin="0,8,0,0"
             IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Import Search Activity Log audit trail pipeline pasted cleaned candidates picked download'}">
                 <StackPanel Spacing="16">
                     <StackPanel Spacing="4">
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <TextBlock Text="🔧" FontSize="20" VerticalAlignment="Center"/>
-                            <TextBlock Text="Import &amp; Search Activity Log" FontSize="16" FontWeight="SemiBold" Foreground="#4EC9B0"/>
+                            <TextBlock Text="Import &amp; Search Activity Log" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource BrushAccent}"/>
                         </StackPanel>
                         <TextBlock Text="Always-on audit trail of the import/search pipeline: what you pasted, how it was cleaned, what got added to a playlist, what was searched, what candidates came back, and what got picked to download. This runs continuously in the background — there's nothing to turn on or off here, this is just a live viewer into it."
                                    Foreground="#778DA9" FontSize="12" TextWrapping="Wrap"/>
@@ -1818,7 +1818,7 @@
                     <Separator Background="#1B263B" Height="1"/>
 
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <TextBlock Text="FILTER" FontSize="9" FontWeight="Bold" Foreground="#555" VerticalAlignment="Center"/>
+                        <TextBlock Text="FILTER" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushText2}" VerticalAlignment="Center"/>
                         <ComboBox ItemsSource="{Binding EngineDiagnosticsEventTypeFilters}"
                                   SelectedItem="{Binding EngineDiagnosticsEventTypeFilter, Mode=TwoWay}"
                                   MinWidth="180"/>
@@ -1924,6 +1924,6 @@
     </Grid>
 
     <Button x:Name="BackToSimple" Content="Simple view" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top"
-            Margin="0,10,258,0" Padding="12,6" CornerRadius="8" Background="#334EC9B0"/>
+            Margin="0,10,258,0" Padding="12,6" CornerRadius="8" Background="#33FF5C97"/>
     </Panel>
 </UserControl>

@@ -375,7 +375,8 @@ public class PlaylistTrackViewModel : INotifyPropertyChanged, Library.ILibraryNo
             return val > 0 ? $"{val}" : "—";
         }
     }
-    public string? BitrateFormatted => Bitrate; // Alias for DataGrid
+    /// <summary>"320k", or nothing when the bitrate is not known.</summary>
+    public string? BitrateFormatted => Bitrate is { } known and not "—" ? $"{known}k" : null;
     public string? Status => StatusText;
 
     public string? Label
@@ -474,7 +475,7 @@ public class PlaylistTrackViewModel : INotifyPropertyChanged, Library.ILibraryNo
         }
     }
 
-    public string Format => Model.Format ?? "Unknown";
+    public string Format => string.IsNullOrWhiteSpace(Model.Format) ? "Unknown" : Model.Format;
     public bool HasAnalysisData => HasBpm || HasKey || HasGenre || SampleRate > 0 || EnergyCurvePoints.Count > 0;
     public double BpmConfidence => Model.QualityConfidence is > 0 ? Math.Clamp(Model.QualityConfidence.Value, 0.0, 1.0) : (HasBpm ? 0.82 : 0.0);
     public double RadarEnergy => Math.Clamp(Energy, 0.0, 1.0);

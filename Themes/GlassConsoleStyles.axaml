@@ -5,8 +5,8 @@
         <!-- Glassmorphism Brushes -->
         <SolidColorBrush x:Key="GlassBackgroundBrush" Color="#CC0A0A0A"/>
         <SolidColorBrush x:Key="GlassBorderBrush" Color="#20FFFFFF"/>
-        <SolidColorBrush x:Key="GlassAccentBrush" Color="#4EC9B0"/>
-        <SolidColorBrush x:Key="GlassGlowBrush" Color="#404EC9B0"/>
+        <SolidColorBrush x:Key="GlassAccentBrush" Color="#FF5C97"/>
+        <SolidColorBrush x:Key="GlassGlowBrush" Color="#40FF5C97"/>
         
         <!-- HUD Ornaments -->
         <BoxShadows x:Key="GlassConsoleShadow">0 0 50 0 #66000000</BoxShadows>

@@ -127,6 +127,9 @@ public sealed class KaraokePackagerTests : IDisposable
         Assert.Equal("!is_live & duration >= 187 & duration <= 322", args[args.ToList().IndexOf("--match-filter") + 1]);
         Assert.Equal("1", args[args.ToList().IndexOf("--max-downloads") + 1]);
         Assert.DoesNotContain("--ffmpeg-location", args);
+        // The direct file before YouTube's segmented streams, which are many times slower.
+        Assert.StartsWith("bestvideo[ext=mp4][height<=1080][protocol=https]+", args[args.ToList().IndexOf("-f") + 1]);
+        Assert.Contains("--force-ipv4", args);
     }
 
     [Fact]

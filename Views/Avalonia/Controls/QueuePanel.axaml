@@ -28,7 +28,7 @@
 
         <!-- Playing / played rows (PlaylistTrackViewModel.IsQueueCurrent / IsQueuePlayed) -->
         <Style Selector="Border.qrow.current">
-            <Setter Property="Background" Value="#264EC9B0"/>
+            <Setter Property="Background" Value="#26FF5C97"/>
             <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
             <Setter Property="BorderThickness" Value="2,0,0,0"/>
         </Style>
@@ -119,7 +119,7 @@
                                        Height="24"
                                        Padding="0"
                                        Background="Transparent"
-                                       Foreground="#AAAAAA"
+                                       Foreground="{DynamicResource BrushText1}"
                                        FontSize="16"
                                        VerticalAlignment="Center"
                                        HorizontalContentAlignment="Center"

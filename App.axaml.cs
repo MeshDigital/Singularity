@@ -266,7 +266,7 @@ public partial class App : Application
                             Services.GetRequiredService<WindowsToastService>().Initialize(toastHandle);
 
                             Services.GetRequiredService<UiStallWatchdog>().Start();
-                            OpenDevelopmentShortcuts();
+                            if (!OpenDevelopmentShortcuts() && !Singularity.Configuration.RuntimeOptions.Offline) ShowFirstStartSetup(mainVm!);
                             Services.GetRequiredService<Singularity.Services.Karaoke.Ingest.WatchedPlaylistService>().Start();
                             if (Singularity.Configuration.RuntimeOptions.PhonesLocal)
                                 Services.GetRequiredService<Singularity.Services.Karaoke.Party.PhoneRemoteServer>().Start(localOnly: true);
@@ -378,10 +378,10 @@ public partial class App : Application
                             Serilog.Log.Warning(watchEx, "Library folder watch service failed to start (non-critical)");
                         }
 
-                        // Load projects into the LibraryViewModel
+                        // Load the playlists, unless the Library page was opened first and already did.
                         if (mainVm?.LibraryViewModel != null)
                         {
-                            await mainVm.LibraryViewModel.LoadProjectsAsync();
+                            await mainVm.LibraryViewModel.Projects.EnsureProjectsLoadedAsync();
                         }
 
                         // Mission Control's 500ms heartbeat (CPU load, zombie-process count,
@@ -410,7 +410,8 @@ public partial class App : Application
                             Serilog.Log.Information("Background initialization completed");
 
                             // Start maintenance tasks AFTER initialization is confirmed complete
-                            _ = RunMaintenanceTasksAsync();
+                            // and off the UI thread: it walks the download folder and tidies the database.
+                            _ = Task.Run(RunMaintenanceTasksAsync);
                         });
                     }
                     catch (OperationCanceledException)
@@ -478,11 +479,8 @@ public partial class App : Application
         return services.BuildServiceProvider();
     }
 
-    /// <summary>
-    /// Shared service configuration used by both WPF and Avalonia
-    /// </summary>
-    /// <summary>--open-page / --sing / --import: jump straight to a page, a song or an import, for development runs.</summary>
-    private void OpenDevelopmentShortcuts()
+    /// <summary>--open-page / --sing / --import: jump straight to a page, a song or an import, for development runs. False when none was given.</summary>
+    private bool OpenDevelopmentShortcuts()
     {
         var navigation = Services.GetRequiredService<INavigationService>();
         if (Singularity.Configuration.RuntimeOptions.ImportLink is { } link)
@@ -499,7 +497,7 @@ public partial class App : Application
             if (entry is null)
             {
                 Serilog.Log.Warning("--sing: no playable song in {Folder}", folder);
-                return;
+                return true;
             }
             Services.GetRequiredService<ViewModels.Karaoke.SingViewModel>().Start(entry, Singularity.Configuration.RuntimeOptions.SingStartSeconds * 1000);
             navigation.NavigateTo("Sing");
@@ -510,7 +508,7 @@ public partial class App : Application
             if (entry is null || !ViewModels.Karaoke.ChartEditorViewModel.CanEdit(entry))
             {
                 Serilog.Log.Warning("--edit: no song Singularity made in {Folder}", editFolder);
-                return;
+                return true;
             }
             Services.GetRequiredService<ViewModels.Karaoke.ChartEditorViewModel>().Open(entry);
             navigation.NavigateTo("ChartEditor");
@@ -519,8 +517,26 @@ public partial class App : Application
         {
             navigation.NavigateTo(page);
         }
+        else return false;
+        return true;
     }
 
+    /// <summary>The setup page comes before the Soulseek login, which waits until the setup is done or skipped.</summary>
+    private void ShowFirstStartSetup(MainViewModel main)
+    {
+        bool login = false;
+        _ = Services.GetRequiredService<ViewModels.Setup.SetupViewModel>().ShowAtFirstStartAsync(
+            opening: () =>
+            {
+                login = main.ConnectionViewModel.IsLoginOverlayVisible;
+                main.ConnectionViewModel.IsLoginOverlayVisible = false;
+            },
+            left: () => main.ConnectionViewModel.IsLoginOverlayVisible |= login);
+    }
+
+    /// <summary>
+    /// Shared service configuration used by both WPF and Avalonia
+    /// </summary>
     public static void ConfigureSharedServices(IServiceCollection services)
     {
         // Logging - Use Serilog
@@ -745,6 +761,9 @@ public partial class App : Application
         services.AddSingleton<Services.Karaoke.KaraokeLibrary>();
         services.AddSingleton<Services.Karaoke.SingAudioEngine>();
         services.AddSingleton<Services.Karaoke.MicrophoneCapture>();
+        services.AddSingleton<Services.Karaoke.Dance.DancerService>();
+        services.AddSingleton<ViewModels.Karaoke.Dance.DancersViewModel>();
+        services.AddSingleton<ViewModels.Karaoke.Dance.KinectSetupViewModel>();
         services.AddSingleton<ViewModels.Karaoke.SingViewModel>();
         services.AddSingleton<ViewModels.Karaoke.SongSelectViewModel>();
         services.AddSingleton<Services.Karaoke.LatencyCalibrationRunner>();
@@ -757,6 +776,9 @@ public partial class App : Application
         services.AddSingleton<Singularity.Services.Karaoke.Ingest.WatchedPlaylistService>();
         services.AddSingleton(_ => new Singularity.Karaoke.Party.PartyQueue(System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Singularity", "party-queue.json")));
+        services.AddSingleton(_ => new Singularity.Karaoke.Party.SongRequests(System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Singularity", "song-requests.json")));
+        services.AddSingleton<Services.Karaoke.Party.SongRequestService>();
         services.AddSingleton<Services.Karaoke.Ingest.KaraokeIngestService>();
         services.AddSingleton<Services.Karaoke.StemSeparationService>();
         services.AddSingleton<Services.Karaoke.IStemSeparator>(sp => sp.GetRequiredService<Services.Karaoke.StemSeparationService>());
@@ -773,6 +795,12 @@ public partial class App : Application
         services.AddTransient<Views.Avalonia.Karaoke.ChartEditorPage>();
         services.AddSingleton<ViewModels.Karaoke.KaraokeDownloadsViewModel>();
         services.AddSingleton<ViewModels.Karaoke.KaraokeSettingsViewModel>();
+        services.AddSingleton(_ => new Services.Setup.SetupDownloader(new System.Net.Http.HttpClient()));
+        services.AddSingleton<Services.Setup.MediaTools>();
+        services.AddSingleton<Services.Setup.AiInstaller>();
+        services.AddSingleton<Services.Setup.KinectInstaller>();
+        services.AddSingleton<ViewModels.Setup.SetupViewModel>();
+        services.AddTransient<Views.Avalonia.Setup.SetupPage>();
         services.AddTransient<Views.Avalonia.Karaoke.AddSongsPage>();
         services.AddTransient<Views.Avalonia.Karaoke.SongSelectPage>();
         services.AddTransient<Views.Avalonia.Karaoke.SingPage>();
@@ -847,17 +875,6 @@ public partial class App : Application
         services.AddSingleton<Services.AudioAnalysis.KeyDetectionService>();
         services.AddSingleton<Services.IWaveformCacheService, Services.WaveformCacheService>();
 
-        // ── Stem separation (Demucs ONNX) — the karaoke vocal remover ─────
-        services.AddSingleton<Services.Audio.StemCacheService>();
-        services.AddSingleton<Services.Audio.Separation.DemucsModelManager>();
-        services.AddSingleton<Services.Audio.Separation.DemucsOnnxSeparator>();
-        services.AddSingleton<Services.Audio.Separation.CachedStemSeparator>(sp =>
-            new Services.Audio.Separation.CachedStemSeparator(
-                sp.GetRequiredService<Services.Audio.Separation.DemucsOnnxSeparator>(),
-                sp.GetRequiredService<Services.Audio.StemCacheService>(),
-                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Services.Audio.Separation.CachedStemSeparator>>()));
-        services.AddSingleton<Services.IStemSeparationService, Services.StemSeparationServiceAdapter>();
-
         // ── Background Job Queue (Channel<T>) ─────────────────────────────
         services.AddSingleton<Services.Jobs.BackgroundJobQueue>();
         services.AddSingleton<Services.Jobs.IBackgroundJobQueue>(sp =>
@@ -881,13 +898,20 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Phase 8: Maintenance Task - Runs daily cleanup operations.
+    /// Phase 8: Maintenance Task - runs once per launch, on a pool thread.
     /// - Deletes backup files older than 7 days
-    /// - Vacuums database for performance
+    /// - Compacts the database, at most once a week (see LibraryDatabaseMaintenance)
     /// </summary>
     private async Task RunMaintenanceTasksAsync()
     {
-        await PerformMaintenanceAsync();
+        try
+        {
+            await PerformMaintenanceAsync();
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "[Maintenance] Startup maintenance failed");
+        }
     }
 
     private async Task PerformMaintenanceAsync()
@@ -934,21 +958,12 @@ public partial class App : Application
             }
         }
         
-        // Task 2: Vacuum database for performance
-        try
-        {
-            var dbService = Services?.GetService<DatabaseService>();
-            if (dbService != null)
-            {
-                await dbService.VacuumDatabaseAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            Serilog.Log.Warning(ex, "[Maintenance] Database vacuum failed");
-        }
+        // Task 2: compact the database, weekly. This used to run on every launch and on the UI
+        // thread (SQLite's "async" calls are not), which froze the window on a large library.
+        if (Singularity.Services.LibraryDatabaseMaintenance.RunScheduledVacuum(
+                onError: ex => Serilog.Log.Warning(ex, "[Maintenance] Weekly VACUUM failed")))
+            Serilog.Log.Information("[Maintenance] Weekly VACUUM completed");
 
-        
         Serilog.Log.Information("[Maintenance] Daily maintenance completed");
     }
 

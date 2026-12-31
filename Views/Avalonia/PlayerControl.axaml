@@ -102,7 +102,7 @@
         <Style Selector="Border.qcard.current">
             <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Background" Value="#1F4EC9B0"/>
+            <Setter Property="Background" Value="#1FFF5C97"/>
         </Style>
         <Style Selector="Border.qcard.played">
             <Setter Property="Opacity" Value="0.5"/>

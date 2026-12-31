@@ -54,11 +54,11 @@
 
             <!-- Standard stats (visible when not syncing) -->
             <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !Model.HasActiveDownloads}">
-                <TextBlock Text="{Binding TrackCountText}" FontSize="10" Foreground="#888"/>
-                <TextBlock Text="•" FontSize="10" Foreground="#555"/>
+                <TextBlock Text="{Binding TrackCountText}" FontSize="10" Foreground="{DynamicResource BrushText2}"/>
+                <TextBlock Text="•" FontSize="10" Foreground="{DynamicResource BrushText2}"/>
                 <TextBlock Text="{Binding DownloadedCount, StringFormat='{}{0} done'}" FontSize="10" Foreground="#29D391"/>
                 <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasFailures}">
-                    <TextBlock Text="•" FontSize="10" Foreground="#555"/>
+                    <TextBlock Text="•" FontSize="10" Foreground="{DynamicResource BrushText2}"/>
                     <TextBlock Text="{Binding FailedCount, StringFormat='{}{0} failed'}" FontSize="10" Foreground="#E56767"/>
                 </StackPanel>
             </StackPanel>
@@ -68,7 +68,7 @@
                 <StackPanel Orientation="Horizontal" Spacing="4">
                     <TextBlock Text="🔄 Syncing..." FontSize="10" Foreground="#2DB5FF" FontWeight="SemiBold"/>
                     <TextBlock Text="{Binding Model.CurrentDownloadingTrack}"
-                               FontSize="10" Foreground="#888" TextTrimming="CharacterEllipsis"/>
+                               FontSize="10" Foreground="{DynamicResource BrushText2}" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
                 <ProgressBar Height="3" Minimum="0" Maximum="100"
                              Value="{Binding Model.ProgressPercentage}"

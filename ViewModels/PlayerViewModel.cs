@@ -10,7 +10,6 @@ using Singularity.Models;
 using Singularity.Services;
 using Singularity.Views;
 
-// using DraggingService; // TODO: Fix drag-drop library reference
 
 using System.Reactive; // Added for ReactiveCommand<Unit, Unit>
 using System.Reactive.Linq;
@@ -1841,22 +1840,5 @@ namespace Singularity.ViewModels
                 Console.WriteLine($"[PlayerViewModel] Failed to load queue: {ex.Message}");
             }
         }
-
-        // Drag & Drop
-        // TODO: Fix drag-drop library reference
-        /*
-        public DraggingServiceDropEvent OnDropQueue => (DraggingServiceDropEventsArgs args) => {
-            var droppedTracks = DragContext.Current as List<PlaylistTrackViewModel>;
-            if (droppedTracks != null && droppedTracks.Any())
-            {
-                Dispatcher.UIThread.Post(() => {
-                    foreach (var track in droppedTracks)
-                    {
-                        AddToQueue(track);
-                    }
-                });
-            }
-        };
-        */
     }
 }

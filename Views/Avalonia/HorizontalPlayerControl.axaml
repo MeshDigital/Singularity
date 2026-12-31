@@ -8,7 +8,7 @@
              mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="100"
              x:Class="Singularity.Views.Avalonia.HorizontalPlayerControl"
              x:DataType="vm:PlayerViewModel"
-             Background="#252526">
+             Background="{DynamicResource BrushBg2}">
 
     <!-- Column 2 (secondary actions) is content-sized, not a fixed 350 — its actual content
          (shuffle/repeat + volume + like/queue + cycle-visual + FULL VIEW + THEATER MODE) runs
@@ -18,7 +18,7 @@
         <Grid Grid.Column="0" ColumnDefinitions="Auto,*" VerticalAlignment="Center">
             <!-- Mini Album Art -->
             <Border Width="60" Height="60" 
-                    Background="#1E1E1E" 
+                    Background="{DynamicResource BrushBg1}" 
                     CornerRadius="6" 
                     ClipToBounds="True" 
                     BoxShadow="0 4 8 0 #40000000">
@@ -91,7 +91,7 @@
                             IsVisible="{Binding CurrentTrack, Converter={x:Static ObjectConverters.IsNotNull}}">
                     <Border Background="#3E3E3E" CornerRadius="3" Padding="4,1"
                             IsVisible="{Binding CurrentTrack.Bitrate, Converter={x:Static converters:NumericConverters.GreaterThan}, ConverterParameter=0}">
-                        <TextBlock Text="{Binding CurrentTrack.Bitrate, StringFormat='{}{0} KBPS'}" FontSize="9" Foreground="#4EC9B0" FontWeight="Bold"/>
+                        <TextBlock Text="{Binding CurrentTrack.Bitrate, StringFormat='{}{0} KBPS'}" FontSize="9" Foreground="{DynamicResource BrushAccent}" FontWeight="Bold"/>
                     </Border>
                     <Border Background="#3E3E3E" CornerRadius="3" Padding="4,1"
                             IsVisible="{Binding CurrentTrack.Format, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">

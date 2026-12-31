@@ -416,6 +416,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         _navigationService.RegisterPage("Karaoke", typeof(Avalonia.Karaoke.SongSelectPage));
         _navigationService.RegisterPage("Sing", typeof(Avalonia.Karaoke.SingPage));
         _navigationService.RegisterPage("MicSetup", typeof(Avalonia.Karaoke.MicSetupPage));
+        _navigationService.RegisterPage("Setup", typeof(Avalonia.Setup.SetupPage));
         _navigationService.RegisterPage("AddSongs", typeof(Avalonia.Karaoke.AddSongsPage));
         _navigationService.RegisterPage("ChartEditor", typeof(Avalonia.Karaoke.ChartEditorPage));
 
@@ -623,7 +624,36 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     public bool IsTopCommandBarVisible
     {
         get => _isTopCommandBarVisible;
-        set => SetProperty(ref _isTopCommandBarVisible, value);
+        set
+        {
+            if (SetProperty(ref _isTopCommandBarVisible, value)) OnPropertyChanged(nameof(ShowTopBar));
+        }
+    }
+
+    /// <summary>The top bar shows unless it was switched off (F11, zen mode) or someone is singing in this window.</summary>
+    public bool ShowTopBar => IsTopCommandBarVisible && !IsSinging;
+
+    private bool _isSinging;
+    private bool _menuWasMini;
+
+    /// <summary>
+    /// The stage has this window to itself: no menu, no top bar, no player. Not when the stage is on a projector:
+    /// then this window keeps its controls.
+    /// </summary>
+    public bool IsSinging
+    {
+        get => _isSinging;
+        private set
+        {
+            if (_isSinging == value) return;
+            if (value) _menuWasMini = IsNavigationMini;
+            SetProperty(ref _isSinging, value);
+            OnPropertyChanged(nameof(ShowTopBar));
+            OnPropertyChanged(nameof(ShowBottomPlayerDrawer));
+            if (IsZenMode) return;
+            IsNavigationCollapsed = value;
+            if (!value && _menuWasMini) IsNavigationMini = true;
+        }
     }
 
     /// <summary>Live perf overlay (F12) — MainWindow reacts to this to also toggle Avalonia's own
@@ -745,7 +775,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     /// it in the view. A single plain bool binding is the safer, provenly-working pattern already
     /// used everywhere else in this file.
     /// </summary>
-    public bool ShowBottomPlayerDrawer => IsPlayerAtBottomVisible && PlayerViewModel.IsPlayerVisible;
+    public bool ShowBottomPlayerDrawer => IsPlayerAtBottomVisible && PlayerViewModel.IsPlayerVisible && !IsSinging;
 
     // Phase 12.4: explicit nav-state flags for import/search overlays
     public bool IsAcquireOverlayActive => IsAcquireOverlayPage(CurrentPageType);
@@ -793,6 +823,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         if (typeof(Avalonia.ImportPage).IsAssignableFrom(pageType) || typeof(Avalonia.ImportPreviewPage).IsAssignableFrom(pageType)) return PageType.Import;
         if (typeof(Avalonia.NowPlayingPage).IsAssignableFrom(pageType)) return PageType.NowPlaying;
         if (typeof(Avalonia.SettingsPage).IsAssignableFrom(pageType)) return PageType.Settings;
+        if (typeof(Avalonia.Setup.SetupPage).IsAssignableFrom(pageType)) return PageType.Settings; // opened from there
         if (typeof(Avalonia.UsersPage).IsAssignableFrom(pageType)) return PageType.Users;
         if (typeof(Avalonia.Karaoke.SongSelectPage).IsAssignableFrom(pageType)) return PageType.Karaoke;
         if (typeof(Avalonia.Karaoke.ChartEditorPage).IsAssignableFrom(pageType)) return PageType.Karaoke; // opened from Sing
@@ -1057,7 +1088,8 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
             // reset IsNavigationCollapsed to false on every navigation, it would fight IsZenMode's
             // own IsNavigationCollapsed=true if a route change ever fired while zen/theater mode
             // was active. Only restore the default when zen mode isn't the one driving it.
-            if (!IsZenMode)
+            IsSinging = page is Avalonia.Karaoke.SingPage { DataContext: ViewModels.Karaoke.SingViewModel { IsOnProjector: false } };
+            if (!IsZenMode && !IsSinging)
             {
                 IsNavigationCollapsed = false;
             }

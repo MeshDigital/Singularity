@@ -6,12 +6,17 @@
 dotnet build Singularity.sln
 dotnet run --project Singularity.csproj
 dotnet test Tests/Singularity.Tests/Singularity.Tests.csproj
+dotnet test Tests/Singularity.HeadlessTests/Singularity.HeadlessTests.csproj
 ```
 
 The tests (about 1,100) run in a few seconds. They never touch the real library database: `SINGULARITY_DB_PATH`
 points each run at a temporary one. Karaoke tests use synthetic audio (generated "music", charts and vocals),
 temporary folders and fakes for the AI worker, LRCLIB, ffmpeg, yt-dlp and USDB, so they need neither a GPU nor the
 network.
+
+`Singularity.HeadlessTests` opens the real app without a screen: every page, song select by keyboard, the stage and the
+results, with made-up songs, a throwaway profile and no network. It runs on Windows and Linux. Set `SNAP_DIR` to a
+folder and it saves a photo of every page there, to look at a design change without clicking through the app.
 
 A running Singularity locks `bin\Debug`. To build or test while it runs, use another output folder
 (`dotnet test … -o <folder>`). In that case the few architecture tests that look for the source tree from the output
@@ -36,7 +41,7 @@ cd inference
 | `--players 1` / `--players 2` | One singer, or a second on player 1's microphone, for this run only |
 | `--edit "<song folder>"` | Opens the chart editor on a song Singularity made |
 | `--demo-singer` | The song's separated original vocals sing instead of the microphones: player 1 whole, player 2 dropping out for 2.5 s of every 7, so the scores differ. Try the stage, scoring and results without singing (no high scores are saved) |
-| `--players 2` | Adds a second singer on player 1's microphone, for this run |
+| `--demo-dancers 2` | Two pretend background dancers per singer, without a Kinect: they join and dance the routine, one well, one a little late, one roughly |
 | `--stage "x,y"` | Shows the stage on the display at that desktop position, for this run |
 | `--stage window` | Shows the stage in an ordinary window that doesn't take the focus (preview the projector on one screen) |
 | `--import "<link or list>"` | Opens Add songs and adds the link, as pasting it would |
@@ -57,6 +62,18 @@ Quote paths with spaces. In PowerShell, pass the whole argument string to `Start
 | `SINGULARITY_FFMPEG` | The ffmpeg the worker uses (the app passes its own) |
 | `SINGULARITY_WORKER_PRIORITY=below_normal` | Run the worker below normal priority (the app sets this) |
 
+## The look
+
+- `Themes/DesignTokens.axaml` holds every colour, size and font. Views use its brushes, never a colour of their own.
+  To change the accent, change `ColorAccent` (text, lines and icons on dark) and `ColorAccentFill` (behind white text).
+- `Themes/Icons.axaml` holds the icons, `Themes/Controls.axaml` the shared styles: `Button` primary, accent, quiet and
+  icon; `Border.panel`; `ListBox.segments`; and the text classes poster, page-title, lead and hint.
+- Player 1 is blue, player 2 red and player 3 green everywhere (`PlayerColours`), and gold is only for golden notes, records and the winner.
+- Titles, scores and lyrics use Barlow Condensed (`assets/fonts`, SIL Open Font License), everything else Inter.
+- `StageColours` holds the colours behind song select, the stage and the results: the song's, or the gradient the user
+  picked. `StageColours.Deep` keeps a band dark enough for white text.
+- Covers behind a page are blurred once, when they load (`CoverArt.Backdrop`), not on every frame.
+
 ## ChartBench
 
 `Tools/ChartBench` measures AI charts against human ones. It runs songs from an UltraStar collection through LRCLIB
@@ -76,8 +93,10 @@ It reports per song and as medians:
 
 Stems are cached in the output folder, so a re-run after a pipeline change only redoes the cheap stages. With
 `--recheck` it doesn't run the worker at all: it compares the charts it made before, as they are and after the
-import's corrections from the singer's pitch (`ChartNoteCheck`, `ChartMelody`), to try changes to those in minutes. The
-collection is only read; the output folder must be outside it.
+import's corrections from the singer's pitch (`ChartNoteCheck`, `ChartMelody`), to try changes to those in minutes. With
+`--rebuild` it makes the charts again from the worker's saved output (`analysis.json`) with other chart-builder settings
+(`--grid <minimum grid BPM>`, several at once), also without the worker. `--cached` runs only songs whose stems are
+already in the output folder. The collection is only read; the output folder must be outside it.
 
 `--rebuild` makes the charts again from each song's saved `analysis.json`, also without the worker, for every
 combination of `--grid <minimum grid BPM>` and `--shift <ms, negative = earlier>` (both can be repeated). The first

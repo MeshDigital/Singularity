@@ -52,6 +52,7 @@ public sealed class KaraokeSettingsViewModel : ReactiveObject
         foreach (var folder in ConfiguredFolders()) SongFolders.Add(folder);
         RemoveFolderCommand = new RelayCommand<string>(RemoveFolder);
         SaveUsdbCommand = new RelayCommand(SaveUsdb, () => UsdbUser.Trim().Length > 0 && UsdbPassword.Length > 0);
+        OpenSetupCommand = new RelayCommand(() => _navigation.NavigateTo(Setup.SetupViewModel.Page));
         OpenMicrophoneCommand = new RelayCommand(() => _navigation.NavigateTo("MicSetup"));
         var saved = UsdbCredentials.Load();
         _usdbUser = saved?.User ?? "";
@@ -137,6 +138,9 @@ public sealed class KaraokeSettingsViewModel : ReactiveObject
         }
     }
 
+    /// <summary>Guests may ask for songs the collection doesn't have; they are downloaded and made by themselves.</summary>
+    public bool PhoneRequests { get => _config.KaraokePhoneRequests; set => Set(v => _config.KaraokePhoneRequests = v, value); }
+
     public string? PhoneUrl => _phones?.Url;
     public Avalonia.Media.Imaging.Bitmap? PhoneQr => _phones?.Url is { } url ? Services.Karaoke.Party.PhoneQr.Render(url, 6) : null;
     public bool HasPhoneQr => _phones?.Url is not null;
@@ -189,11 +193,14 @@ public sealed class KaraokeSettingsViewModel : ReactiveObject
 
     public string[] VocalsOptions { get; } = { "Off", "Guide", "Full" };
 
+    public string[] MicMonitorOptions { get; } = Enum.GetNames<Singularity.Karaoke.Audio.MicMonitorLevel>();
+
     public string[] Difficulties { get; } = { "Easy", "Medium", "Hard" };
 
     /// <summary>Names on the high scores.</summary>
     public string Player1Name { get => _config.KaraokePlayer1Name; set => Set(v => _config.KaraokePlayer1Name = string.IsNullOrWhiteSpace(v) ? "Player 1" : v.Trim(), value); }
     public string Player2Name { get => _config.KaraokePlayer2Name; set => Set(v => _config.KaraokePlayer2Name = string.IsNullOrWhiteSpace(v) ? "Player 2" : v.Trim(), value); }
+    public string Player3Name { get => _config.KaraokePlayer3Name; set => Set(v => _config.KaraokePlayer3Name = string.IsNullOrWhiteSpace(v) ? "Player 3" : v.Trim(), value); }
 
     /// <summary>How close singing must be to count (also on the Sing page).</summary>
     public string Difficulty
@@ -213,6 +220,17 @@ public sealed class KaraokeSettingsViewModel : ReactiveObject
         set => Set(v => _config.KaraokeVocals = v, value ?? "Off");
     }
 
+    /// <summary>The microphones through the speakers, over the song (also M on the Sing page).</summary>
+    public string MicMonitor
+    {
+        get => _sing.MicMonitor.ToString();
+        set
+        {
+            if (Enum.TryParse<Singularity.Karaoke.Audio.MicMonitorLevel>(value, out var level)) _sing.MicMonitor = level;
+            this.RaisePropertyChanged();
+        }
+    }
+
     public double TextScale
     {
         get => _sing.TextScale;
@@ -226,54 +244,29 @@ public sealed class KaraokeSettingsViewModel : ReactiveObject
 
     public string TextScaleText => $"{TextScale:P0}";
 
+    public StageColours Colours => _sing.Colours;
+
     public ICommand OpenMicrophoneCommand { get; }
 
     // ── System ─────────────────────────────────────────────────────────────
 
-    public string AiStatus => InferenceWorkerOptions.Discover() is not null
+    private static bool AiMissesGraphicsCard => InferenceWorkerOptions.Discover() is { MissesTheGraphicsCard: true };
+
+    public string AiStatus => AiMissesGraphicsCard
+        ? "Installed without graphics card support, so each song takes minutes longer. Open the setup to use your NVIDIA card."
+        : InferenceWorkerOptions.Discover() is not null
         ? "Installed: makes charts and removes vocals"
-        : "Not found: no AI charts or vocal removal. Set up inference/ (see its README), then choose its folder.";
+        : "Not installed: no AI charts or vocal removal";
 
-    public bool AiInstalled => InferenceWorkerOptions.Discover() is not null;
+    public bool AiInstalled => InferenceWorkerOptions.Discover() is { MissesTheGraphicsCard: false };
 
-    /// <summary>inference\setup.ps1 next to the app (installed) or up the folder tree (a source checkout); null when missing.</summary>
-    public static string? SetupScript
+    /// <summary>Everything the PC has and lacks, with installs.</summary>
+    public ICommand OpenSetupCommand { get; }
+
+    /// <summary>The page is opened: something may have been installed since.</summary>
+    public void Recheck()
     {
-        get
-        {
-            for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-            {
-                var script = Path.Combine(dir.FullName, "inference", "setup.ps1");
-                if (File.Exists(script)) return script;
-            }
-            return null;
-        }
-    }
-
-    public bool CanSetUpAi => !AiInstalled && SetupScript is not null;
-
-    /// <summary>Runs the worker setup in its own console window: it downloads several GB and shows its progress.</summary>
-    public void SetUpAi()
-    {
-        if (SetupScript is not { } script) return;
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe")
-        {
-            ArgumentList = { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script },
-            UseShellExecute = true,
-            WorkingDirectory = Path.GetDirectoryName(script)!,
-        });
-        AiSetupStarted = true;
-        this.RaisePropertyChanged(nameof(AiSetupStarted));
-    }
-
-    /// <summary>The setup window was opened; "Check again" looks for the worker once it's done.</summary>
-    public bool AiSetupStarted { get; private set; }
-
-    public void RecheckAi()
-    {
-        this.RaisePropertyChanged(nameof(AiStatus));
-        this.RaisePropertyChanged(nameof(AiInstalled));
-        this.RaisePropertyChanged(nameof(CanSetUpAi));
+        foreach (var name in new[] { nameof(AiStatus), nameof(AiInstalled), nameof(VideoToolStatus), nameof(VideoToolInstalled) }) this.RaisePropertyChanged(name);
     }
 
     /// <summary>Points Singularity at an AI worker folder (one holding .venv); false when there's no worker in it.</summary>

@@ -9,7 +9,7 @@
              mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="700"
              x:Class="Singularity.Views.Avalonia.Controls.LibraryPlaylistTrackSurface"
              x:DataType="vm:Library.TrackListViewModel"
-             Background="#1E1E1E">
+             Background="{DynamicResource BrushBg1}">
 
     <UserControl.Resources>
         <converters:NumericIsZeroConverter x:Key="NumericIsZeroConverter"/>
@@ -30,12 +30,12 @@
             <Setter Property="BorderBrush" Value="#3B6FA1"/>
         </Style>
         <Style Selector="Border.track-row.focused">
-            <Setter Property="BorderBrush" Value="#4EC9B0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="6"/>
         </Style>
         <Style Selector="Grid:focus-within Border.track-row.selected">
-            <Setter Property="BorderBrush" Value="#4EC9B0"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="6"/>
         </Style>
@@ -50,13 +50,13 @@
              config gate (default off), so real click-to-sort is left for when it graduates out of that gate. -->
         <Border Grid.Row="0" Background="#1A1A1D" BorderBrush="#3E3E3E" BorderThickness="0,0,0,1" Padding="16,8">
             <Grid ColumnDefinitions="Auto,Auto,160,*,90,120,110,120,80,84">
-                <TextBlock Grid.Column="2" Text="ARTIST" Margin="0,0,10,0" FontSize="10" FontWeight="SemiBold" Foreground="#666" LetterSpacing="0.5"/>
-                <TextBlock Grid.Column="3" Text="TITLE" Margin="0,0,10,0" FontSize="10" FontWeight="SemiBold" Foreground="#666" LetterSpacing="0.5"/>
-                <TextBlock Grid.Column="4" Text="ENERGY" Margin="0,0,10,0" FontSize="10" FontWeight="SemiBold" Foreground="#666" LetterSpacing="0.5"/>
-                <TextBlock Grid.Column="5" Text="BPM / KEY" Margin="0,0,10,0" FontSize="10" FontWeight="SemiBold" Foreground="#666" LetterSpacing="0.5"/>
-                <TextBlock Grid.Column="6" Text="FORMAT" Margin="0,0,10,0" FontSize="10" FontWeight="SemiBold" Foreground="#666" LetterSpacing="0.5"/>
-                <TextBlock Grid.Column="7" Text="INTEGRITY" Margin="0,0,10,0" FontSize="10" FontWeight="SemiBold" Foreground="#666" LetterSpacing="0.5"/>
-                <TextBlock Grid.Column="8" Text="{Binding FilteredTracks.Count, StringFormat='{}{0} TRACKS'}" HorizontalAlignment="Right" FontSize="10" FontWeight="SemiBold" Foreground="#666" LetterSpacing="0.5"/>
+                <TextBlock Grid.Column="2" Text="ARTIST" Margin="0,0,10,0" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushText2}" LetterSpacing="0.5"/>
+                <TextBlock Grid.Column="3" Text="TITLE" Margin="0,0,10,0" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushText2}" LetterSpacing="0.5"/>
+                <TextBlock Grid.Column="4" Text="ENERGY" Margin="0,0,10,0" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushText2}" LetterSpacing="0.5"/>
+                <TextBlock Grid.Column="5" Text="BPM / KEY" Margin="0,0,10,0" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushText2}" LetterSpacing="0.5"/>
+                <TextBlock Grid.Column="6" Text="FORMAT" Margin="0,0,10,0" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushText2}" LetterSpacing="0.5"/>
+                <TextBlock Grid.Column="7" Text="INTEGRITY" Margin="0,0,10,0" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushText2}" LetterSpacing="0.5"/>
+                <TextBlock Grid.Column="8" Text="{Binding FilteredTracks.Count, StringFormat='{}{0} TRACKS'}" HorizontalAlignment="Right" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource BrushText2}" LetterSpacing="0.5"/>
             </Grid>
         </Border>
 
@@ -67,7 +67,7 @@
                     VerticalAlignment="Center"
                     Spacing="8"
                     IsVisible="{Binding FilteredTracks.Count, Converter={StaticResource NumericIsZeroConverter}}">
-            <TextBlock Text="No tracks match the current filters." FontSize="13" Foreground="#666" HorizontalAlignment="Center"/>
+            <TextBlock Text="No tracks match the current filters." FontSize="13" Foreground="{DynamicResource BrushText2}" HorizontalAlignment="Center"/>
         </StackPanel>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -126,8 +126,8 @@
 
                                     <controls:SparklineControl Grid.Column="4"
                                                                Points="{Binding EnergyCurvePoints}"
-                                                               LineBrush="#4EC9B0"
-                                                               FillBrush="#224EC9B0"
+                                                               LineBrush="#FF5C97"
+                                                               FillBrush="#22FF5C97"
                                                                LineThickness="1.2"
                                                                Height="22"
                                                                Margin="0,0,10,0"
@@ -158,8 +158,8 @@
                                             VerticalAlignment="Center"
                                             Margin="0,0,10,0">
                                         <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <TextBlock Text="{Binding Format}" FontSize="9" FontWeight="Bold" Foreground="#00BFFF" Opacity="0.8"/>
-                                            <TextBlock Text="{Binding Bitrate, StringFormat='{}{0}k'}" FontSize="9" Foreground="#00BFFF"/>
+                                            <TextBlock Text="{Binding Format}" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Opacity="0.8"/>
+                                            <TextBlock Text="{Binding BitrateFormatted}" FontSize="9" Foreground="{DynamicResource BrushAccent}"/>
                                         </StackPanel>
                                     </Border>
 
@@ -181,7 +181,7 @@
                                                Text="{Binding DurationDisplay}"
                                                VerticalAlignment="Center"
                                                HorizontalAlignment="Right"
-                                               Foreground="#A0A0A0"
+                                               Foreground="{DynamicResource BrushText1}"
                                                FontSize="10"/>
 
                                     <StackPanel Grid.Column="9" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="10,0,0,0">

@@ -61,10 +61,17 @@ try {
     Step "pip"
     Run $python @("-m", "pip", "install", "--upgrade", "pip")
 
-    $gpu = (Get-Command nvidia-smi -ErrorAction SilentlyContinue) -and -not $Cpu
+    # nvidia-smi can be missing from the PATH, and the driver's own DLL is there even while a laptop has the card switched off.
+    $gpu = ((Get-Command nvidia-smi -ErrorAction SilentlyContinue) -or (Test-Path "$env:SystemRoot\System32\nvcuda.dll")) -and -not $Cpu
     Step ("PyTorch (" + $(if ($gpu) { "CUDA 12.8, for the NVIDIA GPU" } else { "CPU only: separation and alignment will be slow" }) + ")")
     $index = if ($gpu) { "https://download.pytorch.org/whl/cu128" } else { "https://download.pytorch.org/whl/cpu" }
-    Run $python @("-m", "pip", "install", "torch>=2.7", "torchaudio>=2.7,<2.9", "--index-url", $index)
+    # pip counts a processor-only PyTorch as good enough and would leave it there, so that one is replaced.
+    $replace = @()
+    if ($gpu -and (Get-ChildItem (Join-Path $venv "Lib\site-packages") -Directory -Filter "torch*+cpu.dist-info" -ErrorAction SilentlyContinue)) {
+        Write-Host "PyTorch is installed for the processor only; replacing it with the one for the NVIDIA GPU."
+        $replace = @("--force-reinstall", "--no-deps")
+    }
+    Run $python (@("-m", "pip", "install", "torch>=2.7,<2.9", "torchaudio>=2.7,<2.9", "--index-url", $index) + $replace)
 
     Step "The worker and its model stages"
     Run $python @("-m", "pip", "install", "$here[ml]")

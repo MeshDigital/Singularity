@@ -10,6 +10,12 @@ public partial class KaraokeSettingsView : UserControl
 {
     public KaraokeSettingsView() => InitializeComponent();
 
+    protected override void OnAttachedToVisualTree(global::Avalonia.VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        (DataContext as KaraokeSettingsViewModel)?.Recheck();
+    }
+
     private async void OnAddSongFolder(object? sender, RoutedEventArgs e)
     {
         if (DataContext is KaraokeSettingsViewModel vm && await PickFolderAsync("Add a folder with UltraStar songs") is { } folder)
@@ -21,10 +27,6 @@ public partial class KaraokeSettingsView : UserControl
         if (DataContext is KaraokeSettingsViewModel vm && await PickFolderAsync("Where new songs are made") is { } folder)
             vm.IngestFolder = folder;
     }
-
-    private void OnSetUpAi(object? sender, RoutedEventArgs e) => (DataContext as KaraokeSettingsViewModel)?.SetUpAi();
-
-    private void OnRecheckAi(object? sender, RoutedEventArgs e) => (DataContext as KaraokeSettingsViewModel)?.RecheckAi();
 
     private async void OnChooseInferenceFolder(object? sender, RoutedEventArgs e)
     {

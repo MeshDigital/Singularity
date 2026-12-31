@@ -66,32 +66,55 @@ public sealed class IngestQueueTests : IDisposable
     }
 
     [Fact]
-    public async Task Hold_StopsTheSongBeingBuilt_AndReleaseStartsItOver()
+    public async Task Hold_LetsTheSongBeingBuiltFinish_AndStartsNoNewOne()
     {
         var started = new TaskCompletionSource();
+        var finish = new TaskCompletionSource();
         _analyzer.Gate = async ct =>
         {
             started.TrySetResult();
-            await Task.Delay(Timeout.Infinite, ct);
+            await finish.Task.WaitAsync(ct);
         };
         _queue.Enqueue("a", Source("One"));
         _queue.Enqueue("b", Source("Two"));
         await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
-        _queue.Hold();
-        await WaitFor(() => Item("a").State == IngestState.InQueue);
+        _queue.Hold(); // a song starts
+        _analyzer.Gate = null;
+        finish.SetResult();
+        await WaitFor(() => Item("a").State == IngestState.Ready); // not stopped: it finishes
         await Task.Delay(100);
         Assert.Equal(1, _analyzer.Runs); // nothing new starts while held
         Assert.Equal(IngestState.InQueue, Item("b").State);
 
-        _analyzer.Gate = null;
         _queue.Release();
         await _queue.WhenIdleAsync();
 
-        Assert.Equal(IngestState.Ready, Item("a").State);
         Assert.Equal(IngestState.Ready, Item("b").State);
-        Assert.Equal(3, _analyzer.Runs);
+        Assert.Equal(2, _analyzer.Runs); // nothing was built twice
         Assert.Equal(new[] { "One", "Two" }, _ready.Select(f => Path.GetFileName(f)!.Replace("Artist - ", "")));
+    }
+
+    [Fact]
+    public async Task PausedSongs_WaitUntilResumed_WhileNewOnesAreBuilt()
+    {
+        _queue.Pause(new[] { "a", "b" });
+        _queue.Enqueue("a", Source("One"));
+        _queue.Enqueue("b", Source("Two"));
+        _queue.Enqueue("c", Source("New"));
+        await _queue.WhenIdleAsync();
+        Assert.Equal(IngestState.Ready, Item("c").State);
+        Assert.Equal(1, _analyzer.Runs);
+        Assert.True(Item("a").IsPaused);
+
+        Assert.Equal(new[] { "b" }, _queue.Resume("b"));
+        await _queue.WhenIdleAsync();
+        Assert.Equal((IngestState.InQueue, IngestState.Ready), (Item("a").State, Item("b").State));
+
+        _queue.Resume();
+        await _queue.WhenIdleAsync();
+        Assert.Equal(IngestState.Ready, Item("a").State);
+        Assert.False(Item("a").IsPaused);
     }
 
     private static async Task WaitFor(Func<bool> condition)

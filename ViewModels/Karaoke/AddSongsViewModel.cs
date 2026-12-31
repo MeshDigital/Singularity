@@ -51,6 +51,7 @@ public sealed class IngestRowViewModel : ReactiveObject
 
     internal static string StateTextFor(IngestItem item) => item.State switch
     {
+        IngestState.Waiting or IngestState.InQueue when item.IsPaused => "Paused",
         IngestState.Waiting => "Queued",
         IngestState.Searching => "Searching Soulseek",
         IngestState.Downloading => "Downloading audio",
@@ -120,6 +121,7 @@ public sealed class AddSongsViewModel : ReactiveObject
         RefreshWatched();
         _config = config;
         _configManager = configManager;
+        ResumePausedCommand = new RelayCommand(() => _ingest.ResumePaused());
         CatchUpCommand = new AsyncRelayCommand(CatchUpAsync, () => !_isCatchingUp);
         _ingest = ingest;
         _logger = logger;
@@ -234,6 +236,16 @@ public sealed class AddSongsViewModel : ReactiveObject
 
     public string HeldText => _ingest.Queue.IsHeld ? "Paused while someone sings." : "";
 
+    /// <summary>A long list left from last time waits until this is pressed.</summary>
+    public ICommand ResumePausedCommand { get; }
+
+    private int _paused;
+
+    public bool HasPaused => _paused > 0;
+
+    public string PausedText => (_paused == 1 ? "1 unfinished song from last time is paused." : $"{_paused} unfinished songs from last time are paused, because making them can keep the graphics card busy for hours.")
+        + " New songs are made as usual.";
+
     private async Task ImportAsync()
     {
         IsImporting = true;
@@ -297,7 +309,8 @@ public sealed class AddSongsViewModel : ReactiveObject
 
     private void Refresh()
     {
-        foreach (var item in _ingest.Queue.Items)
+        var items = _ingest.Queue.Items;
+        foreach (var item in items)
         {
             var row = Rows.FirstOrDefault(r => r.Key == item.Key);
             if (row is null)
@@ -307,6 +320,9 @@ public sealed class AddSongsViewModel : ReactiveObject
             }
             row.Update(item);
         }
+        _paused = items.Count(i => i.IsPaused && i.State is not (IngestState.Ready or IngestState.Failed));
+        this.RaisePropertyChanged(nameof(HasPaused));
+        this.RaisePropertyChanged(nameof(PausedText));
         this.RaisePropertyChanged(nameof(HasRows));
         this.RaisePropertyChanged(nameof(HeldText));
     }

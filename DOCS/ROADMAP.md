@@ -19,8 +19,8 @@ other players can open the songs it makes.
 | 2 | Ingestion | Spotify link or list → ORBIT's Soulseek search and download → USDB community chart fitted to the recording, or AI chart → music video synced by sound → song package with quality grade, built in staging and published in one step | Done, and run live. Not done: fingerprint check (fpcalc + AcoustID) |
 | 3 | Sing core | One audio clock, video drawn inside the scene, microphone capture and pitch per player, note lane, lyrics, UltraStar scoring, duets, the sing screen's look | Done |
 | 4 | UltraStar parity | The checklist below | In progress |
-| 5 | Second screen | A projector or TV as the stage, with song select for the room between songs | Done. The phone companion (mic over Wi-Fi, remote control) is not started; its protocol and clock sync exist |
-| 6 | Editor | Correction editor (piano roll, BPM/GAP tapping, golden/freestyle marking) for songs that need checking | Not started |
+| 5 | Second screen | A projector or TV as the stage, with song select for the room between songs | Done, with a party queue that guests fill from their phones' browser (not yet tried on a real phone over Wi-Fi). Singing into a phone (mic over Wi-Fi) is not started; its protocol and clock sync exist |
+| 6 | Editor | Correction editor (piano roll, BPM/GAP tapping, golden/freestyle marking) for songs that need checking | In progress. Works: each line drawn with the original singer's pitch, moving the chart or a line, changing pitches, fitting to the singer, undo. Not done: duets' second voice, moving or resizing single notes, lyrics, BPM/GAP tapping, golden/freestyle marking |
 
 ## UltraStar parity checklist
 
@@ -36,6 +36,9 @@ Sources: UltraStar Deluxe and UltraStar Play.
 - [ ] Group by edition, genre, folder
 - [ ] Playlists (reuse ORBIT playlists)
 - [x] Jukebox mode (play with lyrics, no singing; random next song, N skips)
+- [x] Three singers: a mic row per player (device, channel, live meter, two-mic adapter button); singers of one part share a lane, one coloured stripe each
+- [x] Microphones through the speakers over the song (Off/Low/Mid/Loud; M while singing)
+- [x] Party (90 s) mode: sing ~90 s of each random song, starting 5 s before the lyrics, finishing the line in progress; N skips
 
 **Singing**
 - [ ] 1–6 players: 2 work (two microphones, or a two-mic adapter split left and right)
@@ -81,11 +84,12 @@ Done after 0.1.0-alpha:
   `%LOCALAPPDATA%\Singularity\inference` (venv, CUDA torch, models), so installed copies get AI charts.
 - [x] **Per-song chart choice**: right-click a song card for "Make an AI chart" or "Look for a community chart".
 - [x] **Results screen and top bar** in the new stage look.
+- [x] The best score on the projector's version badge.
 
 Still open:
 
-- [x] The best score on the projector's version badge.
-- [ ] **Licence file** (needs the owner's choice), and later a code-signing certificate so SmartScreen doesn't warn.
+- [x] **Licence file**: GPL-3.0.
+- [ ] A code-signing certificate, so SmartScreen doesn't warn.
 
 ### Integrations (days each)
 
@@ -114,6 +118,14 @@ Still open:
 - [x] Check charts against the singer: AI charts' steadily-wrong notes corrected at import, "lines may be off" and
   "chart doesn't match the recording" in song select and on the Sing page.
 
+### Background dancers (Singularity 2.0)
+
+- [x] 1-3 dancers per singer seen by a Kinect V2, a routine made for any song, up to 1,000 extra points for the singer.
+- [x] Kinect check on the Microphone page; singers recognised by the microphone at their mouth.
+- [ ] Tune the strictness and the singer recognition with real people (so far only tested with simulated ones).
+- [x] Costumed dancers left and right over the video, behind the notes or in a panel; gold moves.
+- [x] Record your own routine for a song in front of the Kinect.
+
 ### Larger work
 
 - **Better AI charts**, measured with ChartBench: recall is about 70% at 100 ms and pitch within a semitone about 85%.
@@ -123,9 +135,6 @@ Still open:
 - **Party modes**: teams, rounds, duel, blind, until-5000.
 
 ### Known issues
-
-- When a download is slow, the download center starts the same file from a second peer as a backup; both can write to
-  the same `.part` file for a moment ("being used by another process" in the log). The file finishes correctly.
 
 - The default song folder `D:\KARAOKE\songs` is a fixed guess; other machines choose theirs in Settings.
 - Songs queued from "Make karaoke songs from my downloads" before 0.1.0-alpha weren't saved; click it again once.

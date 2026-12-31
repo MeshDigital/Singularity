@@ -22,13 +22,16 @@ Singularity.Karaoke        the game core, no UI
   ├─ Scoring/              UltraStar scoring, difficulty, line ratings
   ├─ Library/              song scanner, version grouping (SongClusters), medley finder
   ├─ Display/              note lane layout, lyrics timeline
-  └─ Sync/                 video sync, chart sync
+  ├─ Editing/              the chart editor's operations
+  ├─ Party/                the party queue
+  └─ Sync/                 video sync, chart sync, chart checks against the singer
 
 Singularity (app)          Avalonia UI + ORBIT's services
   ├─ Services/Karaoke/     audio engine, microphones, stems, stage window, library, worker
   │   ├─ Ingest/           the song pipeline (queue, packager, adapters, ORBIT glue)
+  │   ├─ Party/            the phones' web server, page and QR code
   │   └─ Usdb/             USDB client and community charts
-  ├─ ViewModels/Karaoke/   song select, sing, add songs, downloads, settings, projector browse
+  ├─ ViewModels/Karaoke/   song select, sing, chart editor, add songs, downloads, settings, projector browse
   └─ Views/Avalonia/Karaoke/
 
 inference/                 Python AI worker: Demucs, faster-whisper, MMS forced aligner, SwiftF0, librosa
@@ -107,6 +110,13 @@ placed chart that sat 3.6 s late (6% on its notes, 36% once moved).
 - Live, Mr. Brightside's USDB chart landed 36 ms from where the AI, working independently from the same file, put the
   first syllable.
 
+## Setup
+
+`Services/Setup` holds the first-start page's work: `SetupFacts` reads what the PC has, `SetupCheckup` turns that into the
+page's lines, and `AiInstaller`, `MediaTools` and `KinectInstaller` install what is missing. Tools go to
+`%LOCALAPPDATA%\Singularity\tools`. A worker that is being installed holds a `singularity-unfinished` file in `.venv` and
+isn't used until that is gone. `.github/workflows/setup.yml` runs these installs for real on Windows when they change.
+
 ## AI worker
 
 `inference/` is a Python 3.11 process that the app talks to over newline-delimited JSON on stdin and stdout
@@ -170,9 +180,9 @@ accuracy against the human chart is 0.77 for A, 0.70 for B and 0.61 for "needs c
   120 ms late, 0 from 400 ms. A line's bonus keeps `1 - 0.25 x (1 - timing)` of its share; note points don't change.
   On the singers' own vocals timing is 97-100%; 150 ms late costs about 20-30 points.
 - **Chart note check.** `ChartNoteCheck` compares each note with the singer's median pitch over it: agreeing within
-  half a semitone, steadily elsewhere (corrected in AI charts at import), lines where most notes disagree, and a
-  mismatch below 40% agreement. The result is `metadata.json`'s `check`; song select shows it, and the Sing page runs
-  it again from the reference curve for every song with separated vocals.
+  half a semitone, steadily elsewhere (AI charts are corrected at import by `ChartMelody`, below), lines where
+  most notes disagree, and a mismatch below 40% agreement. The result is `metadata.json`'s `check`; song select
+  shows it, and the Sing page runs it again from the reference curve for every song with separated vocals.
 - **Note lane.** `NoteLaneLayout` keeps one pitch scale per song (its widest line plus a margin) and gives each line
   a centre the stage glides to. The singer's pitch is folded to the octave of the note being sung and steadied by
   `PitchSmoother` (3-reading median, EMA) for display only.
@@ -181,6 +191,10 @@ accuracy against the human chart is 0.77 for A, 0.70 for B and 0.61 for "needs c
   (no URL reservations or admin rights): only while switched on, only to private/loopback addresses, and every API
   call needs the key from the QR code (new per start; constant-time compare; 4 KB bodies). The page puts song text in
   with `textContent` only.
+- **Song requests.** `SongRequests` (Singularity.Karaoke) holds what guests asked for (3 open per phone or name, 20 in
+  all, kept a day in `song-requests.json`). `SongRequestService` hands each to `KaraokeIngestService.RequestAsync` and
+  follows it in the `IngestQueue`; a request is ready for the phone once the song is in the scanned list. A phone knows
+  its own requests by a random id it makes. The page polls: system notifications need https.
 - **AI chart notes from the singer.** At import an AI chart's notes are set by `ChartMelody`: the median of the
   singer's pitch over the middle 60% of each note, in the note's octave; a reading between two semitones (over 0.35
   from the nearer) takes the in-key one, the key estimated from the notes (Krumhansl-Kessler). ChartBench, 89 songs:
@@ -199,6 +213,33 @@ accuracy against the human chart is 0.77 for A, 0.70 for B and 0.61 for "needs c
 - **Stems.** `StemStore` caches stems for the user's own songs, and `StemBatchQueue` separates a whole collection in
   the background (held while singing, resumable, keeps the PC awake). `SingAudioEngine` mixes instrumental and
   vocals at the chosen level.
+- **Background dancers.** `Singularity.Karaoke/Dance` is the game (no device code), `Services/Karaoke/Dance` the
+  sensor and the glue, `Views/Avalonia/Karaoke/Dance` what is on screen. The sing screen only calls
+  `DancerService.Begin`, `Frame`, `BonusOf` and `End`.
+  - *Sensor.* `KinectBodySource` calls the installed Kinect runtime (`Kinect20.dll`) through COM interfaces declared in
+    that file: nothing of Microsoft's is shipped or needed to build. Joints only, no pictures. It runs while a song with
+    dancers plays (or the menu is open) and for 90 s after. Waking it took 7.5 s; then 29.5 frames a second.
+  - *Who dances.* `DancerLineup`: a place is taken by holding both hands up for 0.8 s, so singers in view are never
+    mistaken for dancers. A lost dancer keeps the place for 4 s and is recognised by where they stood.
+  - *Singers.* `SingerSpotter`: one hand still (within 10 cm) near the mouth for 1.5 s at either side, 2.5 s in the
+    middle, or 4 s for someone who has a dancer's place. The role stays, also when the sensor gives the person a new
+    number; a click in `PeopleView` or four seconds with both hands up corrects it.
+  - *Kinect check.* `KinectHardware` reads the runtime's version, the device list and the port's speed from Windows
+    (no administrator needed), `KinectCheckup` turns that and the live sensor into advice, `KinectPanel` shows it.
+  - *Moves.* `BeatTracker` finds the beats in the instrumental (tempo from onset autocorrelation at 85-170 a minute, beats
+    by dynamic programming), because a chart's #BPM is only a note grid. `DanceRoutine` lays eight-count moves of
+    `DanceMoves` on them: seeded by artist and title, the same words get the same move, livelier where the music is
+    fuller, a chorus keeps up to two moves for itself. `WordGestures` replaces the arms of a pose where a word that can
+    be shown is sung (two per eight counts at most). The moves are Singularity's own; none come from a dance game.
+  - *Recorded dances.* `DanceRecorder` turns one person's joints into poses seen from the front; `DanceRoutine.With` plays
+    them back as they were danced and judges the pose on every second beat. The AIST++ dance motions were considered
+    and left out: AIST's terms ask for a commercial agreement when their output goes into a product.
+  - *On screen.* `DancerArt` draws the characters as shapes from a pose, so there are no image files and any pose works.
+    `DancePanel` lies over `SingStage` and sets its `SideRoom` (sides), `Behind` (between video and notes) or margin (panel).
+  - *Scoring.* `DancerScorer` compares limb directions (independent of height and distance): full within 25 degrees, none
+    from 75; half for the best moment within 250 ms, half for being there on the beat; multiplied by how much of the
+    movement was really made. `DanceSession` turns it into at most 1,000 points per singer. The thresholds were set with
+    simulated bodies, not yet with real dancers.
 - **Projector.** `StageScreenService` opens a borderless full-screen window on the chosen display, identified by its
   desktop position. Between songs it shows `StageBrowseView`; while singing, the stage.
 
