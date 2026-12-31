@@ -57,18 +57,24 @@ internal static class DemoSongs
         var t = new StringBuilder();
         t.AppendLine($"#TITLE:{title}").AppendLine($"#ARTIST:{artist}").AppendLine($"#YEAR:{year}").AppendLine($"#LANGUAGE:{language}")
             .AppendLine("#MP3:song.wav").AppendLine("#COVER:cover.jpg").AppendLine("#BPM:240").AppendLine("#GAP:0");
-        (string Text, int Length, int Pitch, char Type)[] line =
+        (int Length, int Pitch, char Type)[] line = { (3, 4, ':'), (3, 6, ':'), (6, 9, ':'), (5, 8, ':'), (3, 6, ':'), (3, 4, ':'), (8, 6, ':'), (16, 11, '*') };
+        // Made-up words, a syllable per note; a trailing space ends a word.
+        string[][] words =
         {
-            ("We ", 3, 4, ':'), ("were ", 3, 6, ':'), ("danc", 6, 9, ':'), ("ing ", 5, 8, ':'), ("in ", 3, 6, ':'),
-            ("the ", 3, 4, ':'), ("red ", 8, 6, ':'), ("light", 16, 11, '*'),
+            new[] { "We ", "were ", "danc", "ing ", "in ", "the ", "red ", "light" },
+            new[] { "All ", "the ", "win", "dows ", "turned ", "to ", "gold ", "now" },
+            new[] { "Hear ", "the ", "roof", "tops ", "sing ", "it ", "back, ", "love" },
+            new[] { "We ", "were ", "danc", "ing ", "in ", "the ", "red ", "light" },
+            new[] { "Not ", "a ", "tax", "i ", "left ", "to ", "take ", "home" },
+            new[] { "So ", "we're ", "stay", "ing ", "for ", "the ", "sun", "rise" },
         };
         int beat = 0;
-        for (int l = 0; l < 6; l++)
+        foreach (var text in words)
         {
-            foreach (var n in line)
+            for (int n = 0; n < line.Length; n++)
             {
-                t.AppendLine($"{n.Type} {beat} {n.Length} {n.Pitch} {n.Text}");
-                beat += n.Length + 1;
+                t.AppendLine($"{line[n].Type} {beat} {line[n].Length} {line[n].Pitch} {text[n]}");
+                beat += line[n].Length + 1;
             }
             t.AppendLine($"- {beat}");
             beat += 4;

@@ -74,6 +74,15 @@ Quote paths with spaces. In PowerShell, pass the whole argument string to `Start
   picked. `StageColours.Deep` keeps a band dark enough for white text.
 - Covers behind a page are blurred once, when they load (`CoverArt.Backdrop`), not on every frame.
 
+## The website
+
+`site/` is https://meshdigital.github.io/Singularity/: plain HTML, CSS and one script, no build step. A push to master
+that changes it publishes it (`.github/workflows/site.yml`). Its films and pictures are drawn by the app itself, with
+made-up songs (`Tests/Singularity.HeadlessTests/SiteMediaTests.cs`); after a change to the look, run
+`site/update-media.sh` to make them again. `media/phone.jpg` is a copy of `DOCS/images/phone.jpg`. The download buttons
+find the newest installer (2.0 or later) by themselves. The list under "It is an early alpha" is written by hand: take
+an item off once it has been tried for real.
+
 ## ChartBench
 
 `Tools/ChartBench` measures AI charts against human ones. It runs songs from an UltraStar collection through LRCLIB
