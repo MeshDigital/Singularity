@@ -58,7 +58,11 @@ jobs:
         run: ./Tools/release-alpha.ps1
 
       - name: Get the previous release
-        run: gh release download v0.2.2-alpha --pattern 'Singularity-Setup-*.exe' --dir previous
+        run: |
+          $tag = gh release list --limit 10 --exclude-drafts --json tagName --jq '.[].tagName' |
+            Where-Object { $_ -ne 'v${{ steps.version.outputs.version }}' } | Select-Object -First 1
+          Write-Host "Updating from $tag"
+          gh release download $tag --pattern 'Singularity-Setup-*.exe' --dir previous
 
       - name: Try the installer
         run: |
@@ -98,9 +102,13 @@ jobs:
 
       - name: The tests passed on this commit
         run: |
-          result=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=Build%20and%20test" \
-            --jq '[.check_runs[].conclusion] | if length > 0 and all(. == "success") then "passed" else "not passed" end')
-          echo "Tests: $result"
+          for _ in $(seq 40); do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=Build%20and%20test" \
+              --jq '[.check_runs[] | .conclusion // "running"] | if length == 0 or any(. == "running") then "running" elif all(. == "success") then "passed" else "failed" end')
+            echo "Tests: $result"
+            test "$result" = running || break
+            sleep 30
+          done
           test "$result" = passed
 
       - uses: actions/download-artifact@v7

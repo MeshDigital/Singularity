@@ -69,7 +69,7 @@ Sources: UltraStar Deluxe and UltraStar Play.
 
 The working list, in order, with what "done" means for each item: [TODO.md](TODO.md).
 
-Released: **2.0.0-alpha.1** (installer on GitHub Releases). Ordered by value for the effort.
+Released: **2.0.0-alpha.2** (installer on GitHub Releases). Ordered by value for the effort.
 
 ### Quick wins (hours each)
 
