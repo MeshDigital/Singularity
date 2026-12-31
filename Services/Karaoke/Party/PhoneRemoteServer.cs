@@ -10,6 +10,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Threading;
 using EmbedIO;
 using EmbedIO.Actions;
 using Microsoft.Extensions.Logging;
@@ -37,17 +38,20 @@ public sealed class PhoneRemoteServer : IDisposable
     private readonly PartyQueue _queue;
     private readonly Func<IReadOnlyList<SongCardViewModel>> _songs;
     private readonly ILogger<PhoneRemoteServer> _logger;
+    private readonly Action? _loadSongs;
     private WebServer? _server;
     private CancellationTokenSource? _cts;
 
     public PhoneRemoteServer(PartyQueue queue, SongSelectViewModel songs, ILogger<PhoneRemoteServer> logger)
-        : this(queue, () => songs.AllSongs, logger)
+        : this(queue, () => songs.AllSongs, logger, () => Dispatcher.UIThread.Post(() => _ = songs.EnsureLoadedAsync()))
     {
         songs.Phones = this; // the projector shows the QR code from there (song select can't take the server: it needs song select)
     }
 
-    internal PhoneRemoteServer(PartyQueue queue, Func<IReadOnlyList<SongCardViewModel>> songs, ILogger<PhoneRemoteServer> logger)
+    /// <param name="loadSongs">Called when the server starts: the songs are otherwise only scanned when the Sing page is first shown.</param>
+    internal PhoneRemoteServer(PartyQueue queue, Func<IReadOnlyList<SongCardViewModel>> songs, ILogger<PhoneRemoteServer> logger, Action? loadSongs = null)
     {
+        _loadSongs = loadSongs;
         _queue = queue;
         _songs = songs;
         _logger = logger;
@@ -97,6 +101,7 @@ public sealed class PhoneRemoteServer : IDisposable
         Url = $"http://{address}:{Port}/?k={Key}";
         if (localOnly) _logger.LogInformation("Phones (this computer only, for testing): {Url}", Url);
         else _logger.LogInformation("Phones: open http://{Address}:{Port}/ (key in the QR code)", address, Port);
+        _loadSongs?.Invoke();
         StateChanged?.Invoke();
     }
 
