@@ -1,170 +1,318 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Singularity.ViewModels.Karaoke"
+             xmlns:dance="clr-namespace:Singularity.Views.Avalonia.Karaoke.Dance"
+             xmlns:k="clr-namespace:Singularity.Views.Avalonia.Karaoke"
              xmlns:controls="clr-namespace:Singularity.Views.Avalonia.Controls"
              x:Class="Singularity.Views.Avalonia.Karaoke.SongSelectPage"
              x:DataType="vm:SongSelectViewModel"
              x:CompileBindings="True"
-             Background="{DynamicResource BrushBg1}" Foreground="White">
+             Background="{StaticResource BrushBg1}" Foreground="{StaticResource BrushText0}">
     <UserControl.Styles>
-        <Style Selector="Button.version">
-            <Setter Property="Padding" Value="6,0"/>
-            <Setter Property="MinHeight" Value="0"/>
-            <Setter Property="FontSize" Value="10"/>
-            <Setter Property="Background" Value="#2A2F3A"/>
+        <!-- A song on the wall: no box around it, the cover is the card. The highlighted one gets a white ring. -->
+        <Style Selector="ListBox.wall ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+        </Style>
+        <Style Selector="ListBox.wall ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="ListBox.wall Border.ring">
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="3"/>
+            <Setter Property="CornerRadius" Value="13"/>
+            <Setter Property="Padding" Value="3"/>
+        </Style>
+        <Style Selector="ListBox.wall ListBoxItem:selected Border.ring">
+            <Setter Property="BorderBrush" Value="{StaticResource BrushText0}"/>
+        </Style>
+        <Style Selector="ListBox.wall ListBoxItem:pointerover Border.ring">
+            <Setter Property="BorderBrush" Value="#59FFFFFF"/>
+        </Style>
+        <Style Selector="ListBox.wall ListBoxItem:selected:pointerover Border.ring">
+            <Setter Property="BorderBrush" Value="{StaticResource BrushText0}"/>
+        </Style>
+        <Style Selector="Border.tag">
+            <Setter Property="Background" Value="#D908070B"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="7,3"/>
+        </Style>
+        <Style Selector="Border.tag TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
     </UserControl.Styles>
-    <Grid RowDefinitions="Auto,Auto,*" Margin="28,24">
-        <Grid ColumnDefinitions="*,Auto">
-            <StackPanel Spacing="4">
-                <TextBlock Text="Sing" FontSize="30" FontWeight="Bold"/>
-                <TextBlock Text="{Binding StatusText}" Foreground="#9AA" FontSize="13" TextWrapping="Wrap"/>
-            </StackPanel>
-            <StackPanel Grid.Column="1" Spacing="10" HorizontalAlignment="Right">
-                <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
-                    <TextBlock Text="Difficulty" VerticalAlignment="Center" Foreground="#AAB"/>
-                    <ComboBox ItemsSource="{Binding Difficulties}" SelectedItem="{Binding Difficulty}" MinWidth="110"
-                              ToolTip.Tip="Easy: within 2 semitones counts. Medium: within 1. Hard: the exact note."/>
-                    <TextBlock Text="Sing on" VerticalAlignment="Center" Foreground="#AAB" Margin="12,0,0,0"/>
-                    <ComboBox ItemsSource="{Binding StageScreens}" SelectedItem="{Binding SelectedStageScreen}" MinWidth="260"
-                              ToolTip.Tip="Show the singing full screen on a projector or TV, and keep this window for the library"/>
-                    <Button Content="Rescan" Command="{Binding RefreshCommand}"/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
-                    <TextBlock Text="Text size" VerticalAlignment="Center" Foreground="#AAB"/>
-                    <Slider Minimum="0.75" Maximum="2" SmallChange="0.05" LargeChange="0.25" Value="{Binding TextScale}" Width="200"
-                            ToolTip.Tip="Size of lyrics, scores and notes on the stage; + and - change it while singing"/>
-                    <TextBlock Text="{Binding TextScaleText}" VerticalAlignment="Center" Width="44"/>
-                </StackPanel>
-            </StackPanel>
-        </Grid>
 
-        <StackPanel Grid.Row="1" Margin="0,16,0,12" Spacing="10">
-            <Grid ColumnDefinitions="*,Auto,Auto,Auto">
-                <TextBox Watermark="Search artist or title" Text="{Binding SearchText}"/>
-                <ComboBox Grid.Column="1" ItemsSource="{Binding ShowOptions}" SelectedItem="{Binding Show}" MinWidth="170" Margin="10,0,0,0"
-                          ToolTip.Tip="Which songs to show"/>
-                <ComboBox Grid.Column="2" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" MinWidth="150" Margin="10,0,0,0"/>
-                <ComboBox Grid.Column="3" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding Sort}" MinWidth="150" Margin="10,0,0,0"
-                          ToolTip.Tip="Sort by"/>
-            </Grid>
-            <StackPanel Orientation="Horizontal" Spacing="10">
-                <Button Content="Jukebox" Command="{Binding JukeboxCommand}"
-                        ToolTip.Tip="Play random songs from the list with lyrics and video, no singing. N skips to the next."/>
-                <Button Content="Remove vocals for all songs" Command="{Binding StartBatchCommand}"
-                        ToolTip.Tip="Separates every song in the background (about 30 s each on the GPU). It pauses while someone sings and can be stopped and resumed any time."/>
-                <Button Content="{Binding PauseBatchText}" Command="{Binding PauseBatchCommand}" IsVisible="{Binding IsBatchRunning}"/>
-                <Button Content="Stop" Command="{Binding StopBatchCommand}" IsVisible="{Binding IsBatchRunning}"/>
-                <TextBlock Text="{Binding BatchText}" VerticalAlignment="Center" Foreground="#AAB" TextWrapping="Wrap"/>
-            </StackPanel>
-        </StackPanel>
-
-        <!-- ListBox virtualises its items, so thousands of songs scroll smoothly; covers decode on demand. -->
-        <!-- Right: the highlighted song (with its music video while the preview plays), and who sings next. -->
-        <StackPanel Grid.Row="2" Width="400" HorizontalAlignment="Right" VerticalAlignment="Top" Spacing="12">
-        <!-- The highlighted song, with its music video while the preview plays. -->
-            <Border Background="#0DFFFFFF" CornerRadius="14" Padding="14"
-                IsVisible="{Binding SelectedSong, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <StackPanel Spacing="10">
-                <Border Height="208" CornerRadius="10" ClipToBounds="True" Background="#111">
-                    <Panel>
-                        <Image Source="{Binding SelectedSong.Cover}" Stretch="UniformToFill" Opacity="0.85"/>
-                        <controls:VideoSurface IsVisible="{Binding HasPreviewVideo}" VideoPath="{Binding PreviewVideoPath}"
-                                               VideoGapMs="{Binding PreviewVideoGapMs}" Clock="{Binding PreviewClock}"/>
-                    </Panel>
-                </Border>
-                <TextBlock Text="{Binding SelectedSong.Title}" FontSize="20" FontWeight="Bold" TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding SelectedSong.Artist}" Foreground="#BBB" FontSize="15"/>
-                <TextBlock Text="{Binding SelectedSong.VersionText}" Foreground="#9BD" FontSize="12" TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding SelectedSong.Details}" Foreground="#778" FontSize="12"/>
-            </StackPanel>
+    <Panel>
+        <!-- The page takes the highlighted song's colours: its cover, blurred, fading into the wall. -->
+        <Image Source="{Binding Browse.Backdrop}" Stretch="UniformToFill" Opacity="0.55" IsHitTestVisible="False"/>
+        <Border Background="#08070B" IsHitTestVisible="False" IsVisible="{Binding Colours.Background, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        <Border Background="{Binding Colours.Background}" Opacity="0.6" IsHitTestVisible="False" IsVisible="{Binding Colours.Background, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        <Border IsHitTestVisible="False">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                    <GradientStop Offset="0" Color="#590E0C13"/>
+                    <GradientStop Offset="0.42" Color="#C70E0C13"/>
+                    <GradientStop Offset="1" Color="#EB0E0C13"/>
+                </LinearGradientBrush>
+            </Border.Background>
         </Border>
 
-            <Border Background="#0DFFFFFF" CornerRadius="14" Padding="14">
-                <StackPanel Spacing="10">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="Up next" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
-                        <Button Grid.Column="1" Content="Sing next" Command="{Binding SingNextCommand}" IsVisible="{Binding HasQueue}" Classes="accent"/>
-                    </Grid>
-                    <TextBlock Text="Nobody in the queue. Right-click a song to add it, under the name below." Foreground="#778" FontSize="12"
-                               TextWrapping="Wrap" IsVisible="{Binding !HasQueue}"/>
-                    <ItemsControl ItemsSource="{Binding UpNext}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:QueuedSongViewModel">
-                                <Grid ColumnDefinitions="28,*,Auto,Auto" Margin="0,3">
-                                    <TextBlock Text="{Binding Place}" Foreground="#9AA" VerticalAlignment="Center"/>
-                                    <StackPanel Grid.Column="1" Spacing="1">
-                                        <TextBlock Text="{Binding Singer}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding Song}" Foreground="#AAB" FontSize="12" TextTrimming="CharacterEllipsis"/>
-                                    </StackPanel>
-                                    <Button Grid.Column="2" Content="▲" Padding="8,2" Margin="4,0" ToolTip.Tip="Move up"
-                                            Command="{Binding $parent[ItemsControl].((vm:SongSelectViewModel)DataContext).MoveUpQueuedCommand}" CommandParameter="{Binding}"/>
-                                    <Button Grid.Column="3" Content="✕" Padding="8,2" ToolTip.Tip="Take off the queue"
-                                            Command="{Binding $parent[ItemsControl].((vm:SongSelectViewModel)DataContext).RemoveQueuedCommand}" CommandParameter="{Binding}"/>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBox Watermark="Name to queue under" Text="{Binding QueueName}" MaxLength="24"/>
-                    <TextBlock Text="{Binding QueueMessage}" Foreground="#9BD" FontSize="12" TextWrapping="Wrap"
-                               IsVisible="{Binding QueueMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                </StackPanel>
-            </Border>
-        </StackPanel>
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="*,Auto">
+            <!-- ── The highlighted song ────────────────────────────────── -->
+            <ScrollViewer x:Name="Hero" Width="364" VerticalScrollBarVisibility="Auto" IsVisible="{Binding Browse.HasSong}">
+                <StackPanel Margin="28,24,16,24" Spacing="14">
+                    <Border Width="320" Height="320" CornerRadius="{StaticResource RadiusLg}" ClipToBounds="True" Background="{StaticResource BrushBg3}"
+                            BoxShadow="0 16 48 0 #99000000">
+                        <Panel>
+                            <PathIcon Data="{StaticResource icon_music}" Width="96" Height="96" Foreground="{StaticResource BrushBg5}"/>
+                            <Image Source="{Binding Browse.Current.Cover}" Stretch="UniformToFill"/>
+                            <Image Source="{Binding Browse.LargeCover}" Stretch="UniformToFill"/>
+                            <!-- While the preview plays, its music video takes the cover's place. -->
+                            <controls:VideoSurface IsVisible="{Binding HasPreviewVideo}" VideoPath="{Binding PreviewVideoPath}"
+                                                   VideoGapMs="{Binding PreviewVideoGapMs}" Clock="{Binding PreviewClock}"/>
+                        </Panel>
+                    </Border>
 
-        <ListBox Grid.Row="2" x:Name="SongList" Margin="0,0,416,0" ItemsSource="{Binding Songs}" SelectedItem="{Binding SelectedSong}" Background="Transparent">
-            <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:SongCardViewModel">
-                    <Grid ColumnDefinitions="64,*,Auto" Height="72" Background="Transparent">
-                        <Grid.ContextMenu>
-                            <ContextMenu>
-                                <MenuItem Header="Add to the queue" Command="{Binding $parent[ListBox].((vm:SongSelectViewModel)DataContext).AddToQueueCommand}" CommandParameter="{Binding}"/>
-                                <MenuItem Header="Fix the chart…" Command="{Binding $parent[ListBox].((vm:SongSelectViewModel)DataContext).FixChartCommand}" CommandParameter="{Binding}"/>
-                                <MenuItem Header="Make an AI chart" Command="{Binding $parent[ListBox].((vm:SongSelectViewModel)DataContext).MakeAiChartCommand}" CommandParameter="{Binding}"/>
-                                <MenuItem Header="Look for a community chart" Command="{Binding $parent[ListBox].((vm:SongSelectViewModel)DataContext).FindCommunityChartCommand}" CommandParameter="{Binding}"/>
-                            </ContextMenu>
-                        </Grid.ContextMenu>
-                        <Border Width="64" Height="64" CornerRadius="6" ClipToBounds="True" Background="#222">
-                            <Image Source="{Binding Cover}" Stretch="UniformToFill"/>
-                        </Border>
-                        <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center" Spacing="2">
-                            <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Text="{Binding Artist}" Foreground="#BBB" TextTrimming="CharacterEllipsis"/>
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <Button Classes="version" Content="◀" IsVisible="{Binding HasVersions}" ToolTip.Tip="Previous version (Left)"
-                                        Command="{Binding $parent[ListBox].((vm:SongSelectViewModel)DataContext).PreviousVersionCommand}"
-                                        CommandParameter="{Binding}"/>
-                                <TextBlock Text="{Binding VersionText}" Foreground="#9BD" FontSize="11" VerticalAlignment="Center"/>
-                                <Button Classes="version" Content="▶" IsVisible="{Binding HasVersions}" ToolTip.Tip="Next version (Right)"
-                                        Command="{Binding $parent[ListBox].((vm:SongSelectViewModel)DataContext).NextVersionCommand}"
-                                        CommandParameter="{Binding}"/>
-                                <TextBlock Text="{Binding Details}" Foreground="#778" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"/>
-                                <TextBlock Text="{Binding ChartWarning}" IsVisible="{Binding HasChartWarning}" Foreground="#FFB347" FontSize="11"
-                                           VerticalAlignment="Center" Margin="8,0,0,0"
-                                           ToolTip.Tip="Checked against the original singer when the song was made. Right-click to make a new chart."/>
+                    <StackPanel Spacing="4">
+                        <TextBlock Classes="poster" Text="{Binding Browse.Current.Title}" FontSize="42" LineHeight="42" Padding="0,0,0,10" TextWrapping="Wrap" MaxLines="3"
+                                   TextTrimming="WordEllipsis"/>
+                        <TextBlock Text="{Binding Browse.Current.Artist}" FontSize="17" Foreground="{StaticResource BrushText1}" TextWrapping="Wrap" MaxLines="2"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Button Classes="icon" Width="28" Height="28" Margin="-6,0,4,0" IsVisible="{Binding Browse.Current.HasVersions, FallbackValue=False}"
+                                    ToolTip.Tip="Previous version (Ctrl+Left)" Command="{Binding PreviousVersionCommand}" CommandParameter="{Binding Browse.Current}">
+                                <PathIcon Data="{StaticResource icon_chevron_left}"/>
+                            </Button>
+                            <TextBlock Grid.Column="1" Text="{Binding Browse.Current.VersionText}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                            <Button Grid.Column="2" Classes="icon" Width="28" Height="28" IsVisible="{Binding Browse.Current.HasVersions, FallbackValue=False}"
+                                    ToolTip.Tip="Next version (Ctrl+Right)" Command="{Binding NextVersionCommand}" CommandParameter="{Binding Browse.Current}">
+                                <PathIcon Data="{StaticResource icon_chevron_right}"/>
+                            </Button>
+                        </Grid>
+                        <TextBlock Classes="hint" Text="{Binding Browse.Current.Details}" Foreground="{StaticResource BrushText1}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Browse.Current.ChartWarning}" FontSize="12" Foreground="{StaticResource BrushWarning}" TextWrapping="Wrap"
+                                   IsVisible="{Binding Browse.Current.HasChartWarning, FallbackValue=False}"
+                                   ToolTip.Tip="Checked against the original singer when the song was made. The menu beside Sing can make a new chart."/>
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,8,Auto,8,Auto">
+                        <Button x:Name="SingButton" Classes="primary" Height="52" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center" CornerRadius="{StaticResource RadiusLg}" ToolTip.Tip="Sing (Enter)"
+                                Command="{Binding SingCommand}" CommandParameter="{Binding Browse.Current}">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <PathIcon Data="{StaticResource icon_mic}" Width="20" Height="20"/>
+                                <TextBlock Text="Sing" FontSize="18" VerticalAlignment="Center"/>
                             </StackPanel>
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="8,0" VerticalAlignment="Center">
-                            <Border Background="#E8457A" CornerRadius="4" Padding="6,1" VerticalAlignment="Center" IsVisible="{Binding IsNew}"
-                                    ToolTip.Tip="Made from a Spotify link in the last few days">
-                                <TextBlock Text="NEW" FontSize="10" FontWeight="Bold" Foreground="White"/>
-                            </Border>
-                            <TextBlock Text="Vocals removable" Foreground="#6C8" FontSize="11" VerticalAlignment="Center" IsVisible="{Binding HasStems}"/>
-                            <TextBlock Text="{Binding Separating}" Foreground="#FC6" FontSize="11" VerticalAlignment="Center" IsVisible="{Binding IsSeparating}"/>
-                            <Button Content="Remove vocals" IsVisible="{Binding CanSeparate}"
-                                    ToolTip.Tip="Separate the original vocals with the AI worker (about 40 s on the GPU) so they can be turned off while singing"
-                                    Command="{Binding $parent[ListBox].((vm:SongSelectViewModel)DataContext).SeparateCommand}"
-                                    CommandParameter="{Binding}"/>
-                            <Button Content="Play" ToolTip.Tip="Listen: lyrics and video, no singing"
-                                    Command="{Binding $parent[ListBox].((vm:SongSelectViewModel)DataContext).PlayCommand}"
-                                    CommandParameter="{Binding}"/>
-                            <Button Content="Sing"
-                                    Command="{Binding $parent[ListBox].((vm:SongSelectViewModel)DataContext).SingCommand}"
-                                    CommandParameter="{Binding}"/>
-                        </StackPanel>
+                        </Button>
+                        <Button Grid.Column="2" Classes="quiet" Width="52" Height="52" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                CornerRadius="{StaticResource RadiusLg}" ToolTip.Tip="Add to the queue, under the name below"
+                                Command="{Binding AddToQueueCommand}" CommandParameter="{Binding Browse.Current}">
+                            <PathIcon Data="{StaticResource icon_queue}" Width="20" Height="20"/>
+                        </Button>
+                        <Button Grid.Column="4" Classes="quiet" Width="52" Height="52" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                CornerRadius="{StaticResource RadiusLg}" ToolTip.Tip="More for this song">
+                            <PathIcon Data="{StaticResource icon_more}" Width="20" Height="20"/>
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuItem Header="Listen, with lyrics and video" Command="{Binding PlayCommand}" CommandParameter="{Binding Browse.Current}"/>
+                                    <MenuItem Header="Remove the original vocals" Command="{Binding SeparateCommand}" CommandParameter="{Binding Browse.Current}"
+                                              ToolTip.Tip="With the AI worker, about 40 s on the GPU. Then they can be turned off while singing (V)."/>
+                                    <Separator/>
+                                    <MenuItem Header="Fix the chart…" Command="{Binding FixChartCommand}" CommandParameter="{Binding Browse.Current}"/>
+                                    <MenuItem Header="Make an AI chart" Command="{Binding MakeAiChartCommand}" CommandParameter="{Binding Browse.Current}"/>
+                                    <MenuItem Header="Look for a community chart" Command="{Binding FindCommunityChartCommand}" CommandParameter="{Binding Browse.Current}"/>
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
                     </Grid>
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
-    </Grid>
+                    <TextBlock Classes="hint" Text="{Binding Browse.Current.Separating}" Foreground="{StaticResource BrushText0}"
+                               IsVisible="{Binding Browse.Current.IsSeparating, FallbackValue=False}"/>
+
+                    <ListBox Classes="segments" ItemsSource="{Binding Difficulties}" SelectedItem="{Binding Difficulty}"
+                             ToolTip.Tip="Easy: within 2 semitones counts. Medium: within 1. Hard: the exact note.">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                    </ListBox>
+
+                    <Grid ColumnDefinitions="*,8,*">
+                        <dance:DancersButton DataContext="{Binding Dancers}" HorizontalAlignment="Stretch"/>
+                        <Button Grid.Column="2" Classes="quiet" Content="Party, 90 s each" Command="{Binding PartyCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                ToolTip.Tip="Party mode: sing about 90 seconds of each random song from the list, starting just before the lyrics, then on to the next. N skips ahead."/>
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ── The collection ──────────────────────────────────────── -->
+            <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*" Margin="16,24,8,0">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" Margin="6,0,26,0">
+                    <TextBox x:Name="SearchBox" Watermark="Search artist or title" Text="{Binding SearchText}" MinHeight="40" FontSize="15" VerticalContentAlignment="Center"
+                             Background="#1FFFFFFF" BorderBrush="Transparent">
+                        <TextBox.InnerLeftContent>
+                            <PathIcon Data="{StaticResource icon_search}" Width="16" Height="16" Margin="12,0,0,0" Foreground="{StaticResource BrushText2}"/>
+                        </TextBox.InnerLeftContent>
+                    </TextBox>
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding ShowOptions}" SelectedItem="{Binding Show}" MinHeight="40" Margin="8,0,0,0" ToolTip.Tip="Which songs to show"/>
+                    <ComboBox Grid.Column="2" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" MinHeight="40" Margin="8,0,0,0" ToolTip.Tip="Language"/>
+                    <ComboBox Grid.Column="3" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding Sort}" MinHeight="40" Margin="8,0,0,0" ToolTip.Tip="Sort by"/>
+                    <Button Grid.Column="4" Classes="quiet" Width="40" Height="40" Padding="0" Margin="8,0,0,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                            Command="{Binding JukeboxCommand}" ToolTip.Tip="Jukebox: random songs from the list with lyrics and video, no singing. N skips to the next.">
+                        <PathIcon Data="{StaticResource icon_shuffle}" Width="18" Height="18"/>
+                    </Button>
+                    <Button Grid.Column="5" x:Name="StageButton" Classes="quiet" Width="40" Height="40" Padding="0" Margin="8,0,0,0" HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center" ToolTip.Tip="Stage: which screen to sing on, text size, and the collection's tools">
+                        <PathIcon Data="{StaticResource icon_screen}" Width="18" Height="18"/>
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedRight">
+                                <StackPanel Width="340" Margin="8" Spacing="16">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="Sing on" FontWeight="SemiBold"/>
+                                        <ComboBox ItemsSource="{Binding StageScreens}" SelectedItem="{Binding SelectedStageScreen}" HorizontalAlignment="Stretch"/>
+                                        <TextBlock Classes="hint" Text="On a projector or TV the singing goes full screen there, and this window stays free for the songs." TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                    <StackPanel Spacing="2">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Text="Lyrics and score size" FontWeight="SemiBold"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding TextScaleText}" Foreground="{StaticResource BrushText1}"/>
+                                        </Grid>
+                                        <Slider Minimum="0.75" Maximum="2" SmallChange="0.05" LargeChange="0.25" Value="{Binding TextScale}"
+                                                ToolTip.Tip="+ and - change it while singing"/>
+                                    </StackPanel>
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="Background colours" FontWeight="SemiBold"/>
+                                        <k:ColourPicker DataContext="{Binding Colours}"/>
+                                    </StackPanel>
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Text="Collection" FontWeight="SemiBold"/>
+                                        <Button Content="Look for new songs" Command="{Binding RefreshCommand}" HorizontalAlignment="Stretch"/>
+                                        <Button Content="Remove the vocals from every song" Command="{Binding StartBatchCommand}" HorizontalAlignment="Stretch"/>
+                                        <TextBlock Classes="hint" Text="In the background, about 30 s a song on the GPU. It waits while someone sings." TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </Grid>
+
+                <StackPanel Grid.Row="1" Margin="6,10,20,6" Spacing="6">
+                    <TextBlock Classes="hint" Text="{Binding StatusText}" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding BatchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <TextBlock Classes="hint" Text="{Binding BatchText}" VerticalAlignment="Center" Foreground="{StaticResource BrushText0}"/>
+                        <Button Classes="quiet" Padding="10,3" Content="{Binding PauseBatchText}" Command="{Binding PauseBatchCommand}" IsVisible="{Binding IsBatchRunning}"/>
+                        <Button Classes="quiet" Padding="10,3" Content="Stop" Command="{Binding StopBatchCommand}" IsVisible="{Binding IsBatchRunning}"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- CoverWallPanel only builds the rows on screen, so thousands of songs scroll smoothly; covers decode on demand. -->
+                <ListBox Grid.Row="2" x:Name="SongList" Classes="wall" ItemsSource="{Binding Songs}" SelectedItem="{Binding SelectedSong}" Padding="0,0,20,16"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate><controls:CoverWallPanel MinCardWidth="162" CaptionHeight="48" Gap="8"/></ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:SongCardViewModel">
+                            <DockPanel Background="Transparent" LastChildFill="True">
+                                <DockPanel.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Sing" Command="{Binding $parent[ListBox].((vm:SongSelectViewModel)DataContext).SingCommand}" CommandParameter="{Binding}"/>
+                                        <MenuItem Header="Add to the queue" Command="{Binding $parent[ListBox].((vm:SongSelectViewModel)DataContext).AddToQueueCommand}" CommandParameter="{Binding}"/>
+                                        <MenuItem Header="Listen, with lyrics and video" Command="{Binding $parent[ListBox].((vm:SongSelectViewModel)DataContext).PlayCommand}" CommandParameter="{Binding}"/>
+                                        <Separator/>
+                                        <MenuItem Header="Remove the original vocals" Command="{Binding $parent[ListBox].((vm:SongSelectViewModel)DataContext).SeparateCommand}" CommandParameter="{Binding}"/>
+                                        <MenuItem Header="Fix the chart…" Command="{Binding $parent[ListBox].((vm:SongSelectViewModel)DataContext).FixChartCommand}" CommandParameter="{Binding}"/>
+                                        <MenuItem Header="Make an AI chart" Command="{Binding $parent[ListBox].((vm:SongSelectViewModel)DataContext).MakeAiChartCommand}" CommandParameter="{Binding}"/>
+                                        <MenuItem Header="Look for a community chart" Command="{Binding $parent[ListBox].((vm:SongSelectViewModel)DataContext).FindCommunityChartCommand}" CommandParameter="{Binding}"/>
+                                    </ContextMenu>
+                                </DockPanel.ContextMenu>
+                                <StackPanel DockPanel.Dock="Bottom" Height="48" Spacing="1" Margin="6,0">
+                                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                                    <TextBlock Text="{Binding Artist}" FontSize="12" Foreground="{StaticResource BrushText1}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <Border Classes="ring">
+                                    <Border CornerRadius="8" ClipToBounds="True" Background="{StaticResource BrushBg3}">
+                                        <Panel>
+                                            <PathIcon Data="{StaticResource icon_music}" Width="40" Height="40" Foreground="{StaticResource BrushBg5}"/>
+                                            <Image Source="{Binding Cover}" Stretch="UniformToFill"/>
+                                            <StackPanel Orientation="Horizontal" Spacing="4" Margin="7" VerticalAlignment="Top" HorizontalAlignment="Left">
+                                                <Border Classes="tag" Background="{StaticResource BrushAccentFill}" IsVisible="{Binding IsNew}" ToolTip.Tip="Made in the last few days">
+                                                    <TextBlock Text="New"/>
+                                                </Border>
+                                                <Border Classes="tag" IsVisible="{Binding IsDuet}"><TextBlock Text="Duet"/></Border>
+                                                <Border Classes="tag" Padding="5" IsVisible="{Binding HasChartWarning}" ToolTip.Tip="{Binding ChartWarning}">
+                                                    <PathIcon Data="{StaticResource icon_alert}" Width="12" Height="12" Foreground="{StaticResource BrushWarning}"/>
+                                                </Border>
+                                            </StackPanel>
+                                            <Grid Margin="7" VerticalAlignment="Bottom" ColumnDefinitions="Auto,*,Auto">
+                                                <Border Classes="tag" IsVisible="{Binding HasBestScore}" ToolTip.Tip="Best score">
+                                                    <TextBlock Text="{Binding BestScoreText}" Foreground="{StaticResource BrushGold}"/>
+                                                </Border>
+                                                <Border Grid.Column="2" Classes="tag" IsVisible="{Binding HasVersions}"><TextBlock Text="{Binding VersionCount}"/></Border>
+                                            </Grid>
+                                            <Border Background="#B308070B" IsVisible="{Binding IsSeparating}">
+                                                <TextBlock Text="{Binding Separating}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Margin="10"/>
+                                            </Border>
+                                        </Panel>
+                                    </Border>
+                                </Border>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <StackPanel Grid.Row="2" IsVisible="{Binding IsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10" MaxWidth="420">
+                    <TextBlock Classes="poster" Text="{Binding EmptyTitle}" FontSize="36" HorizontalAlignment="Center"/>
+                    <TextBlock Classes="lead" Text="{Binding EmptyText}" TextAlignment="Center"/>
+                    <Button Classes="quiet" Content="Show all songs" Command="{Binding ShowAllCommand}" HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- ── Who sings next ──────────────────────────────────────── -->
+            <Border Grid.Row="1" Grid.ColumnSpan="2" Background="#CC08070B" Padding="28,10">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                    <TextBlock Classes="poster" Text="Up next" FontSize="24" VerticalAlignment="Center" Margin="0,0,20,0"/>
+                    <Panel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Classes="hint" Text="Nobody yet. Pick a song, type a name and press the queue button, or let guests add songs from their phones."
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" IsVisible="{Binding !HasQueue}"/>
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" IsVisible="{Binding HasQueue}">
+                            <ItemsControl ItemsSource="{Binding UpNext}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8"/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:QueuedSongViewModel">
+                                        <Border Background="#1FFFFFFF" CornerRadius="{StaticResource RadiusMd}" Padding="12,5,4,5">
+                                            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto">
+                                                <TextBlock Classes="poster" Text="{Binding Place}" FontSize="26" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{StaticResource BrushText2}"/>
+                                                <StackPanel Grid.Column="1" MaxWidth="136" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Singer}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Classes="hint" Text="{Binding Song}" Foreground="{StaticResource BrushText1}" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                                <Button Grid.Column="2" Classes="icon" Width="30" Height="30" Margin="6,0,0,0" ToolTip.Tip="Sing sooner"
+                                                        Command="{Binding $parent[ItemsControl].((vm:SongSelectViewModel)DataContext).MoveUpQueuedCommand}" CommandParameter="{Binding}">
+                                                    <PathIcon Data="{StaticResource icon_chevron_left}"/>
+                                                </Button>
+                                                <Button Grid.Column="3" Classes="icon" Width="30" Height="30" ToolTip.Tip="Take off the queue"
+                                                        Command="{Binding $parent[ItemsControl].((vm:SongSelectViewModel)DataContext).RemoveQueuedCommand}" CommandParameter="{Binding}">
+                                                    <PathIcon Data="{StaticResource icon_close}" Width="13" Height="13"/>
+                                                </Button>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Panel>
+                    <TextBox Grid.Column="2" Watermark="Name to queue under" Text="{Binding QueueName}" MaxLength="24" Width="170" Margin="16,0,0,0" VerticalAlignment="Center"
+                             Background="#1FFFFFFF" BorderBrush="Transparent" ToolTip.Tip="{Binding QueueMessage}"/>
+                    <Button Grid.Column="3" Classes="primary" Content="Sing next" Command="{Binding SingNextCommand}" IsVisible="{Binding HasQueue}" Padding="18,9" Margin="8,0,0,0"/>
+                </Grid>
+            </Border>
+        </Grid>
+    </Panel>
 </UserControl>

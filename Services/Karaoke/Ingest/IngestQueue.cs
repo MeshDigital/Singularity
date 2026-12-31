@@ -35,13 +35,15 @@ public sealed record IngestItem(
     double Progress = 0,
     string? Detail = null,
     string? PackageFolder = null,
-    QualityTier? Tier = null);
+    QualityTier? Tier = null,
+    bool IsPaused = false);
 
 /// <summary>
 /// The import list and its AI step: songs are added as their download starts, and each downloaded one
 /// is turned into a song folder by the <see cref="KaraokePackager"/>, one at a time (the AI uses the
-/// GPU). While someone sings the queue is held: the song being built is stopped and starts over
-/// afterwards, so the game keeps the GPU to itself.
+/// GPU). While someone sings the queue is held: no new song starts, but the one being built finishes (its
+/// worker runs at low priority, so singing stays smooth). Stopping it instead meant it started over after
+/// every song, so at a party, where one song follows the next, it never finished and blocked the list.
 /// </summary>
 public sealed class IngestQueue
 {
@@ -53,6 +55,7 @@ public sealed class IngestQueue
     private readonly LinkedList<(string Key, IngestSource Source)> _pending = new();
     private readonly SemaphoreSlim _signal = new(0);
     private CancellationTokenSource? _current;
+    private readonly HashSet<string> _paused = new(StringComparer.Ordinal);
     private bool _held;
     private Task? _pump;
 
@@ -72,7 +75,29 @@ public sealed class IngestQueue
 
     public IReadOnlyList<IngestItem> Items
     {
-        get { lock (_lock) return _items.ToList(); }
+        get { lock (_lock) return _items.Select(x => _paused.Contains(x.Key) ? x with { IsPaused = true } : x).ToList(); }
+    }
+
+    /// <summary>Songs that wait until <see cref="Resume"/>, however many others are added and built meanwhile.</summary>
+    public void Pause(IEnumerable<string> keys)
+    {
+        lock (_lock) _paused.UnionWith(keys);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Lets paused songs be built again: one, or all of them. Returns the keys that were paused.</summary>
+    public IReadOnlyList<string> Resume(string? key = null)
+    {
+        List<string> resumed;
+        lock (_lock)
+        {
+            resumed = _paused.Where(k => key is null || k == key).ToList();
+            _paused.ExceptWith(resumed);
+        }
+        if (resumed.Count == 0) return resumed;
+        _signal.Release();
+        Changed?.Invoke();
+        return resumed;
     }
 
     public bool IsHeld
@@ -112,14 +137,10 @@ public sealed class IngestQueue
         Changed?.Invoke();
     }
 
-    /// <summary>Stops the song being built (it starts over on <see cref="Release"/>) and starts no new one.</summary>
+    /// <summary>Starts no new song until <see cref="Release"/>; the one being built finishes.</summary>
     public void Hold()
     {
-        lock (_lock)
-        {
-            _held = true;
-            _current?.Cancel();
-        }
+        lock (_lock) _held = true;
     }
 
     public void Release()
@@ -132,14 +153,14 @@ public sealed class IngestQueue
         _signal.Release();
     }
 
-    /// <summary>Completes when nothing is pending or being built (for tests).</summary>
+    /// <summary>Completes when nothing is pending, except paused songs, or being built (for tests).</summary>
     public async Task WhenIdleAsync()
     {
         while (true)
         {
             lock (_lock)
             {
-                if (_pending.Count == 0 && _current is null) return;
+                if (_pending.All(p => _paused.Contains(p.Key)) && _current is null) return;
             }
             await Task.Delay(10);
         }
@@ -161,12 +182,14 @@ public sealed class IngestQueue
     {
         lock (_lock)
         {
-            if (_held || _pending.First is not { } first)
+            var first = _pending.First;
+            while (first is not null && _paused.Contains(first.Value.Key)) first = first.Next;
+            if (_held || first is null)
             {
                 (key, source, cts) = (null!, null!, null!);
                 return false;
             }
-            _pending.RemoveFirst();
+            _pending.Remove(first);
             (key, source) = first.Value;
             cts = _current = new CancellationTokenSource();
             Update(key, x => x with { State = IngestState.Building, Stage = IngestStage.Preparing, Progress = 0, Detail = null });
@@ -189,7 +212,7 @@ public sealed class IngestQueue
         }
         catch (Exception) when (cts.IsCancellationRequested)
         {
-            // Held for singing (however the stopped stage reports it): back to the front of the line.
+            // Stopped (however the stopped stage reports it): back to the front of the line.
             lock (_lock) _pending.AddFirst((key, source));
             Update(key, x => x with { State = IngestState.InQueue, Stage = null, Progress = 0 });
         }

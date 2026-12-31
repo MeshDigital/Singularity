@@ -9,7 +9,7 @@
              mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
              x:Class="Singularity.Views.Avalonia.DownloadsPage"
              x:DataType="vm:DownloadCenterViewModel"
-             Background="#1E1E1E" Foreground="White">
+             Background="{DynamicResource BrushBg1}" Foreground="White">
     
     <UserControl.Styles>
         <Style Selector="Border.express">
@@ -39,7 +39,7 @@
         </Style>
         <Style Selector="ToggleButton.profileChip.strict:checked">
             <Setter Property="Background" Value="#112A3A"/>
-            <Setter Property="BorderBrush" Value="#00BFFF"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
         </Style>
         <Style Selector="ToggleButton.profileChip.stricter:checked">
             <Setter Property="Background" Value="#3A2D11"/>
@@ -65,7 +65,7 @@
         </Style>
         <Style Selector="ToggleButton.sessionChip:checked">
             <Setter Property="Background" Value="#112A3A"/>
-            <Setter Property="BorderBrush" Value="#00BFFF"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
             <Setter Property="Foreground" Value="White"/>
         </Style>
         <Style Selector="Border.metricCard">
@@ -319,13 +319,13 @@
                         </Style>
                         <!-- Waiting in queue: slightly muted -->
                         <Style Selector="Border.groupWaiting">
-                            <Setter Property="Background" Value="#1E1E1E"/>
+                            <Setter Property="Background" Value="{DynamicResource BrushBg1}"/>
                             <Setter Property="BorderBrush" Value="#2A2A2A"/>
                         </Style>
                         <!-- Default -->
                         <Style Selector="Border">
-                            <Setter Property="Background" Value="#252526"/>
-                            <Setter Property="BorderBrush" Value="#333"/>
+                            <Setter Property="Background" Value="{DynamicResource BrushBg2}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource BrushBg4}"/>
                         </Style>
                         <!-- Manual drag-reorder feedback — same pattern already proven on
                              WorkstationDeckRow/FlowBuilderView's drag-over highlighting. -->
@@ -345,10 +345,10 @@
                                 PointerPressed="OnGroupDragHandlePointerPressed"
                                 VerticalAlignment="Stretch"
                                 HorizontalAlignment="Center">
-                            <TextBlock Text="⠿" FontSize="14" Foreground="#555" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <TextBlock Text="⠿" FontSize="14" Foreground="{DynamicResource BrushText2}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ToggleButton Grid.Column="1" IsChecked="{Binding IsExpanded}" Background="Transparent" Padding="4" BorderThickness="0">
-                            <PathIcon Data="{StaticResource chevron_down_regular}" Width="10" Height="10" Foreground="#555">
+                            <PathIcon Data="{StaticResource chevron_down_regular}" Width="10" Height="10" Foreground="{DynamicResource BrushText2}">
                                 <PathIcon.Styles>
                                     <Style Selector="PathIcon">
                                         <Setter Property="RotateTransform.Angle" Value="-90"/>
@@ -367,7 +367,7 @@
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="8,0">
                             <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="Bold" Foreground="White"/>
-                            <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="#666" VerticalAlignment="Bottom" Margin="0,0,0,1"/>
+                            <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{DynamicResource BrushText2}" VerticalAlignment="Bottom" Margin="0,0,0,1"/>
                             <!-- LIVE badge — this playlist has a track actively downloading right now -->
                             <Border IsVisible="{Binding IsActive}" Background="#1B4D1B" BorderBrush="#4CAF50" BorderThickness="1"
                                     CornerRadius="3" Padding="5,1" VerticalAlignment="Center">
@@ -405,7 +405,7 @@
                             </TextBlock>
                             <Panel VerticalAlignment="Center">
                                 <ProgressBar Width="120" Height="4" Minimum="0" Maximum="100" Value="{Binding TotalProgress}"
-                                             Background="#333" CornerRadius="2">
+                                             Background="{DynamicResource BrushBg4}" CornerRadius="2">
                                     <ProgressBar.Styles>
                                         <Style Selector="ProgressBar">
                                             <Setter Property="Foreground" Value="#555"/>
@@ -457,7 +457,7 @@
     <Grid x:Name="AdvancedView" IsVisible="False" RowDefinitions="Auto,*" Grid.IsSharedSizeScope="True">
         
         <!-- Header: Control Center Dashboard -->
-        <Border Grid.Row="0" Background="#1E1E1E" BorderBrush="#3E3E3E" BorderThickness="0,0,0,1">
+        <Border Grid.Row="0" Background="{DynamicResource BrushBg1}" BorderBrush="#3E3E3E" BorderThickness="0,0,0,1">
             <StackPanel>
                 <!-- Master Status Bar (Ultra Slim) -->
                 <Border Height="2" Background="{Binding EngineStatusColor}" Opacity="0.6">
@@ -478,8 +478,8 @@
                     <Grid ColumnDefinitions="*, Auto">
                     <StackPanel Spacing="10">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <TextBlock Text="DOWNLOAD CENTER" FontSize="11" FontWeight="Black" Foreground="#666" LetterSpacing="2" VerticalAlignment="Center"/>
-                            <Border Background="{Binding EngineStatusColor}" CornerRadius="12" Padding="8,2" BorderBrush="#333" BorderThickness="1">
+                            <TextBlock Text="DOWNLOAD CENTER" FontSize="11" FontWeight="Black" Foreground="{DynamicResource BrushText2}" LetterSpacing="2" VerticalAlignment="Center"/>
+                            <Border Background="{Binding EngineStatusColor}" CornerRadius="12" Padding="8,2" BorderBrush="{DynamicResource BrushBg4}" BorderThickness="1">
                                 <StackPanel Orientation="Horizontal" Spacing="4">
                                     <TextBlock Text="{Binding EngineStatusIcon}" FontSize="10" VerticalAlignment="Center"/>
                                     <TextBlock Text="{Binding EngineStatusText}" FontSize="10" FontWeight="Bold" Foreground="Black" VerticalAlignment="Center"/>
@@ -488,12 +488,12 @@
 
                             <!-- Phase 2: Live Engine Telemetry -->
                             <StackPanel Orientation="Horizontal" Spacing="10" Margin="4,0,0,0">
-                                <TextBlock Text="|" Foreground="#252526" VerticalAlignment="Center"/>
+                                <TextBlock Text="|" Foreground="{DynamicResource BrushBg2}" VerticalAlignment="Center"/>
 
                                 <!-- SoulSeek Pulse -->
                                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                     <Ellipse Width="6" Height="6" Fill="{Binding IsSoulseekConnected, Converter={StaticResource BoolToColorConverter}}" VerticalAlignment="Center"/>
-                                    <TextBlock Text="SoulSeek:" FontSize="10" Foreground="#555" VerticalAlignment="Center"/>
+                                    <TextBlock Text="SoulSeek:" FontSize="10" Foreground="{DynamicResource BrushText2}" VerticalAlignment="Center"/>
                                     <Panel VerticalAlignment="Center">
                                         <TextBlock Text="CONNECTED" FontSize="10" FontWeight="Black" Foreground="#4CAF50" IsVisible="{Binding IsSoulseekConnected}"/>
                                         <TextBlock Text="OFFLINE" FontSize="10" FontWeight="Black" Foreground="#FF5252" IsVisible="{Binding !IsSoulseekConnected}"/>
@@ -518,14 +518,14 @@
                     <Border Classes="statCard">
                         <StackPanel Orientation="Horizontal" Spacing="10">
                             <TextBlock Text="{Binding GlobalSpeed}" FontSize="13" FontWeight="SemiBold" Foreground="#00BCD4"/>
-                            <TextBlock Text="•" Foreground="#333" VerticalAlignment="Center"/>
-                            <TextBlock FontSize="12" Foreground="#AAA" VerticalAlignment="Center">
-                                <Run Text="{Binding DownloadingCount}"/><Run Text="/"/><Run Text="{Binding MaxConcurrentDownloads}" Foreground="#666"/><Run Text=" active"/>
+                            <TextBlock Text="•" Foreground="{DynamicResource BrushBg4}" VerticalAlignment="Center"/>
+                            <TextBlock FontSize="12" Foreground="{DynamicResource BrushText1}" VerticalAlignment="Center">
+                                <Run Text="{Binding DownloadingCount}"/><Run Text="/"/><Run Text="{Binding MaxConcurrentDownloads}" Foreground="{DynamicResource BrushText2}"/><Run Text=" active"/>
                             </TextBlock>
-                            <TextBlock Text="•" Foreground="#333" VerticalAlignment="Center"/>
+                            <TextBlock Text="•" Foreground="{DynamicResource BrushBg4}" VerticalAlignment="Center"/>
                             <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding SearchingCount}" FontSize="12" FontWeight="SemiBold" Foreground="#4EC9B0"/>
-                                <TextBlock Text="searching" FontSize="12" Foreground="#4EC9B0"/>
+                                <TextBlock Text="{Binding SearchingCount}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushAccent}"/>
+                                <TextBlock Text="searching" FontSize="12" Foreground="{DynamicResource BrushAccent}"/>
                             </StackPanel>
                         </StackPanel>
                     </Border>
@@ -549,13 +549,13 @@
                                      </Button>
 
                                      <Button Command="{Binding ToggleEnginePauseCommand}" IsVisible="{Binding IsEngineRunning}"
-                                             Background="#333" BorderBrush="#FFA500" BorderThickness="1" Foreground="#FFA500" Padding="10,6" CornerRadius="6">
+                                             Background="{DynamicResource BrushBg4}" BorderBrush="#FFA500" BorderThickness="1" Foreground="#FFA500" Padding="10,6" CornerRadius="6">
                                          <TextBlock Text="{Binding IsEnginePaused, Converter={StaticResource BoolToTextConverter}, ConverterParameter='RESUME|PAUSE'}"
                                                     FontWeight="Bold" FontSize="11"/>
                                      </Button>
 
                                      <Button Command="{Binding StopEngineCommand}" IsVisible="{Binding IsEngineRunning}"
-                                             Background="#2D2D2D" Foreground="#FF5252" Padding="10,6" CornerRadius="6" ToolTip.Tip="Stop Engine">
+                                             Background="{DynamicResource BrushBg3}" Foreground="#FF5252" Padding="10,6" CornerRadius="6" ToolTip.Tip="Stop Engine">
                                          <PathIcon Data="{StaticResource dismiss_regular}" Width="14" Height="14"/>
                                      </Button>
 
@@ -563,8 +563,8 @@
                                                    Background="Transparent" BorderThickness="0" Padding="10,6" CornerRadius="6"
                                                    ToolTip.Tip="Toggle Live Engine Feed logs">
                                          <StackPanel Orientation="Horizontal" Spacing="6">
-                                             <PathIcon Data="{StaticResource document_text_regular}" Width="14" Height="14" Foreground="#888"/>
-                                             <TextBlock Text="{Binding EngineLogCount, StringFormat='{}Logs ({0})'}" FontSize="10" Foreground="#888" VerticalAlignment="Center"/>
+                                             <PathIcon Data="{StaticResource document_text_regular}" Width="14" Height="14" Foreground="{DynamicResource BrushText2}"/>
+                                             <TextBlock Text="{Binding EngineLogCount, StringFormat='{}Logs ({0})'}" FontSize="10" Foreground="{DynamicResource BrushText2}" VerticalAlignment="Center"/>
                                          </StackPanel>
                                      </ToggleButton>
                                  </StackPanel>
@@ -594,7 +594,7 @@
                                   cluster + "Presets ▾" toggle now lives behind one gear icon, opt-in
                                   to view instead of permanently on-screen. Nothing here was deleted. -->
                              <DropDownButton Padding="10,6" CornerRadius="6" FontSize="10"
-                                             Background="#2D2D2D" BorderBrush="#444" BorderThickness="1" Foreground="#AAA"
+                                             Background="{DynamicResource BrushBg3}" BorderBrush="#444" BorderThickness="1" Foreground="{DynamicResource BrushText1}"
                                              ToolTip.Tip="Concurrency, quality profile and batch presets">
                                  <StackPanel Orientation="Horizontal" Spacing="5">
                                      <TextBlock Text="⚙" FontSize="12" VerticalAlignment="Center"/>
@@ -606,8 +606,8 @@
                                              <StackPanel Spacing="12" Width="260">
                                                  <StackPanel Spacing="6">
                                                      <Grid ColumnDefinitions="*,Auto">
-                                                         <TextBlock Grid.Column="0" Text="CONCURRENCY" FontSize="9" FontWeight="Bold" Foreground="#555" LetterSpacing="1" VerticalAlignment="Center"/>
-                                                         <TextBlock Grid.Column="1" Text="{Binding MaxConcurrentDownloads}" FontSize="11" FontWeight="Bold" Foreground="#00BFFF"/>
+                                                         <TextBlock Grid.Column="0" Text="CONCURRENCY" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushText2}" LetterSpacing="1" VerticalAlignment="Center"/>
+                                                         <TextBlock Grid.Column="1" Text="{Binding MaxConcurrentDownloads}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}"/>
                                                      </Grid>
                                                      <Slider Minimum="1" Maximum="20" Value="{Binding MaxConcurrentDownloads}" TickFrequency="1" IsSnapToTickEnabled="True"/>
                                                  </StackPanel>
@@ -619,7 +619,7 @@
                                                  <Border Background="#2A2A35" Height="1"/>
 
                                                  <StackPanel Spacing="6">
-                                                     <TextBlock Text="PROFILE" FontSize="9" FontWeight="Bold" Foreground="#555" LetterSpacing="1"/>
+                                                     <TextBlock Text="PROFILE" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushText2}" LetterSpacing="1"/>
                                                      <StackPanel Orientation="Horizontal" Spacing="6">
                                                          <ToggleButton Classes="profileChip nonStrict" IsChecked="{Binding DownloadProfileNonStrict, Mode=TwoWay}" ToolTip.Tip="Non-Strict: FLAC + MP3">
                                                              <TextBlock Text="Non-Strict" FontSize="10" FontWeight="SemiBold"/>
@@ -635,7 +635,7 @@
                                                  </StackPanel>
 
                                                  <StackPanel Spacing="6">
-                                                     <TextBlock Text="BATCH PRESET" FontSize="9" FontWeight="Bold" Foreground="#555" LetterSpacing="1"/>
+                                                     <TextBlock Text="BATCH PRESET" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushText2}" LetterSpacing="1"/>
                                                      <StackPanel Orientation="Horizontal" Spacing="6">
                                                          <ToggleButton Classes="profileChip nonStrict"
                                                                        IsChecked="{Binding SelectedBatchProfile, Converter={StaticResource EnumToCheckedConverter}, ConverterParameter=DJSetPrep}"
@@ -667,7 +667,7 @@
     </Border>
 
         <!-- Phase 12.3: Bulk Selection Action Bar (Overlay) -->
-        <Border Grid.Row="0" Background="#007ACC" Padding="24,20" BorderBrush="#005A9E" BorderThickness="0,0,0,1" IsVisible="{Binding HasSelection}">
+        <Border Grid.Row="0" Background="{DynamicResource BrushAccentFill}" Padding="24,20" BorderBrush="#005A9E" BorderThickness="0,0,0,1" IsVisible="{Binding HasSelection}">
             <Grid ColumnDefinitions="Auto, *, Auto">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="16">
                     <TextBlock Text="{Binding SelectedItems.Count}" FontSize="28" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
@@ -677,7 +677,7 @@
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12">
                     <Button Command="{Binding VipStartSelectedCommand}"
                             Background="White"
-                            Foreground="#007ACC"
+                            Foreground="{DynamicResource BrushAccent}"
                             Padding="16,8"
                             CornerRadius="6"
                             FontWeight="Bold">
@@ -854,7 +854,7 @@
                                 </Style>
                                 <Style Selector="TabItem:selected">
                                     <Setter Property="Foreground" Value="White"/>
-                                    <Setter Property="BorderBrush" Value="#4EC9B0"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource BrushAccent}"/>
                                 </Style>
                                 <Style Selector="TabItem:pointerover">
                                     <Setter Property="Foreground" Value="#AAA"/>
@@ -878,7 +878,7 @@
                                         <!-- Active tab toolbar: grouping toggle + status chips -->
                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                             <ToggleButton Classes="sessionChip" Content="Group by playlist" IsChecked="{Binding GroupActiveByPlaylist, Mode=TwoWay}"/>
-                                            <Border Width="1" Background="#333" Margin="4,2"/>
+                                            <Border Width="1" Background="{DynamicResource BrushBg4}" Margin="4,2"/>
                                             <ToggleButton Classes="sessionChip" Content="All" IsChecked="{Binding RowStatusFilterAll, Mode=TwoWay}"/>
                                             <ToggleButton Classes="sessionChip" Content="Searching" IsChecked="{Binding RowStatusFilterSearching, Mode=TwoWay}"/>
                                             <ToggleButton Classes="sessionChip" Content="Downloading" IsChecked="{Binding RowStatusFilterDownloading, Mode=TwoWay}"/>
@@ -901,7 +901,7 @@
                                         <!-- Grouped-by-playlist view -->
                                         <Border Classes="hubSectionCard" IsVisible="{Binding GroupActiveByPlaylist}">
                                             <StackPanel Spacing="10">
-                                                <TextBlock Text="{Binding QueuedCount, StringFormat='{}{0} tracks waiting'}" FontSize="10" Foreground="#666"/>
+                                                <TextBlock Text="{Binding QueuedCount, StringFormat='{}{0} tracks waiting'}" FontSize="10" Foreground="{DynamicResource BrushText2}"/>
                                                 <ItemsRepeater ItemsSource="{Binding ActiveGroups}">
                                                     <ItemsRepeater.Layout>
                                                         <StackLayout Spacing="4"/>
@@ -913,7 +913,7 @@
                                             </StackPanel>
                                         </Border>
 
-                                        <TextBlock Text="No active downloads" FontSize="13" Foreground="#555" HorizontalAlignment="Center"
+                                        <TextBlock Text="No active downloads" FontSize="13" Foreground="{DynamicResource BrushText2}" HorizontalAlignment="Center"
                                                    Margin="0,32,0,0" IsVisible="{Binding !HubActiveRows.Count}"/>
 
                                         <!-- Peer contribution dashboard — who's actively sending us tracks right now -->
@@ -926,7 +926,7 @@
                                             <Expander.Header>
                                                 <StackPanel Orientation="Horizontal" Spacing="12" Margin="8,4">
                                                     <TextBlock Text="PEER LANES" FontSize="10" FontWeight="Black" Foreground="#FFA500" LetterSpacing="1"/>
-                                                    <TextBlock Text="{Binding ByPeerGroups.Count, StringFormat='{}{0} active contributor(s)'}" FontSize="9" Foreground="#666" VerticalAlignment="Center" FontStyle="Italic"/>
+                                                    <TextBlock Text="{Binding ByPeerGroups.Count, StringFormat='{}{0} active contributor(s)'}" FontSize="9" Foreground="{DynamicResource BrushText2}" VerticalAlignment="Center" FontStyle="Italic"/>
                                                 </StackPanel>
                                             </Expander.Header>
                                             <ScrollViewer Margin="12,0,12,12" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Height="150">
@@ -947,13 +947,13 @@
                                                                                    VerticalAlignment="Center"/>
                                                                     </StackPanel>
                                                                     <StackPanel Orientation="Horizontal" Spacing="6">
-                                                                        <Border Background="#252526" CornerRadius="4" Padding="6,2">
+                                                                        <Border Background="{DynamicResource BrushBg2}" CornerRadius="4" Padding="6,2">
                                                                             <TextBlock Text="{Binding SpeedDisplay}"
                                                                                        FontSize="10" FontWeight="Bold"
                                                                                        Foreground="{Binding LaneAccentColor}"/>
                                                                         </Border>
-                                                                        <Border Background="#252526" CornerRadius="4" Padding="6,2">
-                                                                            <TextBlock Text="{Binding TrackCountDisplay}" FontSize="10" Foreground="#888"/>
+                                                                        <Border Background="{DynamicResource BrushBg2}" CornerRadius="4" Padding="6,2">
+                                                                            <TextBlock Text="{Binding TrackCountDisplay}" FontSize="10" Foreground="{DynamicResource BrushText2}"/>
                                                                         </Border>
                                                                     </StackPanel>
                                                                     <ItemsRepeater ItemsSource="{Binding Tracks}">
@@ -963,7 +963,7 @@
                                                                         <ItemsRepeater.ItemTemplate>
                                                                             <DataTemplate>
                                                                                 <TextBlock Text="{Binding TrackTitle}"
-                                                                                           FontSize="9" Foreground="#666"
+                                                                                           FontSize="9" Foreground="{DynamicResource BrushText2}"
                                                                                            TextTrimming="CharacterEllipsis" MaxWidth="162"/>
                                                                             </DataTemplate>
                                                                         </ItemsRepeater.ItemTemplate>
@@ -996,7 +996,7 @@
 
                                         <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding AttentionRows.Count}">
                                             <TextBlock Grid.Column="0" Text="Tracks that need a decision — retry, or leave for later."
-                                                       FontSize="11" Foreground="#666" VerticalAlignment="Center"/>
+                                                       FontSize="11" Foreground="{DynamicResource BrushText2}" VerticalAlignment="Center"/>
                                             <Button Grid.Column="1"
                                                     Command="{Binding RetryAllFailedCommand}"
                                                     Background="#1A2A1A" BorderBrush="#2E7049" BorderThickness="1"
@@ -1078,7 +1078,7 @@
                                         <StackPanel IsVisible="{Binding !AttentionRows.Count}"
                                                     HorizontalAlignment="Center" Spacing="8" Margin="0,32,0,0">
                                             <TextBlock Text="✓" FontSize="28" HorizontalAlignment="Center" Opacity="0.25"/>
-                                            <TextBlock Text="Nothing needs attention" FontSize="13" Foreground="#555" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="Nothing needs attention" FontSize="13" Foreground="{DynamicResource BrushText2}" HorizontalAlignment="Center"/>
                                         </StackPanel>
                                     </StackPanel>
                                 </ScrollViewer>
@@ -1121,7 +1121,7 @@
                                                 </ItemsRepeater.ItemTemplate>
                                             </ItemsRepeater>
                                         </Border>
-                                        <TextBlock Text="Nothing completed yet" FontSize="13" Foreground="#555" HorizontalAlignment="Center"
+                                        <TextBlock Text="Nothing completed yet" FontSize="13" Foreground="{DynamicResource BrushText2}" HorizontalAlignment="Center"
                                                    Margin="0,32,0,0" IsVisible="{Binding !HubCompletedRows.Count}"/>
                                     </StackPanel>
                                 </ScrollViewer>
@@ -1174,12 +1174,12 @@
                                         </StackPanel>
 
                                         <!-- Cross-project synergy: same track already exists elsewhere -->
-                                        <Border Background="#1A1F2C" CornerRadius="4" Padding="8,6" BorderBrush="#00BFFF" BorderThickness="1"
+                                        <Border Background="#1A1F2C" CornerRadius="4" Padding="8,6" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1"
                                                 IsVisible="{Binding Track.HasCrossProjectReference}">
                                             <StackPanel Spacing="4">
-                                                <TextBlock Text="FOUND IN" FontSize="9" Foreground="#00BFFF" FontWeight="Black" LetterSpacing="0.8"/>
-                                                <TextBlock Text="{Binding Track.CrossProjectReference}" FontSize="11" Foreground="#00BFFF" FontWeight="Bold" TextWrapping="Wrap"/>
-                                                <Button Command="{Binding Track.AddToProjectCommand}" Background="#00BFFF" Foreground="Black" Padding="8,3" CornerRadius="3" HorizontalAlignment="Left">
+                                                <TextBlock Text="FOUND IN" FontSize="9" Foreground="{DynamicResource BrushAccent}" FontWeight="Black" LetterSpacing="0.8"/>
+                                                <TextBlock Text="{Binding Track.CrossProjectReference}" FontSize="11" Foreground="{DynamicResource BrushAccent}" FontWeight="Bold" TextWrapping="Wrap"/>
+                                                <Button Command="{Binding Track.AddToProjectCommand}" Background="{DynamicResource BrushAccentFill}" Foreground="Black" Padding="8,3" CornerRadius="3" HorizontalAlignment="Left">
                                                     <TextBlock Text="ADD TO CURRENT PROJECT" FontSize="9" FontWeight="Black"/>
                                                 </Button>
                                             </StackPanel>
@@ -1244,7 +1244,7 @@
                                         <Button Content="Force Download" Command="{Binding Track.ForceDownloadIgnoreGuardsCommand}"
                                                 IsVisible="{Binding Track.IsFailed}"
                                                 Background="#0D1F2E" BorderBrush="#1E3D5C" BorderThickness="1"
-                                                Foreground="#00BFFF" CornerRadius="4" Padding="10,5" FontSize="11"
+                                                Foreground="{DynamicResource BrushAccent}" CornerRadius="4" Padding="10,5" FontSize="11"
                                                 ToolTip.Tip="Force download, ignoring quality guards"/>
                                         <Button Content="Reveal" Command="{Binding Track.RevealFileCommand}"
                                                 Background="#1A2230" BorderBrush="#2A4060" BorderThickness="1"
@@ -1259,23 +1259,23 @@
                 <!-- Phase 2: Live Engine Feed (Collapsible Overlay) -->
                 <Border VerticalAlignment="Bottom" 
                         Background="#161617" 
-                BorderBrush="#2D2D2D" 
+                BorderBrush="{DynamicResource BrushBg3}" 
                 BorderThickness="0,2,0,0" 
                 Height="220" 
                 IsVisible="{Binding ShowEngineLogs}"
                 BoxShadow="0 -10 20 0 #A0000000">
             <Grid RowDefinitions="Auto, *">
-                <Border Grid.Row="0" Background="#1E1E1E" Padding="16,8" BorderBrush="#2D2D2D" BorderThickness="0,0,0,1">
+                <Border Grid.Row="0" Background="{DynamicResource BrushBg1}" Padding="16,8" BorderBrush="{DynamicResource BrushBg3}" BorderThickness="0,0,0,1">
                     <Grid ColumnDefinitions="*, Auto">
                         <StackPanel Orientation="Horizontal" Spacing="12">
-                            <PathIcon Data="{StaticResource document_text_regular}" Width="14" Height="14" Foreground="#4EC9B0"/>
+                            <PathIcon Data="{StaticResource document_text_regular}" Width="14" Height="14" Foreground="{DynamicResource BrushAccent}"/>
                             <TextBlock Text="LIVE ENGINE FEED" FontSize="11" FontWeight="Black" Foreground="#EEE" LetterSpacing="2" VerticalAlignment="Center"/>
-                            <TextBlock Text="•" Foreground="#444" VerticalAlignment="Center"/>
-                            <TextBlock Text="Real-time Search &amp; Forensic Diagnostics" FontSize="11" Foreground="#666" VerticalAlignment="Center"/>
+                            <TextBlock Text="•" Foreground="{DynamicResource BrushText2}" VerticalAlignment="Center"/>
+                            <TextBlock Text="Real-time Search &amp; Forensic Diagnostics" FontSize="11" Foreground="{DynamicResource BrushText2}" VerticalAlignment="Center"/>
                         </StackPanel>
                         
                         <Button Grid.Column="1" Command="{Binding ToggleLogsCommand}" Background="Transparent" Padding="4">
-                             <PathIcon Data="{StaticResource dismiss_regular}" Width="16" Height="16" Foreground="#666"/>
+                             <PathIcon Data="{StaticResource dismiss_regular}" Width="16" Height="16" Foreground="{DynamicResource BrushText2}"/>
                         </Button>
                     </Grid>
                 </Border>
@@ -1290,11 +1290,11 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Grid ColumnDefinitions="80, 80, 80, *" Margin="0,0,0,4">
-                                     <TextBlock Grid.Column="0" Text="{Binding Timestamp, StringFormat='{}{0:HH:mm:ss}'}" Foreground="#555" FontSize="11" FontFamily="Consolas"/>
+                                     <TextBlock Grid.Column="0" Text="{Binding Timestamp, StringFormat='{}{0:HH:mm:ss}'}" Foreground="{DynamicResource BrushText2}" FontSize="11" FontFamily="Consolas"/>
                                      <Border Grid.Column="1" HorizontalAlignment="Left" Padding="6,1" CornerRadius="3" Background="#222">
                                          <TextBlock Text="{Binding Level}" Foreground="{Binding Level, Converter={StaticResource LogLevelColorConverter}}" FontSize="10" FontWeight="Bold" FontFamily="Consolas"/>
                                      </Border>
-                                     <TextBlock Grid.Column="2" Text="{Binding Stage}" Foreground="#666" FontSize="11" Opacity="0.7" FontFamily="Consolas"/>
+                                     <TextBlock Grid.Column="2" Text="{Binding Stage}" Foreground="{DynamicResource BrushText2}" FontSize="11" Opacity="0.7" FontFamily="Consolas"/>
                                      <TextBlock Grid.Column="3" Text="{Binding Message}" Foreground="#DCDCDC" FontSize="11" FontFamily="Consolas" TextWrapping="Wrap"/>
                                 </Grid>
                             </DataTemplate>
@@ -1308,6 +1308,6 @@
     </Grid>
 
     <Button x:Name="BackToSimple" Content="Simple view" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Top"
-            Margin="0,10,18,0" Padding="12,6" CornerRadius="8" Background="#334EC9B0"/>
+            Margin="0,10,18,0" Padding="12,6" CornerRadius="8" Background="#33FF5C97"/>
     </Panel>
 </UserControl>

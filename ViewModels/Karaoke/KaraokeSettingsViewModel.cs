@@ -192,11 +192,14 @@ public sealed class KaraokeSettingsViewModel : ReactiveObject
 
     public string[] VocalsOptions { get; } = { "Off", "Guide", "Full" };
 
+    public string[] MicMonitorOptions { get; } = Enum.GetNames<Singularity.Karaoke.Audio.MicMonitorLevel>();
+
     public string[] Difficulties { get; } = { "Easy", "Medium", "Hard" };
 
     /// <summary>Names on the high scores.</summary>
     public string Player1Name { get => _config.KaraokePlayer1Name; set => Set(v => _config.KaraokePlayer1Name = string.IsNullOrWhiteSpace(v) ? "Player 1" : v.Trim(), value); }
     public string Player2Name { get => _config.KaraokePlayer2Name; set => Set(v => _config.KaraokePlayer2Name = string.IsNullOrWhiteSpace(v) ? "Player 2" : v.Trim(), value); }
+    public string Player3Name { get => _config.KaraokePlayer3Name; set => Set(v => _config.KaraokePlayer3Name = string.IsNullOrWhiteSpace(v) ? "Player 3" : v.Trim(), value); }
 
     /// <summary>How close singing must be to count (also on the Sing page).</summary>
     public string Difficulty
@@ -216,6 +219,17 @@ public sealed class KaraokeSettingsViewModel : ReactiveObject
         set => Set(v => _config.KaraokeVocals = v, value ?? "Off");
     }
 
+    /// <summary>The microphones through the speakers, over the song (also M on the Sing page).</summary>
+    public string MicMonitor
+    {
+        get => _sing.MicMonitor.ToString();
+        set
+        {
+            if (Enum.TryParse<Singularity.Karaoke.Audio.MicMonitorLevel>(value, out var level)) _sing.MicMonitor = level;
+            this.RaisePropertyChanged();
+        }
+    }
+
     public double TextScale
     {
         get => _sing.TextScale;
@@ -229,11 +243,17 @@ public sealed class KaraokeSettingsViewModel : ReactiveObject
 
     public string TextScaleText => $"{TextScale:P0}";
 
+    public StageColours Colours => _sing.Colours;
+
     public ICommand OpenMicrophoneCommand { get; }
 
     // ── System ─────────────────────────────────────────────────────────────
 
-    public string AiStatus => InferenceWorkerOptions.Discover() is not null
+    private static bool AiMissesGraphicsCard => InferenceWorkerOptions.Discover() is { MissesTheGraphicsCard: true };
+
+    public string AiStatus => AiMissesGraphicsCard
+        ? "Installed without graphics card support, so each song takes minutes longer. Set it up again to use your NVIDIA card."
+        : InferenceWorkerOptions.Discover() is not null
         ? "Installed: makes charts and removes vocals"
         : "Not found: no AI charts or vocal removal. Set up inference/ (see its README), then choose its folder.";
 
@@ -253,7 +273,7 @@ public sealed class KaraokeSettingsViewModel : ReactiveObject
         }
     }
 
-    public bool CanSetUpAi => !AiInstalled && SetupScript is not null;
+    public bool CanSetUpAi => (!AiInstalled || AiMissesGraphicsCard) && SetupScript is not null;
 
     /// <summary>Runs the worker setup in its own console window: it downloads several GB and shows its progress.</summary>
     public void SetUpAi()

@@ -36,6 +36,9 @@ Sources: UltraStar Deluxe and UltraStar Play.
 - [ ] Group by edition, genre, folder
 - [ ] Playlists (reuse ORBIT playlists)
 - [x] Jukebox mode (play with lyrics, no singing; random next song, N skips)
+- [x] Three singers: a mic row per player (device, channel, live meter, two-mic adapter button); singers of one part share a lane, one coloured stripe each
+- [x] Microphones through the speakers over the song (Off/Low/Mid/Loud; M while singing)
+- [x] Party (90 s) mode: sing ~90 s of each random song, starting 5 s before the lyrics, finishing the line in progress; N skips
 
 **Singing**
 - [ ] 1–6 players: 2 work (two microphones, or a two-mic adapter split left and right)
@@ -115,6 +118,14 @@ Still open:
 - [x] Check charts against the singer: AI charts' steadily-wrong notes corrected at import, "lines may be off" and
   "chart doesn't match the recording" in song select and on the Sing page.
 
+### Background dancers (Singularity 2.0)
+
+- [x] 1-3 dancers per singer seen by a Kinect V2, a routine made for any song, up to 1,000 extra points for the singer.
+- [x] Kinect check on the Microphone page; singers recognised by the microphone at their mouth.
+- [ ] Tune the strictness and the singer recognition with real people (so far only tested with simulated ones).
+- [x] Costumed dancers left and right over the video, behind the notes or in a panel; gold moves.
+- [x] Record your own routine for a song in front of the Kinect.
+
 ### Larger work
 
 - **Better AI charts**, measured with ChartBench: recall is about 70% at 100 ms and pitch within a semitone about 85%.
@@ -124,9 +135,6 @@ Still open:
 - **Party modes**: teams, rounds, duel, blind, until-5000.
 
 ### Known issues
-
-- When a download is slow, the download center starts the same file from a second peer as a backup; both can write to
-  the same `.part` file for a moment ("being used by another process" in the log). The file finishes correctly.
 
 - The default song folder `D:\KARAOKE\songs` is a fixed guess; other machines choose theirs in Settings.
 - Songs queued from "Make karaoke songs from my downloads" before 0.1.0-alpha weren't saved; click it again once.

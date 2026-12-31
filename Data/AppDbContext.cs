@@ -8,6 +8,8 @@ namespace Singularity.Data;
 
 public class AppDbContext : DbContext
 {
+    private static readonly Singularity.Database.Interceptors.WalModeInterceptor SharedWalModeInterceptor = new();
+
     public AppDbContext()
     {
     }
@@ -62,7 +64,7 @@ public class AppDbContext : DbContext
                 options.CommandTimeout(30); // 30 second timeout for long operations
             })
             // Issue #45: apply WAL mode + PRAGMAs before any EF Core operation runs
-            .AddInterceptors(new Singularity.Database.Interceptors.WalModeInterceptor())
+            .AddInterceptors(SharedWalModeInterceptor)
             .ConfigureWarnings(warnings =>
             {
                 // Suppress this warning since we use runtime schema patching via SchemaMigratorService
@@ -136,6 +138,13 @@ public class AppDbContext : DbContext
             .Ignore(t => t.AudioFeatures)
             .Ignore(t => t.TechnicalDetails)
             .Ignore(t => t.Job);
+
+        // The library's default order is newest first. Without this index every page of it
+        // reads and sorts the whole library.
+        modelBuilder.Entity<LibraryEntryEntity>()
+            .HasIndex(e => e.AddedAt)
+            .IsDescending()
+            .HasDatabaseName("IX_LibraryEntries_AddedAt");
 
         // Phase 0: Fast Lookup Index for Orchestration
         modelBuilder.Entity<TrackEntity>()

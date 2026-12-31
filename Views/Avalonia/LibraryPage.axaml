@@ -15,7 +15,7 @@
              xmlns:ia="clr-namespace:Avalonia.Xaml.Interactions.Core;assembly=Avalonia.Xaml.Interactions"
              x:Class="Singularity.Views.Avalonia.LibraryPage"
              x:DataType="vm:LibraryViewModel"
-             Background="#1E1E1E" Foreground="White">
+             Background="{DynamicResource BrushBg1}" Foreground="White">
 
 
     <UserControl.Resources>
@@ -157,7 +157,7 @@
                                 Background="#14FFFFFF" CornerRadius="8">
                             <TextBlock Text="{Binding IsNavigationCollapsed, Converter={StaticResource BoolToTextConverter}, ConverterParameter='›,‹'}" FontSize="20" FontWeight="SemiBold" Opacity="0.9"/>
                         </Button>
-                        <TextBlock Grid.Column="1" Text="LIBRARY" FontSize="12" FontWeight="Bold" Foreground="#888" VerticalAlignment="Center" IsVisible="{Binding !IsNavigationCollapsed}" Margin="0,0,8,0"/>
+                        <TextBlock Grid.Column="1" Text="LIBRARY" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource BrushText2}" VerticalAlignment="Center" IsVisible="{Binding !IsNavigationCollapsed}" Margin="0,0,8,0"/>
 
                         <!-- Spacer to push actions to the right -->
                         <Panel Grid.Column="2" IsVisible="{Binding !IsNavigationCollapsed}"/>
@@ -265,7 +265,7 @@
                             <!-- Section: Project Workspace -->
                             <Separator Height="1" Background="#2A2A2A" Margin="12,4"/>
                             <Grid ColumnDefinitions="*,Auto" Margin="16,4,12,4">
-                                <TextBlock Grid.Column="0" Text="PROJECTS" FontSize="10" FontWeight="Bold" Foreground="#555" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="0" Text="PROJECTS" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource BrushText2}" VerticalAlignment="Center"/>
                                 <Button Grid.Column="1" Command="{Binding Projects.CreateFolderCommand}"
                                         Classes="icon-button" ToolTip.Tip="New Folder" Padding="4">
                                     <TextBlock Text="📁➕" FontSize="11"/>
@@ -273,9 +273,9 @@
                             </Grid>
 
                             <!-- Project Filter -->
-                            <Border Background="#2D2D2D" BorderBrush="#333" BorderThickness="1" CornerRadius="8" Margin="8,4,8,8" Padding="10,2">
+                            <Border Background="{DynamicResource BrushBg3}" BorderBrush="{DynamicResource BrushBg4}" BorderThickness="1" CornerRadius="8" Margin="8,4,8,8" Padding="10,2">
                                 <Grid ColumnDefinitions="Auto,*">
-                                    <TextBlock Grid.Column="0" Text="🔍" FontSize="12" VerticalAlignment="Center" Foreground="#666"/>
+                                    <TextBlock Grid.Column="0" Text="🔍" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource BrushText2}"/>
                                     <TextBox Grid.Column="1" Text="{Binding Projects.SearchText, Mode=TwoWay}" Watermark="Filter projects..." Background="Transparent" BorderThickness="0" FontSize="12" Padding="8,6" Foreground="White"/>
                                 </Grid>
                             </Border>
@@ -606,7 +606,7 @@
             VerticalAlignment="Bottom" HorizontalAlignment="Center"
             MaxWidth="{Binding #RootPanel.Bounds.Width}"
             Background="#FF0B0B12" CornerRadius="32"
-            BorderBrush="#904EC9B0" BorderThickness="1.5"
+            BorderBrush="#90FF5C97" BorderThickness="1.5"
             BoxShadow="0 12 40 8 #FF000000"
             Padding="22,14" Margin="16,0,16,24"
             ZIndex="100">
@@ -614,9 +614,9 @@
         <StackPanel Orientation="Horizontal" Spacing="10">
 
             <!-- Selection count badge -->
-            <Border Background="#304EC9B0" CornerRadius="16" Padding="10,4">
+            <Border Background="#30FF5C97" CornerRadius="16" Padding="10,4">
                 <TextBlock Text="{Binding Tracks.SelectedTracks.Count, StringFormat='{}{0} selected'}"
-                           FontSize="12" FontWeight="SemiBold" Foreground="#4EC9B0"
+                           FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushAccent}"
                            VerticalAlignment="Center"/>
             </Border>
 
@@ -627,7 +627,7 @@
             <Button Command="{Binding Tracks.Operations.PlayTrackCommand}"
                     ToolTip.Tip="Clear queue and play selected tracks"
                     Padding="10,6" CornerRadius="18" FontSize="11"
-                    Background="#1A4EC9B0" Foreground="#4EC9B0">
+                    Background="#1AFF5C97" Foreground="{DynamicResource BrushAccent}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <TextBlock Text="▶️" FontSize="13"/>
                     <TextBlock Text="Play" VerticalAlignment="Center"/>
@@ -710,7 +710,7 @@
             <Button Command="{Binding BatchClearSelectionCommand}"
                     ToolTip.Tip="Deselect all"
                     Padding="8,6" CornerRadius="18" FontSize="11"
-                    Background="Transparent" Foreground="#888">
+                    Background="Transparent" Foreground="{DynamicResource BrushText2}">
                 <TextBlock Text="✕" FontSize="14"/>
             </Button>
 
@@ -721,7 +721,7 @@
     <!-- Recently Deleted Playlists overlay -->
     <Border IsVisible="{Binding IsRemovalHistoryVisible}" Background="#CC000000">
         <Border Width="480" MaxHeight="560" HorizontalAlignment="Center" VerticalAlignment="Center"
-                Background="#252526" CornerRadius="10" BorderBrush="#3E3E42" BorderThickness="1">
+                Background="{DynamicResource BrushBg2}" CornerRadius="10" BorderBrush="#3E3E42" BorderThickness="1">
             <Grid RowDefinitions="Auto,Auto,*">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="20,16,12,12">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
@@ -729,7 +729,7 @@
                         <TextBlock Text="Recently Deleted Playlists" FontSize="15" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
                     </StackPanel>
                     <Button Grid.Column="1" Command="{Binding CloseRemovalHistoryCommand}" Background="Transparent" BorderThickness="0" Padding="8,4">
-                        <TextBlock Text="✕" FontSize="14" Foreground="#AAA"/>
+                        <TextBlock Text="✕" FontSize="14" Foreground="{DynamicResource BrushText1}"/>
                     </Button>
                 </Grid>
 
@@ -737,8 +737,8 @@
 
                 <StackPanel Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="20,40"
                             IsVisible="{Binding !DeletedProjects.Count}">
-                    <TextBlock Text="Nothing here" FontSize="13" Foreground="#888" HorizontalAlignment="Center"/>
-                    <TextBlock Text="Playlists you remove from the list show up here for restoring." FontSize="11" Foreground="#666"
+                    <TextBlock Text="Nothing here" FontSize="13" Foreground="{DynamicResource BrushText2}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Playlists you remove from the list show up here for restoring." FontSize="11" Foreground="{DynamicResource BrushText2}"
                                TextWrapping="Wrap" TextAlignment="Center" MaxWidth="320"/>
                 </StackPanel>
 
@@ -751,7 +751,7 @@
                                         <TextBlock Grid.Column="0" Text="{Binding SourceIcon}" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                         <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding SourceTitle}" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock FontSize="11" Foreground="#888">
+                                            <TextBlock FontSize="11" Foreground="{DynamicResource BrushText2}">
                                                 <Run Text="{Binding TotalTracks}"/><Run Text=" tracks · deleted "/><Run Text="{Binding DeletedAt, StringFormat='{}{0:yyyy-MM-dd}'}"/>
                                             </TextBlock>
                                         </StackPanel>
@@ -776,7 +776,7 @@
             <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0"
                     Command="{Binding OpenSourcesCommand}" CommandParameter="Close"
                     Background="Transparent" BorderThickness="0" Padding="8,4">
-                <TextBlock Text="✕" FontSize="14" Foreground="#AAA"/>
+                <TextBlock Text="✕" FontSize="14" Foreground="{DynamicResource BrushText1}"/>
             </Button>
         </Grid>
     </Border>
@@ -788,7 +788,7 @@
          existed. -->
     <Border IsVisible="{Binding IsOrphanedTracksVisible}" Background="#CC000000">
         <Border Width="560" MaxHeight="560" HorizontalAlignment="Center" VerticalAlignment="Center"
-                Background="#252526" CornerRadius="10" BorderBrush="#3E3E42" BorderThickness="1">
+                Background="{DynamicResource BrushBg2}" CornerRadius="10" BorderBrush="#3E3E42" BorderThickness="1">
             <Grid RowDefinitions="Auto,Auto,*">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="20,16,12,12">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
@@ -796,14 +796,14 @@
                         <TextBlock Text="Orphaned Tracks" FontSize="15" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
                     </StackPanel>
                     <Button Grid.Column="1" Command="{Binding CloseOrphanedTracksCommand}" Background="Transparent" BorderThickness="0" Padding="8,4">
-                        <TextBlock Text="✕" FontSize="14" Foreground="#AAA"/>
+                        <TextBlock Text="✕" FontSize="14" Foreground="{DynamicResource BrushText1}"/>
                     </Button>
                 </Grid>
 
                 <Border Grid.Row="1" Height="1" Background="#3E3E42"/>
 
                 <TextBlock Grid.Row="2" Text="These library entries point at a file that no longer exists. Repoint to the file's new location, or remove the entry."
-                           Foreground="#888" FontSize="11" TextWrapping="Wrap" Margin="20,10,20,0"/>
+                           Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap" Margin="20,10,20,0"/>
 
                 <ScrollViewer Grid.Row="2" Margin="0,34,0,0" MaxHeight="440">
                     <ItemsControl ItemsSource="{Binding OrphanedTracks}" Margin="12,8">
@@ -813,8 +813,8 @@
                                     <Grid ColumnDefinitions="*,Auto,Auto">
                                         <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding Artist}" FontSize="11" Foreground="#AAA" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding FilePath}" FontSize="10" Foreground="#666" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Artist}" FontSize="11" Foreground="{DynamicResource BrushText1}" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding FilePath}" FontSize="10" Foreground="{DynamicResource BrushText2}" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                         <Button Grid.Column="1" Content="Repoint…" Command="{Binding RepointCommand}"
                                                 Padding="10,5" FontSize="11" CornerRadius="6" Margin="0,0,8,0"
@@ -839,7 +839,7 @@
             <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0"
                     Command="{Binding CloseLibraryHealthCommand}"
                     Background="Transparent" BorderThickness="0" Padding="8,4">
-                <TextBlock Text="✕" FontSize="14" Foreground="#AAA"/>
+                <TextBlock Text="✕" FontSize="14" Foreground="{DynamicResource BrushText1}"/>
             </Button>
         </Grid>
     </Border>
@@ -847,7 +847,7 @@
     <!-- Import History overlay -->
     <Border IsVisible="{Binding IsImportHistoryVisible}" Background="#CC000000">
         <Border Width="520" MaxHeight="560" HorizontalAlignment="Center" VerticalAlignment="Center"
-                Background="#252526" CornerRadius="10" BorderBrush="#3E3E42" BorderThickness="1">
+                Background="{DynamicResource BrushBg2}" CornerRadius="10" BorderBrush="#3E3E42" BorderThickness="1">
             <Grid RowDefinitions="Auto,Auto,*">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="20,16,12,12">
                     <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8">
@@ -855,7 +855,7 @@
                         <TextBlock Text="Import History" FontSize="15" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
                     </StackPanel>
                     <Button Grid.Column="1" Command="{Binding CloseImportHistoryCommand}" Background="Transparent" BorderThickness="0" Padding="8,4">
-                        <TextBlock Text="✕" FontSize="14" Foreground="#AAA"/>
+                        <TextBlock Text="✕" FontSize="14" Foreground="{DynamicResource BrushText1}"/>
                     </Button>
                 </Grid>
 
@@ -863,8 +863,8 @@
 
                 <StackPanel Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" Margin="20,40"
                             IsVisible="{Binding !ImportHistoryViewModel.ImportHistory.Count}">
-                    <TextBlock Text="Nothing here yet" FontSize="13" Foreground="#888" HorizontalAlignment="Center"/>
-                    <TextBlock Text="Playlists you've imported show up here so you can re-run a download pass on them." FontSize="11" Foreground="#666"
+                    <TextBlock Text="Nothing here yet" FontSize="13" Foreground="{DynamicResource BrushText2}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Playlists you've imported show up here so you can re-run a download pass on them." FontSize="11" Foreground="{DynamicResource BrushText2}"
                                TextWrapping="Wrap" TextAlignment="Center" MaxWidth="340"/>
                 </StackPanel>
 
@@ -877,7 +877,7 @@
                                         <TextBlock Grid.Column="0" Text="{Binding SourceIcon}" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                         <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding SourceTitle}" FontWeight="SemiBold" Foreground="White" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock FontSize="11" Foreground="#888">
+                                            <TextBlock FontSize="11" Foreground="{DynamicResource BrushText2}">
                                                 <Run Text="{Binding TotalTracks}"/><Run Text=" tracks · imported "/><Run Text="{Binding CreatedAt, StringFormat='{}{0:yyyy-MM-dd}'}"/>
                                             </TextBlock>
                                         </StackPanel>

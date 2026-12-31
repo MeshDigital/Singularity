@@ -2,67 +2,104 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Singularity.ViewModels.Karaoke"
              xmlns:k="clr-namespace:Singularity.Views.Avalonia.Karaoke"
+             xmlns:d="clr-namespace:Singularity.Views.Avalonia.Karaoke.Dance"
              x:Class="Singularity.Views.Avalonia.Karaoke.MicSetupPage"
              x:DataType="vm:MicSetupViewModel"
              x:CompileBindings="True"
-             Background="{DynamicResource BrushBg1}" Foreground="White">
+             Background="{StaticResource BrushBg1}" Foreground="{StaticResource BrushText0}">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.head">
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.hint"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    </UserControl.Styles>
     <ScrollViewer>
-        <StackPanel Margin="28,24" Spacing="18" MaxWidth="900" HorizontalAlignment="Left">
+        <!-- One panel per step, in the order you'd do them. Each singer's setup is the first; more about a singer goes under it. -->
+        <StackPanel Margin="32,24" Spacing="16" MaxWidth="1080" HorizontalAlignment="Left">
             <StackPanel Spacing="4">
-                <TextBlock Text="Microphone" FontSize="30" FontWeight="Bold"/>
-                <TextBlock Text="{Binding Status}" Foreground="#9AA"/>
+                <TextBlock Classes="page-title" Text="Microphone"/>
+                <TextBlock Classes="lead" Text="{Binding Status}"/>
             </StackPanel>
 
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <RadioButton Content="Player 1" GroupName="player" IsChecked="{Binding IsPlayer1}"/>
-                <RadioButton Content="Player 2" GroupName="player" IsChecked="{Binding IsPlayer2}"/>
-                <CheckBox Content="Two singers" IsChecked="{Binding Player2Enabled}" Margin="24,0,0,0"/>
-            </StackPanel>
-
-            <StackPanel Spacing="6" IsEnabled="{Binding PlayerSettingsEnabled}">
-                <TextBlock Text="Microphone" FontWeight="SemiBold"/>
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                    <ComboBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}" MinWidth="420"/>
-                    <ComboBox ItemsSource="{Binding Channels}" SelectedItem="{Binding SelectedChannel}" MinWidth="110"/>
+            <!-- One row per singer: everything to set up a mic, and a meter to see which mic is whose. -->
+            <Border Classes="panel">
+                <StackPanel Spacing="12">
+                    <TextBlock Classes="head" Text="Singers"/>
+                    <ItemsControl ItemsSource="{Binding Players}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PlayerMicRow">
+                                <StackPanel Spacing="4" Margin="0,4">
+                                    <Grid ColumnDefinitions="36,92,3*,8,150,16,2*,16,Auto">
+                                        <CheckBox IsChecked="{Binding Enabled}" IsEnabled="{Binding CanSwitchOff}" VerticalAlignment="Center" MinWidth="0" ToolTip.Tip="This player sings"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Title}" Foreground="{Binding Colour}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"/>
+                                        <ComboBox Grid.Column="2" ItemsSource="{Binding Devices}" SelectedItem="{Binding Device}" HorizontalAlignment="Stretch"
+                                                  IsEnabled="{Binding Enabled}" ToolTip.Tip="Input device"/>
+                                        <ComboBox Grid.Column="4" ItemsSource="{Binding Channels}" SelectedItem="{Binding Channel}" HorizontalAlignment="Stretch"
+                                                  IsEnabled="{Binding Enabled}" ToolTip.Tip="Which channel of the device: Left or Right for one of two mics on an adapter"/>
+                                        <ProgressBar Grid.Column="6" Minimum="0" Maximum="1" Value="{Binding Level}" Height="12" MinWidth="0" CornerRadius="6" Background="{StaticResource BrushBg4}"
+                                                     Foreground="{Binding Colour}" VerticalAlignment="Center" ToolTip.Tip="Live level: sing into a mic to see whose it is"/>
+                                        <RadioButton Grid.Column="8" GroupName="tested" Content="Test" IsChecked="{Binding IsTested}" MinWidth="0"
+                                                     ToolTip.Tip="Show this mic's note and pitch below, and use it for the click test"/>
+                                    </Grid>
+                                    <TextBlock Classes="hint" Text="{Binding Warning}" IsVisible="{Binding HasWarning}" Foreground="{StaticResource BrushWarning}" Margin="128,0,0,0"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Classes="quiet" Content="Two-mic adapter: player 1 Left, player 2 Right" Command="{Binding TwoMicAdapterCommand}"
+                            ToolTip.Tip="For a SingStar USB adapter or wireless dongle (set to 2 channels in Windows): uses player 1's device for both, one mic on each channel."/>
+                    <TextBlock Classes="hint"
+                               Text="Sing into each mic in turn: its player's bar moves. A SingStar USB adapter or wireless dongle is one device with two mics: set it to 2 channels in Windows, then player 1 Left and player 2 Right (the button above). A separate USB mic: its own device, Both."/>
                 </StackPanel>
-                <TextBlock TextWrapping="Wrap" Foreground="#889" FontSize="12"
-                           Text="Two separate microphones: give each player their own device (channel Mix). A two-mic karaoke adapter is one stereo device: player 1 Left, player 2 Right."/>
-            </StackPanel>
+            </Border>
 
-            <!-- Level: sing or speak 10-20 cm from the mic; it should pass the gate line clearly. -->
-            <StackPanel Spacing="6">
-                <TextBlock Text="Input level" FontWeight="SemiBold"/>
-                <Grid Height="14" Width="420" HorizontalAlignment="Left">
-                    <ProgressBar Minimum="0" Maximum="1" Value="{Binding LevelFraction}" Height="14"/>
-                </Grid>
-                <TextBlock Text="The game ignores input below -55 dBFS. Aim for -35 dBFS or louder while singing."
-                           Foreground="#889" FontSize="12"/>
-            </StackPanel>
+            <Grid ColumnDefinitions="*,16,380">
+                <Border Classes="panel">
+                    <StackPanel Spacing="16">
+                        <!-- Level: sing or speak 10-20 cm from the mic; it should pass the gate line clearly. -->
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="head" Text="Tested mic: input level"/>
+                            <ProgressBar Minimum="0" Maximum="1" Value="{Binding LevelFraction}" Height="14" CornerRadius="7" Background="{StaticResource BrushBg4}"/>
+                            <TextBlock Classes="hint" Text="The game ignores input below -55 dBFS. Aim for -35 dBFS or louder while singing."/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
 
-            <StackPanel Spacing="2">
-                <TextBlock Text="Recognised note" FontWeight="SemiBold"/>
-                <TextBlock Text="{Binding NoteText}" FontSize="56" FontWeight="Bold"/>
-                <TextBlock Text="{Binding DetailText}" Foreground="#AAB"/>
-            </StackPanel>
+                <Border Grid.Column="2" Classes="panel">
+                    <Grid RowDefinitions="Auto,*,Auto">
+                        <TextBlock Classes="head" Text="Sing a note"/>
+                        <TextBlock Grid.Row="1" Classes="poster" Text="{Binding NoteText}" FontSize="136" LineHeight="136" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Row="2" Text="{Binding DetailText}" Foreground="{StaticResource BrushText1}" HorizontalAlignment="Center"/>
+                    </Grid>
+                </Border>
+            </Grid>
 
-            <StackPanel Spacing="6">
-                <TextBlock Text="Pitch, last 4 seconds" FontWeight="SemiBold"/>
-                <k:PitchTrail Height="200"/>
-                <TextBlock Text="Hum a steady note: the dots should form a flat line, not jump between octaves."
-                           Foreground="#889" FontSize="12"/>
-            </StackPanel>
-
-            <StackPanel Spacing="8">
-                <TextBlock Text="Latency" FontWeight="SemiBold"/>
-                <TextBlock TextWrapping="Wrap" Foreground="#AAB"
-                           Text="How long the microphone takes to deliver what it hears. The click test plays a few clicks through the speakers and listens for them with the selected player's microphone; use speakers, not headphones. If Windows &quot;Audio enhancements&quot; are on for the mic, its echo cancellation may remove the clicks."/>
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                    <Button Content="Run click test" Command="{Binding CalibrateCommand}"/>
-                    <NumericUpDown Value="{Binding LatencyMs}" Minimum="0" Maximum="500" Increment="5" FormatString="0" Width="140"/>
-                    <TextBlock Text="ms" VerticalAlignment="Center"/>
+            <Border Classes="panel">
+                <StackPanel Spacing="10">
+                    <TextBlock Classes="head" Text="Pitch, last 4 seconds"/>
+                    <k:PitchTrail Height="200"/>
+                    <TextBlock Classes="hint" Text="Hum a steady note: the dots should form a flat line, not jump between octaves."/>
                 </StackPanel>
-                <TextBlock Text="{Binding CalibrationText}" TextWrapping="Wrap" Foreground="#CCD"/>
-            </StackPanel>
+            </Border>
+
+            <Border Classes="panel">
+                <StackPanel Spacing="10">
+                    <TextBlock Classes="head" Text="Latency"/>
+                    <TextBlock Classes="lead"
+                               Text="How long the microphone takes to deliver what it hears. The click test plays a few clicks through the speakers and listens for them with the selected player's microphone; use speakers, not headphones. If Windows &quot;Audio enhancements&quot; are on for the mic, its echo cancellation may remove the clicks."/>
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Button Classes="primary" Content="Run click test" Command="{Binding CalibrateCommand}" Padding="18,8"/>
+                        <NumericUpDown Value="{Binding LatencyMs}" Minimum="0" Maximum="500" Increment="5" FormatString="0" Width="140"/>
+                        <TextBlock Text="ms" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding CalibrationText}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="panel">
+                <d:KinectPanel Name="Kinect"/>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

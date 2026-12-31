@@ -93,7 +93,7 @@ public sealed class SongCardViewModel : ReactiveObject
         _versionIndex = ((_versionIndex + step) % Cluster.Versions.Count + Cluster.Versions.Count) % Cluster.Versions.Count;
         _coverRequested = false;
         _hasStems = _hasStemsFor(Entry);
-        foreach (var name in new[] { nameof(Version), nameof(Entry), nameof(VersionText), nameof(Details), nameof(Cover), nameof(HasStems), nameof(CanSeparate), nameof(IsNew), nameof(Artist), nameof(ChartWarning), nameof(HasChartWarning) })
+        foreach (var name in new[] { nameof(Version), nameof(Entry), nameof(VersionText), nameof(Details), nameof(Cover), nameof(HasStems), nameof(CanSeparate), nameof(IsNew), nameof(Artist), nameof(ChartWarning), nameof(HasChartWarning), nameof(IsDuet), nameof(HasVideo) })
             this.RaisePropertyChanged(name);
     }
 
@@ -126,6 +126,16 @@ public sealed class SongCardViewModel : ReactiveObject
 
     /// <summary>The song's best score at any difficulty; null when it was never sung.</summary>
     public int? BestScore { get; init; }
+
+    public bool HasBestScore => BestScore is not null;
+    public string BestScoreText => BestScore is { } best ? best.ToString("N0") : "";
+
+    /// <summary>The shown version has two parts.</summary>
+    public bool IsDuet => Version.IsDuet;
+    public bool HasVideo => Entry.VideoPath is not null;
+
+    /// <summary>"3 versions" on the card's corner; the arrows beside the big cover choose one.</summary>
+    public string VersionCount => $"{Cluster.Versions.Count} versions";
 
     /// <summary>The shown version was imported in the last few days.</summary>
     public bool IsNew => _isNewFor(Entry);
@@ -174,13 +184,14 @@ public sealed class SongCardViewModel : ReactiveObject
 }
 
 /// <summary>
-/// Decoded cover thumbnails (160 px wide), least recently used first out. Bounded so scrolling
+/// Decoded cover thumbnails, least recently used first out. Bounded so scrolling
 /// through thousands of songs doesn't keep thousands of bitmaps alive; an evicted cover that's still
 /// on screen stays alive through its Image control and is simply decoded again next time.
 /// </summary>
 internal static class CoverCache
 {
-    public const int DecodeWidth = 160;
+    /// <summary>A card on the wall is 160 to 220 px wide, more on a scaled display.</summary>
+    public const int DecodeWidth = 280;
     public const int Capacity = 300;
 
     private static readonly Dictionary<string, LinkedListNode<(string Path, Bitmap Bitmap)>> Map = new(StringComparer.OrdinalIgnoreCase);
@@ -299,6 +310,7 @@ public sealed class SongSelectViewModel : ReactiveObject
         _sing = sing;
         _navigation = navigation;
         _logger = logger;
+        ShowAllCommand = new RelayCommand(() => { SearchText = ""; Show = "All songs"; Language = AnyLanguage; });
         RefreshCommand = new AsyncRelayCommand(LoadAsync);
         // An import finished: rescan, if the list was loaded already (otherwise the first visit scans).
         _library.SongsAdded += () => Dispatcher.UIThread.Post(() =>
@@ -315,7 +327,8 @@ public sealed class SongSelectViewModel : ReactiveObject
                 || card?.Entry is { IsPlayable: true } e && File.Exists(Path.Combine(e.Folder, Singularity.Contracts.Song.SongPackage.MetadataFileName)));
         PlayCommand = new RelayCommand<SongCardViewModel>(card => { if (card?.Entry.IsPlayable == true) Jukebox(card.Entry); });
         JukeboxCommand = new RelayCommand(() => { if (RandomSong() is { } first) Jukebox(first); });
-        _sing.NextJukeboxSong = RandomSong;
+        PartyCommand = new RelayCommand(() => { if (RandomSong() is { } first) Party90(first); });
+        _sing.NextRandomSong = RandomSong;
     }
 
     public ObservableCollection<SongCardViewModel> Songs { get; } = new();
@@ -453,6 +466,9 @@ public sealed class SongSelectViewModel : ReactiveObject
         }
     }
 
+    /// <summary>The background dancers menu.</summary>
+    public Dance.DancersViewModel? Dancers => _sing.Dancers;
+
     public string[] Difficulties { get; } = { "Easy", "Medium", "Hard" };
 
     /// <summary>How close singing must be to count: Easy 2 semitones, Medium 1, Hard exact.</summary>
@@ -479,6 +495,9 @@ public sealed class SongSelectViewModel : ReactiveObject
     }
 
     public string TextScaleText => $"{TextScale:P0}";
+
+    /// <summary>The colours behind this page and the stage.</summary>
+    public StageColours Colours => _sing.Colours;
 
     private StageBrowseViewModel? _browse;
 
@@ -559,11 +578,35 @@ public sealed class SongSelectViewModel : ReactiveObject
         _navigation.NavigateTo("Sing");
     }
 
+    /// <summary>Party mode: about 90 s of each random song from the list, starting just before the lyrics.</summary>
+    public ICommand PartyCommand { get; }
+
+    private void Party90(SongEntry entry)
+    {
+        _preview.Stop();
+        _sing.StartParty(entry);
+        _navigation.NavigateTo("Sing");
+    }
+
+    /// <summary>
+    /// A random playable song from the list, not one of the last few played (party mode goes through a song every
+    /// 90 s, so plain chance would bring the same ones back soon).
+    /// </summary>
     private SongEntry? RandomSong()
     {
-        var playable = Songs.Where(c => c.Entry.IsPlayable).ToList();
-        return playable.Count == 0 ? null : playable[Random.Shared.Next(playable.Count)].Entry;
+        var playable = Songs.Where(c => c.Entry.IsPlayable).Select(c => c.Entry).ToList();
+        if (playable.Count == 0) return null;
+        int keepOut = Math.Min(_recentlyPlayed.Count, playable.Count / 2);
+        var recent = _recentlyPlayed.TakeLast(keepOut).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var fresh = playable.Where(e => !recent.Contains(e.Folder)).ToList();
+        var pick = fresh[Random.Shared.Next(fresh.Count)];
+        _recentlyPlayed.Add(pick.Folder);
+        if (_recentlyPlayed.Count > RecentlyPlayedLimit) _recentlyPlayed.RemoveAt(0);
+        return pick;
     }
+
+    private const int RecentlyPlayedLimit = 50;
+    private readonly List<string> _recentlyPlayed = new();
 
     /// <summary>Scans once, the first time the page is shown or phones are let in; waits for that scan when it is still running.</summary>
     public Task EnsureLoadedAsync() => _loaded ? _firstLoad : _firstLoad = LoadAsync();
@@ -573,7 +616,8 @@ public sealed class SongSelectViewModel : ReactiveObject
         _loaded = true;
         if (_library.Folders.Count == 0)
         {
-            StatusText = $"No song folders. Add UltraStar folders under [Karaoke] SongFolders in config.ini, or set {KaraokeLibrary.SongsDirEnvironmentVariable}.";
+            StatusText = "Add your UltraStar song folders in Settings, or make songs from a Spotify link on Add songs.";
+            RaiseEmpty();
             return;
         }
 
@@ -583,7 +627,7 @@ public sealed class SongSelectViewModel : ReactiveObject
         {
             var result = await _library.ScanAsync();
             // One card per song; charts of the same song are its versions.
-            var clusters = await Task.Run(() => SongClusters.Build(result.Songs, _library.TierOf, twoPlayers: _config.KaraokeMic2Enabled));
+            var clusters = await Task.Run(() => SongClusters.Build(result.Songs, _library.TierOf, twoPlayers: _config.KaraokeMic2Enabled || _config.KaraokeMic3Enabled));
             _all = clusters.Select(c => new SongCardViewModel(c, e => _stems.Find(e) is not null, _library.IsNew, _library.CheckOf)
             {
                 BestScore = _highScores?.Best(Singularity.Karaoke.Scoring.HighScoreTable.SongKey(c.Artist, c.Title))?.Score,
@@ -602,6 +646,7 @@ public sealed class SongSelectViewModel : ReactiveObject
         finally
         {
             IsLoading = false;
+            RaiseEmpty();
         }
         if (_scanAgain)
         {
@@ -654,6 +699,7 @@ public sealed class SongSelectViewModel : ReactiveObject
         foreach (var card in Sorted(_all.Where(c => words.All(c.SearchKey.Contains) && Shows(c)
                      && (_language == AnyLanguage || string.Equals(c.Entry.Song.Language?.Trim(), _language, StringComparison.OrdinalIgnoreCase)))))
             Songs.Add(card);
+        RaiseEmpty();
     }
 
     private void RefreshLanguages()
@@ -680,6 +726,19 @@ public sealed class SongSelectViewModel : ReactiveObject
     public ObservableCollection<QueuedSongViewModel> UpNext { get; } = new();
 
     public bool HasQueue => UpNext.Count > 0;
+
+    /// <summary>Nothing to show on the wall: an empty collection, or a search and filters that match nothing.</summary>
+    public bool IsEmpty => !IsLoading && Songs.Count == 0;
+    public string EmptyTitle => _all.Count == 0 ? "No songs yet" : "Nothing matches";
+    public string EmptyText => _all.Count == 0 ? StatusText : "Try fewer letters, or show all songs.";
+
+    /// <summary>Clears the search and every filter.</summary>
+    public ICommand ShowAllCommand { get; }
+
+    private void RaiseEmpty()
+    {
+        foreach (var name in new[] { nameof(IsEmpty), nameof(EmptyTitle), nameof(EmptyText) }) this.RaisePropertyChanged(name);
+    }
 
     private string _queueName = "";
 

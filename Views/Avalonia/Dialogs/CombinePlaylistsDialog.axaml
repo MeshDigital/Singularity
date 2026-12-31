@@ -12,7 +12,7 @@
         <StackPanel Grid.Row="0" Spacing="8" Margin="0,10,0,16">
             <TextBlock Text="Combine Playlists" FontSize="18" FontWeight="SemiBold" Foreground="White"/>
             <TextBlock Text="Pick 2 or more playlists — their tracks will be combined and ordered for smooth BPM/key transitions in a new playlist."
-                       FontSize="12" Foreground="#AAA" TextWrapping="Wrap"/>
+                       FontSize="12" Foreground="{DynamicResource BrushText1}" TextWrapping="Wrap"/>
         </StackPanel>
 
         <!-- Playlist checkbox list -->
@@ -26,7 +26,7 @@
                         <TextBlock Text="🎵" FontSize="16" VerticalAlignment="Center"/>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="{Binding Playlist.SourceTitle}" Foreground="White" FontWeight="Medium" FontSize="13"/>
-                            <TextBlock Text="{Binding Playlist.TotalTracks, StringFormat='{}{0} tracks'}" Foreground="#777" FontSize="11"/>
+                            <TextBlock Text="{Binding Playlist.TotalTracks, StringFormat='{}{0} tracks'}" Foreground="{DynamicResource BrushText2}" FontSize="11"/>
                         </StackPanel>
                     </StackPanel>
                 </DataTemplate>
@@ -35,7 +35,7 @@
 
         <!-- New playlist name -->
         <StackPanel Grid.Row="2" Spacing="8" Margin="0,0,0,12">
-            <TextBlock Text="New Playlist Name" FontSize="12" FontWeight="SemiBold" Foreground="#4EC9B0"/>
+            <TextBlock Text="New Playlist Name" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource BrushAccent}"/>
             <TextBox Text="{Binding NewPlaylistName, Mode=TwoWay}"
                      Watermark="Enter a name for the combined playlist..."
                      Background="#1E1E2E" Foreground="White"
@@ -50,10 +50,10 @@
 
         <!-- Action buttons -->
         <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12">
-            <Button Content="Cancel" Click="Cancel_Click" Background="Transparent" Foreground="#AAA" Padding="16,8"/>
+            <Button Content="Cancel" Click="Cancel_Click" Background="Transparent" Foreground="{DynamicResource BrushText1}" Padding="16,8"/>
             <Button Content="Combine &amp; Arrange" Click="Combine_Click"
                     IsEnabled="{Binding CanConfirm}"
-                    Background="#4EC9B0" Foreground="#151520" Padding="16,8" CornerRadius="6" FontWeight="Bold"/>
+                    Background="{DynamicResource BrushAccentFill}" Foreground="#151520" Padding="16,8" CornerRadius="6" FontWeight="Bold"/>
         </StackPanel>
     </Grid>
 </Window>

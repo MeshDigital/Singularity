@@ -120,7 +120,12 @@
     </Application.Resources>
     
     <Application.Styles>
-        <FluentTheme/>
+        <FluentTheme>
+            <FluentTheme.Palettes>
+                <!-- Fixed, so checkboxes, sliders and lists match the app instead of the user's Windows colour. -->
+                <ColorPaletteResources x:Key="Dark" Accent="#E3266B" RegionColor="#0E0C13"/>
+            </FluentTheme.Palettes>
+        </FluentTheme>
         <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
         <StyleInclude Source="avares://Avalonia.Controls.TreeDataGrid/Themes/Fluent.axaml"/>
         <StyleInclude Source="avares://Singularity/src/UI/Tokens/DpiTokens.axaml"/>
@@ -136,7 +141,7 @@
             <Setter Property="CornerRadius" Value="4"/>
         </Style>
         <Style Selector="Button.nav-item:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#333"/>
+            <Setter Property="Background" Value="{DynamicResource BrushBg4}"/>
             <Setter Property="Foreground" Value="White"/>
         </Style>
 
@@ -163,7 +168,7 @@
             <Setter Property="Foreground" Value="#888"/>
         </Style>
         <Style Selector="DropDownButton.tool:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="#333"/>
+            <Setter Property="Background" Value="{DynamicResource BrushBg4}"/>
             <Setter Property="Foreground" Value="White"/>
         </Style>
 
@@ -177,45 +182,6 @@
         <Style Selector="Button.danger:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="#66FF0000"/>
             <Setter Property="Foreground" Value="White"/>
-        </Style>
-
-        <!-- Phase 5B: Enhanced Filter Chip Styles -->
-        <Style Selector="ToggleButton.chip">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#888"/>
-            <Setter Property="BorderBrush" Value="#444"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="16"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Transitions">
-                <Transitions>
-                    <BrushTransition Property="Background" Duration="0:0:0.15"/>
-                    <BrushTransition Property="Foreground" Duration="0:0:0.15"/>
-                </Transitions>
-            </Setter>
-        </Style>
-        <Style Selector="ToggleButton.chip:pointerover">
-            <Setter Property="Background" Value="#2D2D2D"/>
-            <Setter Property="Foreground" Value="#CCC"/>
-            <Setter Property="BorderBrush" Value="#555"/>
-        </Style>
-        <Style Selector="ToggleButton.chip:checked">
-            <Setter Property="Background" Value="#4EC9B0"/>
-            <Setter Property="Foreground" Value="#1E1E1E"/>
-            <Setter Property="BorderBrush" Value="#4EC9B0"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-        </Style>
-        <Style Selector="ToggleButton.chip:checked:pointerover">
-            <Setter Property="Background" Value="#5FD9C0"/>
-        </Style>
-        <Style Selector="ToggleButton.chip.danger:checked">
-            <Setter Property="Background" Value="#FF6B6B"/>
-            <Setter Property="Foreground" Value="White"/>
-            <Setter Property="BorderBrush" Value="#FF6B6B"/>
-        </Style>
-        <Style Selector="ToggleButton.chip.danger:checked:pointerover">
-            <Setter Property="Background" Value="#FF8A8A"/>
         </Style>
 
         <!-- Stalled / Warning Pulse -->

@@ -1,4 +1,4 @@
-# Builds the app and runs Tests/Singularity.Tests on every push and pull request.
+# Builds the app and runs Tests/Singularity.Tests and Tests/Singularity.HeadlessTests on every push and pull request.
 #
 # Not run here, because a hosted runner doesn't have what they need:
 #   - needs a real UltraStar song collection (SINGULARITY_SONGS_DIR); xunit reports these as skipped:
@@ -40,13 +40,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 9.0.x
-
-      # The runner also has newer SDKs, and dotnet picks the newest unless told otherwise.
-      - name: Use the .NET 9 SDK
-        run: |
-          dotnet new globaljson --sdk-version 9.0.100 --roll-forward latestFeature
-          dotnet --version
+          global-json-file: global.json
 
       - uses: actions/setup-python@v6
         with:
@@ -78,6 +72,14 @@ jobs:
           dotnet test Tests/Singularity.Tests/Singularity.Tests.csproj --no-build
           --filter "FullyQualifiedName!~Flac_SeeksExactly_WhereCurrentTimeFails"
           --logger "console;verbosity=normal" --logger "trx;LogFileName=tests.trx"
+          --results-directory TestResults
+
+      # The real app without a screen: every page opens, and song select and the stage work.
+      - name: Test the interface
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
+        run: >
+          dotnet test Tests/Singularity.HeadlessTests/Singularity.HeadlessTests.csproj
+          --logger "console;verbosity=normal" --logger "trx;LogFileName=headless.trx"
           --results-directory TestResults
 
       - name: Summarize

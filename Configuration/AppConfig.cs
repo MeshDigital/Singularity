@@ -33,21 +33,46 @@ public class AppConfig
 
     public string KaraokeMic2Channel { get; set; } = "Right";
 
+    /// <summary>Whether a third singer plays (e.g. a USB mic next to a two-mic SingStar adapter).</summary>
+    public bool KaraokeMic3Enabled { get; set; }
+
+    /// <summary>Player 3's device; may share a device with another player on another channel.</summary>
+    public string KaraokeMic3DeviceId { get; set; } = "";
+
+    public string KaraokeMic3Channel { get; set; } = "Mix";
+
     /// <summary>Display the sing stage goes full screen on ("x,y" of its desktop position); empty = the main window.</summary>
     public string KaraokeStageScreen { get; set; } = "";
 
     /// <summary>Original vocals while singing, when the song has separated stems: Off, Guide (quiet) or Full.</summary>
     public string KaraokeVocals { get; set; } = "Off";
 
+    /// <summary>The singers' microphones through the speakers, over the song: Off, Low, Mid or Loud.</summary>
+    public string KaraokeMicMonitor { get; set; } = "Off";
+
     /// <summary>How close to the note singing has to be: Easy (2 semitones), Medium (1) or Hard (exact).</summary>
     public string KaraokeDifficulty { get; set; } = "Medium";
 
-    /// <summary>Singer names for the high scores (player 1 and 2).</summary>
+    /// <summary>Background dancers per singer, seen by a Kinect V2: 0 (off) to 3.</summary>
+    public int KaraokeDancers { get; set; }
+
+    /// <summary>The singers stand where the Kinect doesn't see them, so all six people it can follow may dance.</summary>
+    public bool KaraokeSingersOutOfView { get; set; }
+
+    /// <summary>Where the dancers on screen are: Sides, Behind (the notes) or Panel; and how they are drawn: Costumes, Neon or Shadow.</summary>
+    public string KaraokeDancerPlace { get; set; } = "Sides";
+    public string KaraokeDancerLook { get; set; } = "Costumes";
+
+    /// <summary>Singer names for the high scores (players 1 to 3).</summary>
     public string KaraokePlayer1Name { get; set; } = "Player 1";
     public string KaraokePlayer2Name { get; set; } = "Player 2";
+    public string KaraokePlayer3Name { get; set; } = "Player 3";
 
     /// <summary>Size of everything drawn on the sing stage (lyrics, scores, ratings, notes), 0.75-2.0.</summary>
     public double KaraokeTextScale { get; set; } = 1.0;
+
+    /// <summary>The colours behind the karaoke pages: "Song", a gradient's name, or "Own:hue:hue" (see StageColours).</summary>
+    public string KaraokeColours { get; set; } = "Song";
 
     /// <summary>Seconds of rest between songs when removing vocals for the whole collection (lets a laptop GPU cool).</summary>
     public int KaraokeBatchRestSeconds { get; set; } = 3;

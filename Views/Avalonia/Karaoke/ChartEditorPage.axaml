@@ -28,7 +28,7 @@
             <Button Classes="tool" Content="&#x2190; Back" Command="{Binding BackCommand}" VerticalAlignment="Top"/>
             <StackPanel Grid.Column="1" Margin="12,0,0,0" Spacing="2">
                 <TextBlock Text="{Binding Title}" FontSize="26" FontWeight="Bold"/>
-                <TextBlock Text="{Binding Artist}" Foreground="#AAB"/>
+                <TextBlock Text="{Binding Artist}" Foreground="{DynamicResource BrushText1}"/>
                 <TextBlock Text="{Binding Summary}" Foreground="#9BD" FontSize="13" Margin="0,4,0,0"/>
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
@@ -42,7 +42,7 @@
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:EditorLineRow">
                         <Grid ColumnDefinitions="34,*,Auto">
-                            <TextBlock Text="{Binding Number}" Foreground="#778" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Number}" Foreground="{DynamicResource BrushText2}" FontSize="12" VerticalAlignment="Center"/>
                             <TextBlock Grid.Column="1" Text="{Binding Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                             <Border Grid.Column="2" Background="#33FFB347" CornerRadius="6" Padding="6,1" Margin="6,0,0,0" IsVisible="{Binding ToCheck}"
                                     ToolTip.Tip="Most of this line's notes aren't where the original singer sings them">
@@ -71,7 +71,7 @@
                         <TextBlock Classes="group" Text="Selected note"/>
                         <Button Classes="tool" Content="&#x25B2; Higher" Command="{Binding NoteToneCommand}" CommandParameter="1"/>
                         <Button Classes="tool" Content="&#x25BC; Lower" Command="{Binding NoteToneCommand}" CommandParameter="-1"/>
-                        <TextBlock Text="Click a note to select it." Foreground="#778" FontSize="12" VerticalAlignment="Center" Margin="6,0,0,6"/>
+                        <TextBlock Text="Click a note to select it." Foreground="{DynamicResource BrushText2}" FontSize="12" VerticalAlignment="Center" Margin="6,0,0,6"/>
                     </WrapPanel>
                     <WrapPanel>
                         <TextBlock Classes="group" Text="Whole chart"/>
@@ -81,7 +81,7 @@
                         <Button Classes="tool" Content="&#x2212;20 ms" Command="{Binding ShiftAllCommand}" CommandParameter="-20"/>
                         <Button Classes="tool" Content="+20 ms" Command="{Binding ShiftAllCommand}" CommandParameter="20"/>
                         <Button Classes="tool" Content="+100 ms" Command="{Binding ShiftAllCommand}" CommandParameter="100"/>
-                        <TextBlock Text="Earlier or later: every line moves together." Foreground="#778" FontSize="12" VerticalAlignment="Center" Margin="6,0,0,6"/>
+                        <TextBlock Text="Earlier or later: every line moves together." Foreground="{DynamicResource BrushText2}" FontSize="12" VerticalAlignment="Center" Margin="6,0,0,6"/>
                     </WrapPanel>
                 </StackPanel>
             </Grid>

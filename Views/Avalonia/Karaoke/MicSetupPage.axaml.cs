@@ -8,9 +8,10 @@ public partial class MicSetupPage : UserControl
 {
     public MicSetupPage() => InitializeComponent();
 
-    public MicSetupPage(MicSetupViewModel viewModel) : this()
+    public MicSetupPage(MicSetupViewModel viewModel, Singularity.ViewModels.Karaoke.Dance.KinectSetupViewModel kinect) : this()
     {
         DataContext = viewModel;
+        Kinect.DataContext = kinect;
     }
 
     // The microphone is only held while the page is on screen.

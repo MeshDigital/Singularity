@@ -230,6 +230,9 @@ public sealed class InferenceWorkerHost : IAsyncDisposable
             throw new InferenceWorkerException($"Cannot start the inference worker '{_options.PythonExecutable}': {ex.Message}", inner: ex);
         }
 
+        // Below the game: an AI job may run while someone sings, and must not make the song or the stage stutter.
+        SystemInfoHelper.ConfigureProcessPriority(process, ProcessPriorityClass.BelowNormal);
+
         var job = WindowsJobObject.TryCreateKillOnClose();
         if (job is not null && !job.TryAssign(process))
         {
@@ -299,6 +302,10 @@ public sealed class InferenceWorkerHost : IAsyncDisposable
             case ReadyEvent ready:
                 if (ready.MissingModels is { Count: > 0 } missing)
                     _logger.LogWarning("Inference worker is missing models: {Models}", string.Join(", ", missing));
+                if (_options.MissesTheGraphicsCard)
+                    _logger.LogWarning("Inference worker runs on the processor although this PC has an NVIDIA card: making songs takes minutes longer. Set up the AI worker again in Settings.");
+                else
+                    _logger.LogInformation("Inference worker runs on {Device}", ready.Device);
                 worker.Ready.TrySetResult(ready);
                 return;
             case LogEvent log:

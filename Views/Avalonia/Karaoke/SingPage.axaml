@@ -5,18 +5,18 @@
              x:Class="Singularity.Views.Avalonia.Karaoke.SingPage"
              x:DataType="vm:SingViewModel"
              x:CompileBindings="True"
-             Background="Black" Foreground="White" Focusable="True">
+             Background="#08070B" Foreground="{StaticResource BrushText0}" Focusable="True">
     <Grid>
         <!-- The stage, unless it is on the projector. -->
         <k:SingStageView IsVisible="{Binding !IsOnProjector}"/>
 
         <!-- Operator view while the stage is on the projector: controls and live scores, so this
              screen stays free for picking the next song. -->
-        <StackPanel IsVisible="{Binding IsOnProjector}" Margin="28,80,28,28" Spacing="14">
-            <TextBlock Text="{Binding ProjectorText}" Foreground="#9AA"/>
-            <TextBlock Text="{Binding Title}" FontSize="34" FontWeight="Bold"/>
-            <TextBlock Text="{Binding Artist}" FontSize="20" Foreground="#BBB"/>
-            <TextBlock Text="{Binding LiveScores}" FontSize="26" Margin="0,12,0,0"/>
+        <StackPanel IsVisible="{Binding IsOnProjector}" Margin="32,80,32,28" Spacing="10">
+            <TextBlock Classes="lead" Text="{Binding ProjectorText}"/>
+            <TextBlock Classes="poster" Text="{Binding Title}" FontSize="72" LineHeight="72" Padding="0,0,0,16" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Artist}" FontSize="22" Foreground="{StaticResource BrushText1}"/>
+            <TextBlock Classes="poster" Text="{Binding LiveScores}" FontSize="48" Margin="0,16,0,0"/>
             <ItemsControl ItemsSource="{Binding Results}" IsVisible="{Binding ShowResults}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:PlayerResult">
@@ -25,14 +25,14 @@
                             <Run Text="  "/>
                             <Run Text="{Binding Score, StringFormat={}{0:N0}}" FontWeight="Bold"/>
                             <Run Text="  "/>
-                            <Run Text="{Binding Title}" Foreground="#FFD23C"/>
+                            <Run Text="{Binding Title}" Foreground="{StaticResource BrushGold}"/>
                         </TextBlock>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
             <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding ShowResults}">
-                <Button Content="Sing again (R)" Command="{Binding RestartCommand}"/>
-                <Button Content="Song select (Enter)" Command="{Binding BackCommand}"/>
+                <Button Classes="quiet" Content="Sing again (R)" Command="{Binding RestartCommand}"/>
+                <Button Classes="primary" Content="Next song (Enter)" Command="{Binding BackCommand}"/>
             </StackPanel>
         </StackPanel>
 
@@ -52,35 +52,33 @@
                             <Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.25"/></Transitions>
                         </Setter>
                     </Style>
+                    <Style Selector="Border#TopBar Button">
+                        <Setter Property="CornerRadius" Value="18"/>
+                    </Style>
                     <Style Selector="Border#TopBar:pointerover">
                         <Setter Property="Opacity" Value="1"/>
-                    </Style>
-                    <Style Selector="Border#TopBar Button">
-                        <Setter Property="Background" Value="#33FFFFFF"/>
-                        <Setter Property="Foreground" Value="White"/>
-                        <Setter Property="CornerRadius" Value="16"/>
-                        <Setter Property="Padding" Value="14,6"/>
                     </Style>
                 </Border.Styles>
                 <Grid ColumnDefinitions="Auto,*,Auto">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="&#x2190; Back" Command="{Binding BackCommand}"/>
-                        <Button Content="Pause" Command="{Binding PauseCommand}"/>
-                        <Button Content="Skip intro (S)" Command="{Binding SkipIntroCommand}" IsVisible="{Binding CanSkipIntro}"/>
-                        <Button Content="Next song (N)" Command="{Binding NextJukeboxCommand}" IsVisible="{Binding IsJukebox}"/>
-                        <Button Content="{Binding VocalsText}" Command="{Binding CycleVocalsCommand}" ToolTip.Tip="Original vocals: off, quiet guide, or full (V)"/>
+                        <Button Classes="quiet" Content="Back (Esc)" Command="{Binding BackCommand}"/>
+                        <Button Classes="quiet" Content="Pause (Space)" Command="{Binding PauseCommand}"/>
+                        <Button Classes="quiet" Content="Skip intro (S)" Command="{Binding SkipIntroCommand}" IsVisible="{Binding CanSkipIntro}"/>
+                        <Button Classes="quiet" Content="Next song (N)" Command="{Binding NextSongCommand}" IsVisible="{Binding HasNextSong}"/>
+                        <Button Classes="quiet" Content="{Binding VocalsText}" Command="{Binding CycleVocalsCommand}" ToolTip.Tip="Original vocals: off, quiet guide, or full (V)"/>
+                        <Button Classes="quiet" Content="{Binding MicMonitorText}" Command="{Binding CycleMicMonitorCommand}" ToolTip.Tip="Your microphone through the speakers: off, low, mid or loud (M)"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" IsVisible="{Binding !IsOnProjector}">
                         <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="Bold" HorizontalAlignment="Right"/>
-                        <TextBlock Text="{Binding Artist}" Foreground="#BBB" HorizontalAlignment="Right"/>
+                        <TextBlock Text="{Binding Artist}" Foreground="{DynamicResource BrushText1}" HorizontalAlignment="Right"/>
                     </StackPanel>
                 </Grid>
             </Border>
             <Border Grid.Row="1" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,4,0,0" Padding="14,6" CornerRadius="12"
-                    Background="#E0302010" BorderBrush="#FFB347" BorderThickness="1" IsVisible="{Binding HasChartWarning}">
-                <TextBlock Text="{Binding ChartWarning}" Foreground="#FFB347" FontSize="13"/>
+                    Background="#E608070B" IsVisible="{Binding HasChartWarning}">
+                <TextBlock Text="{Binding ChartWarning}" Foreground="{StaticResource BrushWarning}" FontSize="13"/>
             </Border>
-            <TextBlock Grid.Row="2" Text="{Binding Status}" Foreground="#889" FontSize="12" Margin="20,0,20,10" IsVisible="{Binding !ShowResults}"/>
+            <TextBlock Grid.Row="2" Text="{Binding Status}" Foreground="{DynamicResource BrushText2}" FontSize="12" Margin="20,0,20,10" IsVisible="{Binding !ShowResults}"/>
         </Grid>
     </Grid>
 </UserControl>

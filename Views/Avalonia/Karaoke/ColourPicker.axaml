@@ -1,0 +1,26 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Singularity.ViewModels.Karaoke"
+             x:Class="Singularity.Views.Avalonia.Karaoke.ColourPicker"
+             x:DataType="vm:StageColours"
+             x:CompileBindings="True">
+    <!-- The colours behind the app; used by the stage menu on song select and by Settings. -->
+    <StackPanel Spacing="8">
+        <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" HorizontalAlignment="Stretch">
+            <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:ColourChoice">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Border Width="36" Height="18" CornerRadius="5" Background="{Binding Swatch}"/>
+                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+        <StackPanel IsVisible="{Binding IsOwn}" Spacing="2">
+            <Border Height="28" CornerRadius="6" Background="{Binding Background}" Margin="0,0,0,8"/>
+            <Border Height="6" CornerRadius="3" Background="{x:Static vm:StageColours.Rainbow}"/>
+            <Slider Minimum="0" Maximum="360" SmallChange="5" LargeChange="30" Value="{Binding Hue1}" AutomationProperties.Name="First colour"/>
+            <Slider Minimum="0" Maximum="360" SmallChange="5" LargeChange="30" Value="{Binding Hue2}" AutomationProperties.Name="Second colour"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

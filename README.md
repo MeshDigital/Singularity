@@ -5,7 +5,7 @@
 <h1 align="center">Singularity</h1>
 
 <p align="center"><b>A karaoke system that finds the songs, makes the charts and puts them on the big screen.</b><br>
-Windows · .NET 9 · Avalonia · UltraStar-compatible · <code>0.2.2-alpha</code></p>
+Windows · .NET 10 · Avalonia · UltraStar-compatible · <code>0.2.2-alpha</code></p>
 
 ---
 
@@ -32,14 +32,17 @@ ORBIT's search, download, library and playlist engine and builds the karaoke gam
 ## What you can do
 
 **Sing**
-- Song select with covers, search, preview playback (with the music video) and one card per song; a song charted
+- Song select as a wall of covers, all from the keyboard or the mouse, with search, preview playback (with the music video) and one card per song; a song charted
   several times (community and AI, solo and duet, album and radio edit) shows its versions on the same card.
 - One or two singers: two microphones, or one two-mic karaoke adapter split into left and right. Duets and sing-offs.
 - UltraStar scoring out of 10,000 (notes, golden notes, line bonus) with ratings per line; Easy, Medium or Hard;
   singing an octave off is fine. High scores per song, difficulty and singer.
 - Sort and filter song select (new, video, duets, community or AI chart, language, year, best score); skip intros;
-  a jukebox that plays songs with lyrics and video between singers.
-- The music video behind the notes, in sync; or the cover, blurred into a glow of its own colour.
+  a jukebox that plays songs with lyrics and video between singers; a 90-second party mode that sings a stretch of
+  each random song, from just before the lyrics, and moves on.
+- Up to three singers (for example a SingStar USB dongle for two plus a USB mic), sharing one lane in three colours.
+- The music video behind the notes and lyrics, in sync; or the cover, blurred into a glow of its own colour. The
+  colours follow the song and its video, or you pick a gradient.
 - Real karaoke: remove the original vocals with one click, or for the whole collection overnight, then sing with
   them off, as a quiet guide, or full (V while singing).
 - A party queue, filled from guests' phones: they scan a QR code on the projector, pick a song and join; the
@@ -73,16 +76,16 @@ ORBIT's search, download, library and playlist engine and builds the karaoke gam
 
 | Song select | Results |
 |---|---|
-| <img src="DOCS/images/song-select.jpg" alt="Song select: covers, versions, sort and filter"> | <img src="DOCS/images/results.jpg" alt="Results: a card per singer with score, rating and line stats"> |
-| **Add songs** | **Party night: the projector** |
-| <img src="DOCS/images/add-songs.jpg" alt="Add songs: one box for Spotify links or Artist - Title lines"> | <img src="DOCS/images/party.jpg" alt="The projector between songs: who sings next, and a QR code for guests' phones"> |
+| <img src="DOCS/images/song-select.jpg" alt="Song select: a wall of covers, the picked song large beside it, and the queue"> | <img src="DOCS/images/results.jpg" alt="Results: a card per singer with score, rating and line stats"> |
+| **Two singers** | **Party night: the projector** |
+| <img src="DOCS/images/singing.jpg" alt="Two singers: a lane of notes each, scores, and the lyrics"> | <img src="DOCS/images/party.jpg" alt="The projector between songs: the picked song, its neighbours and who sings next"> |
 
 <p align="center">
   <img src="DOCS/images/phone.jpg" width="300" alt="A guest's phone: name, who's up next, and songs to pick with Sing this">
 </p>
 
-The singing shots were taken with `--demo-singer`: the song's separated original vocals sing into the scorer (in the
-results, player 2 drops out now and then, so the two scores differ).
+The songs, covers and scores in these shots are made up: the app's headless tests draw them
+([how](DOCS/DEVELOPMENT.md#the-look)).
 
 ## How a song is made
 
@@ -107,7 +110,7 @@ shows up, and a failed one leaves nothing behind. The details are in [DOCS/ARCHI
 
 ## Getting started
 
-You need Windows 10 or 11 and the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0).
+You need Windows 10 or 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```powershell
 git clone https://github.com/MeshDigital/Singularity.git

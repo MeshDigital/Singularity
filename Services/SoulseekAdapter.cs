@@ -1914,27 +1914,26 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
                 System.IO.Directory.CreateDirectory(directory);
 
             // Track state for timeout logic
-            DateTime lastActivity = DateTime.UtcNow;
-            long lastBytes = startOffset;  // Start from existing bytes
+            // Soulseek.NET reports arriving bytes through progressUpdated and state changes through stateChanged.
+            // Both feed this tracker, which reports to the caller at most 4x a second.
+            var tracker = new Services.Downloads.DownloadProgressTracker(
+                startOffset,
+                size,
+                (bytes, fraction) =>
+                {
+                    progress?.Report(fraction);
+                    DownloadProgressChanged?.Invoke(this, new DownloadProgressEventArgs(
+                        filename, username, fraction, bytes, size!.Value));
+                },
+                TimeSpan.FromMilliseconds(250));
             bool isQueued = false;
             bool transferStartedOrQueued = false;
             TransferLifecyclePhase? lastPhase = null;
-            DateTime queueStartTime = DateTime.UtcNow; // Phase 3D: Detect zombie peers stuck in queue
             var connectFailFastSeconds = Math.Clamp(_config.PeerConnectFailFastSeconds, 5, 30);
             var stallTimeoutSeconds = Math.Clamp(_config.TransferStallTimeoutSeconds, 15, 180);
 
-            // Queue Velocity: zombie detection based on position *stagnation*, not elapsed time.
-            // A popular peer with 500 people in queue is healthy; a dead peer whose position
-            // never moves is a zombie. We give the peer an initial grace period to report any
-            // position at all, then track whether the position actually improves over time.
-            int lastKnownQueuePosition = -1;                    // -1 = never reported
-            DateTime queuePositionLastChanged = DateTime.UtcNow; // Reset whenever position improves
-            // Initial grace: peer gets up to MaxQueueWaitMinutes * 60 seconds total, but must show
-            // *some* queue progress within QUEUE_STAGNATION_WINDOW_SECONDS.
-            // e.g. 15 min stagnation = zombie. A 500-deep queue should move every few minutes.
-            var maxQueueWaitSeconds = Math.Max(300, _config.MaxQueueWaitTimeMinutes * 60);
-            const int QUEUE_INITIAL_GRACE_SECONDS = 120;  // Allow 2 min before any position is required
-            const int QUEUE_STAGNATION_WINDOW_SECONDS = 300; // was 900 — 5 min stagnation = zombie; re-discover faster instead of waiting 15 min on dead peers
+            var queueWatch = RemoteQueueWatchFactory(TimeSpan.FromMinutes(Math.Max(5, _config.MaxQueueWaitTimeMinutes)));
+            Task placeRequest = Task.CompletedTask;
 
             var downloadOptions = new TransferOptions(
                 stateChanged: (args) =>
@@ -1942,11 +1941,10 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
                     // Update queued status
                     if (args.Transfer.State.HasFlag(TransferStates.Queued))
                     {
-                        if (!isQueued)
-                        {
-                            queueStartTime = DateTime.UtcNow; // Phase 3D: Record when queue started
-                            queuePositionLastChanged = DateTime.UtcNow; // Velocity clock starts now
-                        }
+                        // "Queued, Locally" comes first, while the library still contacts the peer (it has its
+                        // own time limits for that); only "Queued, Remotely" means the peer took our request.
+                        if (args.Transfer.State.HasFlag(TransferStates.Remotely))
+                            queueWatch.Join(DateTime.UtcNow);
                         isQueued = true;
                         transferStartedOrQueued = true;
                         if (lastPhase != TransferLifecyclePhase.RemoteQueued)
@@ -1959,6 +1957,8 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
                     }
                     else if (args.Transfer.State.HasFlag(TransferStates.InProgress))
                     {
+                        if (lastPhase != TransferLifecyclePhase.Transferring)
+                            tracker.RestartClock(); // before isQueued changes: the loop below reads both
                         isQueued = false;
                         transferStartedOrQueued = true;
                         if (lastPhase != TransferLifecyclePhase.Transferring)
@@ -1969,23 +1969,12 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
                                 startOffset > 0 ? "Transfer resumed" : "Transfer started"));
                         }
                         
-                        // Check for progress activity
-                        if (args.Transfer.BytesTransferred > lastBytes)
-                        {
-                            lastBytes = args.Transfer.BytesTransferred;
-                            lastActivity = DateTime.UtcNow;
-                        }
-
-                        if (size.HasValue && size.Value > 0)
-                        {
-                            double percentage = (double)args.Transfer.BytesTransferred / size.Value;
-                            progress?.Report(percentage);
-                            
-                            DownloadProgressChanged?.Invoke(this, new DownloadProgressEventArgs(
-                                filename, username, percentage, args.Transfer.BytesTransferred, size.Value));
-                        }
+                        tracker.OnBytesTransferred(args.Transfer.BytesTransferred);
                     }
-                });
+                },
+                // Fires as data arrives. Without it bytes were counted only when the transfer changed state, so
+                // every download that ran longer than the stall window looked stalled and was dropped.
+                progressUpdated: args => tracker.OnBytesTransferred(args.Transfer.BytesTransferred));
 
             // Phase 2.5: Use Append mode if resuming, Create if starting fresh
             var fileMode = startOffset > 0 ? FileMode.Append : FileMode.Create;
@@ -2021,7 +2010,7 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
                 // Monitoring Loop
                 while (!downloadTask.IsCompleted)
                 {
-                    var idleSeconds = (DateTime.UtcNow - lastActivity).TotalSeconds;
+                    var idleSeconds = (DateTime.UtcNow - tracker.LastActivity).TotalSeconds;
                     if (!transferStartedOrQueued && idleSeconds > connectFailFastSeconds)
                     {
                         downloadCts.Cancel();
@@ -2037,45 +2026,20 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
                         throw new TimeoutException($"Transfer stalled for {stallTimeoutSeconds} seconds (0 bytes received).");
                     }
                     
-                    // Phase 3D: ZOMBIE DETECTION via Queue Velocity.
-                    // We do NOT use a static elapsed-time timeout because healthy popular peers
-                    // can legitimately have 500+ queued users (45min+ waits are normal on Soulseek).
-                    // Instead, we check whether the peer-reported queue POSITION has improved
-                    // within a reasonable stagnation window. No movement = dead peer.
+                    // Waiting in the peer's queue: ask for our place now and then, and leave only for a real
+                    // reason (RemoteQueueWatch). Peers don't report a place unless asked.
                     if (isQueued)
                     {
-                        var totalQueueSeconds = (DateTime.UtcNow - queueStartTime).TotalSeconds;
-                        var stagnationSeconds = (DateTime.UtcNow - queuePositionLastChanged).TotalSeconds;
-                        
-                        // Absolute cap: never wait beyond MaxQueueWaitTimeMinutes config
-                        if (totalQueueSeconds > maxQueueWaitSeconds)
+                        if (placeRequest.IsCompleted && queueWatch.TryStartAsking(DateTime.UtcNow))
+                            placeRequest = AskQueuePlaceAsync(_client, username, filename, queueWatch,
+                                place => { if (isQueued) lifecycleUpdate?.Invoke(place); }, downloadCts.Token);
+
+                        if (queueWatch.ReasonToLeave(DateTime.UtcNow) is { } reason)
                         {
                             downloadCts.Cancel();
-                            throw new TimeoutException(
-                                $"Queue exceeded maximum configured wait of {_config.MaxQueueWaitTimeMinutes} minutes. Dropping peer.");
-                        }
-                        
-                        // After the initial grace period, require that position has moved at least once.
-                        // If position is still -1 (never reported), the peer is likely dead.
-                        if (totalQueueSeconds > QUEUE_INITIAL_GRACE_SECONDS && lastKnownQueuePosition == -1)
-                        {
-                            downloadCts.Cancel();
-                            throw new TimeoutException(
-                                $"Peer never reported a queue position after {QUEUE_INITIAL_GRACE_SECONDS}s grace. Dropping zombie peer.");
-                        }
-                        
-                        // Position stagnation check: if we have a known position and it hasn't
-                        // improved in QUEUE_STAGNATION_WINDOW_SECONDS, the peer is a zombie.
-                        if (lastKnownQueuePosition > 0 && stagnationSeconds > QUEUE_STAGNATION_WINDOW_SECONDS)
-                        {
-                            downloadCts.Cancel();
-                            throw new TimeoutException(
-                                $"Queue position stagnant at #{lastKnownQueuePosition} for {stagnationSeconds:0}s (zombie peer). Dropping peer.");
+                            throw new Services.Downloads.PeerQueueAbandonedException(reason);
                         }
                     }
-                    
-                    // If we are queued but not stuck, we wait for user cancellation
-                    // Queue timeout above prevents indefinite hanging
 
                     await Task.WhenAny(downloadTask, Task.Delay(1000, ct));
                 }
@@ -2094,7 +2058,7 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
                         username,
                         filename,
                         size,
-                        lastBytes,
+                        tracker.BytesTransferred,
                         DateTime.UtcNow,
                         ct).ConfigureAwait(false);
                 }
@@ -2163,6 +2127,14 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
 
             throw;
         }
+        catch (Services.Downloads.PeerQueueAbandonedException ex)
+        {
+            this._logger.LogWarning("Left the queue of {Username} for {Filename}: {Message}", username, filename, ex.Message);
+
+            // Rethrown, like a rejection: the caller moves to another peer instead of retrying this one.
+            DownloadCompleted?.Invoke(this, new DownloadCompletedEventArgs(filename, username, false, "Timeout"));
+            throw;
+        }
         catch (TimeoutException ex)
         {
             this._logger.LogWarning("Download timeout: {Filename} from {Username} - {Message}", filename, username, ex.Message);
@@ -2215,6 +2187,49 @@ public partial class SoulseekAdapter : ISoulseekAdapter, IDisposable
                 DownloadCompleted?.Invoke(this, new DownloadCompletedEventArgs(filename, username, false, ex.Message));
 
             return false;
+        }
+    }
+
+    /// <summary>Builds the rules for waiting in a peer's queue; tests shorten the times.</summary>
+    internal Func<TimeSpan, Services.Downloads.RemoteQueueWatch> RemoteQueueWatchFactory { get; set; }
+        = maxWait => new Services.Downloads.RemoteQueueWatch(maxWait);
+
+    /// <summary>
+    /// Asks the peer for our place in its queue. Never throws: no answer is normal for some clients, and
+    /// <see cref="Services.Downloads.RemoteQueueWatch"/> decides when silence has lasted too long.
+    /// </summary>
+    private async Task AskQueuePlaceAsync(
+        SoulseekClient client,
+        string username,
+        string filename,
+        Services.Downloads.RemoteQueueWatch watch,
+        Action<TransferLifecycleUpdate> placeChanged,
+        CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(20));
+        try
+        {
+            var place = await client.GetDownloadPlaceInQueueAsync(username, filename, limit.Token).ConfigureAwait(false);
+            if (watch.RecordPlace(place, DateTime.UtcNow))
+            {
+                placeChanged(new TransferLifecycleUpdate(
+                    TransferLifecyclePhase.QueuePositionUpdate,
+                    $"Place {place} in the queue of {username}",
+                    place));
+            }
+        }
+        catch (Exception) when (ct.IsCancellationRequested)
+        {
+            // The download started, ended or was cancelled while we were asking.
+        }
+        catch (UserOfflineException)
+        {
+            watch.RecordOffline();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug("No place in queue from {Username} for {Filename}: {Message}", username, filename, ex.Message);
         }
     }
 

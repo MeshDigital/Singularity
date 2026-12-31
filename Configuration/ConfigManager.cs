@@ -11,6 +11,9 @@ public class ConfigManager
 {
     private readonly string _configPath;
     private AppConfig _config = null!;
+    // Many callers fire-and-forget SaveAsync; two saves at once collided on config.ini
+    // ("being used by another process") and one was lost.
+    private readonly object _saveLock = new();
 
     public ConfigManager(string? configPath = null)
     {
@@ -206,11 +209,20 @@ public class ConfigManager
                 KaraokeMic2Enabled = bool.TryParse(config["Karaoke:Mic2Enabled"], out var mic2) && mic2,
                 KaraokeMic2DeviceId = config["Karaoke:Mic2DeviceId"] ?? "",
                 KaraokeMic2Channel = config["Karaoke:Mic2Channel"] ?? "Right",
+                KaraokeMic3Enabled = bool.TryParse(config["Karaoke:Mic3Enabled"], out var mic3) && mic3,
+                KaraokeMic3DeviceId = config["Karaoke:Mic3DeviceId"] ?? "",
+                KaraokeMic3Channel = config["Karaoke:Mic3Channel"] ?? "Mix",
                 KaraokeStageScreen = config["Karaoke:StageScreen"] ?? "",
                 KaraokeVocals = config["Karaoke:Vocals"] ?? "Off",
+                KaraokeMicMonitor = config["Karaoke:MicMonitor"] is "Low" or "Mid" or "Loud" ? config["Karaoke:MicMonitor"]! : "Off",
                 KaraokeDifficulty = config["Karaoke:Difficulty"] is "Easy" or "Hard" ? config["Karaoke:Difficulty"]! : "Medium",
+                KaraokeDancers = int.TryParse(config["Karaoke:Dancers"], out var dancers) ? Math.Clamp(dancers, 0, 3) : 0,
+                KaraokeSingersOutOfView = bool.TryParse(config["Karaoke:SingersOutOfView"], out var outOfView) && outOfView,
+                KaraokeDancerPlace = config["Karaoke:DancerPlace"] is "Behind" or "Panel" ? config["Karaoke:DancerPlace"]! : "Sides",
+                KaraokeDancerLook = config["Karaoke:DancerLook"] is "Neon" or "Shadow" ? config["Karaoke:DancerLook"]! : "Costumes",
                 KaraokePlayer1Name = string.IsNullOrWhiteSpace(config["Karaoke:Player1Name"]) ? "Player 1" : config["Karaoke:Player1Name"]!.Trim(),
                 KaraokePlayer2Name = string.IsNullOrWhiteSpace(config["Karaoke:Player2Name"]) ? "Player 2" : config["Karaoke:Player2Name"]!.Trim(),
+                KaraokePlayer3Name = string.IsNullOrWhiteSpace(config["Karaoke:Player3Name"]) ? "Player 3" : config["Karaoke:Player3Name"]!.Trim(),
                 KaraokeBatchRestSeconds = int.TryParse(config["Karaoke:BatchRestSeconds"], out var batchRest) ? Math.Clamp(batchRest, 0, 600) : 3,
                 KaraokeIngestFolder = config["Karaoke:IngestFolder"] ?? "",
                 KaraokeIngestAllDownloads = !bool.TryParse(config["Karaoke:IngestAllDownloads"], out var ingestAll) || ingestAll,
@@ -220,6 +232,7 @@ public class ConfigManager
                 KaraokeWatchedPlaylists = config["Karaoke:WatchedPlaylists"] ?? "",
                 KaraokeDownloadVideos = !bool.TryParse(config["Karaoke:DownloadVideos"], out var videos) || videos,
                 KaraokeInferenceFolder = config["Karaoke:InferenceFolder"] ?? "",
+                KaraokeColours = config["Karaoke:Colours"] ?? "Song",
                 KaraokeTextScale = double.TryParse(config["Karaoke:TextScale"], System.Globalization.NumberStyles.Float,
                     System.Globalization.CultureInfo.InvariantCulture, out var textScale) ? Math.Clamp(textScale, 0.75, 2.0) : 1.0,
                 KaraokeMicLatencyMs = double.TryParse(config["Karaoke:MicLatencyMs"], System.Globalization.NumberStyles.Float,
@@ -254,6 +267,11 @@ public class ConfigManager
     /// Saves configuration to file.
     /// </summary>
     public void Save(AppConfig config)
+    {
+        lock (_saveLock) SaveLocked(config);
+    }
+
+    private void SaveLocked(AppConfig config)
     {
         var directory = Path.GetDirectoryName(_configPath);
         if (directory != null)
@@ -427,11 +445,20 @@ public class ConfigManager
         iniContent.AppendLine($"Mic2Enabled = {config.KaraokeMic2Enabled}");
         iniContent.AppendLine($"Mic2DeviceId = {config.KaraokeMic2DeviceId}");
         iniContent.AppendLine($"Mic2Channel = {config.KaraokeMic2Channel}");
+        iniContent.AppendLine($"Mic3Enabled = {config.KaraokeMic3Enabled}");
+        iniContent.AppendLine($"Mic3DeviceId = {config.KaraokeMic3DeviceId}");
+        iniContent.AppendLine($"Mic3Channel = {config.KaraokeMic3Channel}");
         iniContent.AppendLine($"StageScreen = {config.KaraokeStageScreen}");
         iniContent.AppendLine($"Vocals = {config.KaraokeVocals}");
+        iniContent.AppendLine($"MicMonitor = {config.KaraokeMicMonitor}");
         iniContent.AppendLine($"Difficulty = {config.KaraokeDifficulty}");
+        iniContent.AppendLine($"Dancers = {config.KaraokeDancers}");
+        iniContent.AppendLine($"SingersOutOfView = {config.KaraokeSingersOutOfView}");
+        iniContent.AppendLine($"DancerPlace = {config.KaraokeDancerPlace}");
+        iniContent.AppendLine($"DancerLook = {config.KaraokeDancerLook}");
         iniContent.AppendLine($"Player1Name = {config.KaraokePlayer1Name}");
         iniContent.AppendLine($"Player2Name = {config.KaraokePlayer2Name}");
+        iniContent.AppendLine($"Player3Name = {config.KaraokePlayer3Name}");
         iniContent.AppendLine($"BatchRestSeconds = {config.KaraokeBatchRestSeconds}");
         iniContent.AppendLine($"IngestFolder = {config.KaraokeIngestFolder}");
         iniContent.AppendLine($"IngestAllDownloads = {config.KaraokeIngestAllDownloads}");
@@ -441,6 +468,7 @@ public class ConfigManager
         iniContent.AppendLine($"WatchedPlaylists = {config.KaraokeWatchedPlaylists}");
         iniContent.AppendLine($"DownloadVideos = {config.KaraokeDownloadVideos}");
         iniContent.AppendLine($"InferenceFolder = {config.KaraokeInferenceFolder}");
+        iniContent.AppendLine($"Colours = {config.KaraokeColours}");
         iniContent.AppendLine($"TextScale = {config.KaraokeTextScale.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}");
         iniContent.AppendLine($"MicLatencyMs = {config.KaraokeMicLatencyMs.ToString("0", System.Globalization.CultureInfo.InvariantCulture)}");
 
@@ -448,15 +476,48 @@ public class ConfigManager
         iniContent.AppendLine("[Advanced]");
         iniContent.AppendLine($"EnableNetworkActivityMonitor = {config.EnableNetworkActivityMonitor}");
 
-        File.WriteAllText(_configPath, iniContent.ToString());
+        WriteAtomically(_configPath, iniContent.ToString());
         _config = config;
+    }
+
+    /// <summary>
+    /// Writes to a temporary file and swaps it in, so a crash halfway can't leave a cut-off config.ini. Tries again
+    /// for a moment when another program (a sync client, a virus scanner) holds the file.
+    /// </summary>
+    private static void WriteAtomically(string path, string contents)
+    {
+        var tempPath = path + ".tmp";
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.WriteAllText(tempPath, contents);
+                File.Move(tempPath, path, overwrite: true);
+                return;
+            }
+            catch (IOException) when (attempt < 5)
+            {
+                Thread.Sleep(50 * attempt);
+            }
+        }
     }
 
     public AppConfig GetCurrent() => _config;
 
+    /// <summary>
+    /// Saves on a background thread. Doesn't throw when the file can't be written: most callers don't wait for it.
+    /// The change stays in memory and goes out with the next save.
+    /// </summary>
     public async Task SaveAsync(AppConfig config)
     {
-        await Task.Run(() => Save(config));
+        try
+        {
+            await Task.Run(() => Save(config));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Serilog.Log.Warning(ex, "[ConfigManager] Saving {Path} failed; the change is written with the next save", _configPath);
+        }
     }
 
     private static List<string> ParseImportWebShortcuts(string? json)

@@ -74,15 +74,23 @@ public class LibraryService : ILibraryService
             return cached;
         }
 
+        // On a pool thread: the query and the file checks below block, and view models start this
+        // from the UI thread.
+        return await Task.Run(LoadAllLibraryEntriesFromDatabaseAsync).ConfigureAwait(false);
+    }
+
+    private async Task<List<LibraryEntry>> LoadAllLibraryEntriesFromDatabaseAsync()
+    {
         _logger.LogDebug("Global Cache MISS (Library Index), loading from DB");
         var entities = await _databaseService.GetAllLibraryEntriesAsync().ConfigureAwait(false);
         var entries = entities.Select(EntityToLibraryEntry).ToList();
 
+        var missingLogs = new List<PlaylistActivityLogEntity>();
         foreach (var staleEntry in entries.Where(e =>
                      !string.IsNullOrWhiteSpace(e.FilePath) &&
                      !System.IO.File.Exists(e.FilePath)))
         {
-            await LogIngestionLifecycleAsync(
+            missingLogs.Add(IngestionActivityLogFactory.Create(
                 Guid.Empty,
                 "ingestion_missing_detected",
                 new
@@ -91,13 +99,23 @@ public class LibraryService : ILibraryService
                     filePath = staleEntry.FilePath,
                     detectedAtUtc = DateTime.UtcNow,
                     source = "LibraryService.LoadAllLibraryEntriesAsync"
-                });
+                }));
 
             _eventBus.Publish(new FileMissingDetectedEvent(
                 staleEntry.UniqueHash,
                 staleEntry.FilePath,
                 DateTime.UtcNow,
                 "LibraryService.LoadAllLibraryEntriesAsync"));
+        }
+
+        try
+        {
+            // One transaction: with the music drive unplugged this is an entry for every song.
+            await _databaseService.LogActivitiesAsync(missingLogs).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to log {Count} missing library files", missingLogs.Count);
         }
         
         _cache.CacheGlobalLibrary(entries);
@@ -181,25 +199,9 @@ public class LibraryService : ILibraryService
         {
             _logger.LogInformation("Starting Library Entry Synchronization...");
 
-            // 1. Get all completed playlist tracks that have a resolved file path
-            var allTracks = await _databaseService.GetAllPlaylistTracksAsync();
-            var completedTracks = allTracks
-                .Where(t => t.Status == TrackStatus.Downloaded && !string.IsNullOrEmpty(t.ResolvedFilePath))
-                .ToList();
-
-            if (!completedTracks.Any())
-            {
-                _logger.LogInformation("No completed tracks found to sync.");
-                return;
-            }
-
-            // 2. Get all existing library entry hashes directly
-            var existingEntries = await _databaseService.GetAllLibraryEntriesAsync();
-            var existingHashes = new HashSet<string>(existingEntries.Select(e => e.UniqueHash));
-
-            // 3. Identify missing entries
-            var missingTracks = completedTracks
-                .Where(t => !existingHashes.Contains(t.TrackUniqueHash))
+            // Only the tracks that are missing leave the database: this runs at every start, and it
+            // used to read every playlist track and the whole library to find, usually, nothing.
+            var missingTracks = (await _databaseService.GetDownloadedTracksMissingFromLibraryAsync())
                 .GroupBy(t => t.TrackUniqueHash) // Deduplicate by hash
                 .Select(g => g.First())
                 .ToList();
@@ -212,8 +214,8 @@ public class LibraryService : ILibraryService
 
             _logger.LogInformation("Found {Count} tracks missing from LibraryEntry index. Backfilling...", missingTracks.Count);
 
-            // 4. Create and save missing entries.
-            // These tracks were already proven absent from LibraryEntries above (existingHashes),
+            // Create and save missing entries.
+            // These tracks were already proven absent from LibraryEntries by the query above,
             // so — unlike the general-purpose SaveOrUpdateLibraryEntryAsync — there's no need for
             // each one to redundantly re-check "does this already exist" via its own DB round-trip.
             // Build every entry against one shared context and commit once at the end instead of

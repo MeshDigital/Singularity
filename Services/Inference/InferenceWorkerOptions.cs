@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Singularity.Services.AudioAnalysis;
 
 namespace Singularity.Services.Inference;
@@ -51,6 +52,19 @@ public sealed record InferenceWorkerOptions
     /// <summary>Where a worker is found without configuration: %LOCALAPPDATA%\Singularity\inference.</summary>
     public static string DefaultInstallDirectory =>
         Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "Singularity", "inference");
+
+    /// <summary>
+    /// True when this worker's PyTorch is the processor-only build although the PC has an NVIDIA card: separating a
+    /// song's vocals then takes minutes instead of seconds. Setting the worker up again puts it right.
+    /// </summary>
+    public bool MissesTheGraphicsCard =>
+        IsProcessorOnly(WorkerDirectory) && File.Exists(Path.Combine(System.Environment.SystemDirectory, "nvcuda.dll"));
+
+    internal static bool IsProcessorOnly(string workerDirectory)
+    {
+        var packages = Path.Combine(workerDirectory, ".venv", "Lib", "site-packages");
+        return Directory.Exists(packages) && Directory.EnumerateDirectories(packages, "torch-*+cpu.dist-info").Any();
+    }
 
     public static InferenceWorkerOptions? Discover(string? startDirectory = null)
     {

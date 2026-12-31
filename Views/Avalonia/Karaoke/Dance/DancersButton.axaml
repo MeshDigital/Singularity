@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Singularity.ViewModels.Karaoke.Dance"
+             x:Class="Singularity.Views.Avalonia.Karaoke.Dance.DancersButton"
+             x:DataType="vm:DancersViewModel"
+             x:CompileBindings="True">
+    <Button Name="Open" Classes="quiet" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{Binding ButtonText}" ToolTip.Tip="Background dancers, seen by a Kinect V2, earn extra points for their singer">
+        <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedLeft">
+                <StackPanel Width="340" Spacing="10" Margin="6">
+                    <TextBlock Text="Background dancers" FontWeight="SemiBold"/>
+                    <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" HorizontalAlignment="Stretch"/>
+                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" IsVisible="{Binding IsOn}">
+                        <TextBlock Text="On screen" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Places}" SelectedIndex="{Binding Place}" HorizontalAlignment="Stretch"/>
+                        <TextBlock Grid.Row="1" Text="Look" VerticalAlignment="Center" Margin="0,8,12,0"/>
+                        <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Looks}" SelectedIndex="{Binding Look}" HorizontalAlignment="Stretch" Margin="0,8,0,0"/>
+                    </Grid>
+                    <CheckBox Content="The singers stand out of the Kinect's view" IsChecked="{Binding SingersOutOfView}" IsVisible="{Binding IsOn}"/>
+                    <CheckBox Content="Record my own dance in the next song" IsChecked="{Binding RecordNext}" IsVisible="{Binding IsOn}"
+                              ToolTip.Tip="Sing or play the song and dance to it: from then on, that is the song's routine. Recording again replaces it."/>
+                    <TextBlock Text="{Binding LimitText}" IsVisible="{Binding HasLimit}" Classes="hint" Foreground="{StaticResource BrushWarning}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding SensorText}" IsVisible="{Binding IsOn}" Classes="hint" Foreground="{StaticResource BrushInfo}" TextWrapping="Wrap"/>
+                    <TextBlock Classes="hint" TextWrapping="Wrap"
+                               Text="Dancers join by holding both hands above their head for a second. Copy the dancers on the beat, like in a mirror: a singer's dancers together earn them up to 1,000 extra points. Make room around you."/>
+                </StackPanel>
+            </Flyout>
+        </Button.Flyout>
+    </Button>
+</UserControl>

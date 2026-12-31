@@ -13,25 +13,25 @@
         <StackPanel Grid.Row="0" Spacing="8" Margin="0,10,0,16">
             <TextBlock Text="Move or Copy Files" FontSize="18" FontWeight="SemiBold" Foreground="White"/>
             <TextBlock Text="{Binding TrackCount, StringFormat='Applies to {0} selected track(s). You will choose the destination folder next.'}"
-                       FontSize="12" Foreground="#AAA" TextWrapping="Wrap"/>
+                       FontSize="12" Foreground="{DynamicResource BrushText1}" TextWrapping="Wrap"/>
         </StackPanel>
 
         <!-- Mode choice -->
         <StackPanel Grid.Row="1" Spacing="12">
             <RadioButton GroupName="MoveCopy" Content="Move" IsChecked="{Binding !IsCopy}" Foreground="White" FontWeight="SemiBold"/>
             <TextBlock Text="Relocates the file on disk and updates Singularity's library path. Use this to reorganize your collection."
-                       Foreground="#888" FontSize="11" TextWrapping="Wrap" Margin="26,-6,0,0"/>
+                       Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap" Margin="26,-6,0,0"/>
 
             <RadioButton GroupName="MoveCopy" Content="Copy" IsChecked="{Binding IsCopy}" Foreground="White" FontWeight="SemiBold" Margin="0,8,0,0"/>
             <TextBlock Text="Duplicates the file to the destination for external use (e.g. staging a USB stick). Singularity's library keeps pointing at the original."
-                       Foreground="#888" FontSize="11" TextWrapping="Wrap" Margin="26,-6,0,0"/>
+                       Foreground="{DynamicResource BrushText2}" FontSize="11" TextWrapping="Wrap" Margin="26,-6,0,0"/>
         </StackPanel>
 
         <!-- Buttons -->
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12" Margin="0,16,0,0">
-            <Button Content="Cancel" Click="Cancel_Click" Background="Transparent" Foreground="#AAA" Padding="16,8"/>
+            <Button Content="Cancel" Click="Cancel_Click" Background="Transparent" Foreground="{DynamicResource BrushText1}" Padding="16,8"/>
             <Button Content="Choose Folder…" Click="Continue_Click"
-                    Background="#4EC9B0" Foreground="#151520" Padding="16,8" CornerRadius="6" FontWeight="Bold"/>
+                    Background="{DynamicResource BrushAccentFill}" Foreground="#151520" Padding="16,8" CornerRadius="6" FontWeight="Bold"/>
         </StackPanel>
     </Grid>
 </Window>

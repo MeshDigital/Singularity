@@ -378,10 +378,10 @@ public partial class App : Application
                             Serilog.Log.Warning(watchEx, "Library folder watch service failed to start (non-critical)");
                         }
 
-                        // Load projects into the LibraryViewModel
+                        // Load the playlists, unless the Library page was opened first and already did.
                         if (mainVm?.LibraryViewModel != null)
                         {
-                            await mainVm.LibraryViewModel.LoadProjectsAsync();
+                            await mainVm.LibraryViewModel.Projects.EnsureProjectsLoadedAsync();
                         }
 
                         // Mission Control's 500ms heartbeat (CPU load, zombie-process count,
@@ -410,7 +410,8 @@ public partial class App : Application
                             Serilog.Log.Information("Background initialization completed");
 
                             // Start maintenance tasks AFTER initialization is confirmed complete
-                            _ = RunMaintenanceTasksAsync();
+                            // and off the UI thread: it walks the download folder and tidies the database.
+                            _ = Task.Run(RunMaintenanceTasksAsync);
                         });
                     }
                     catch (OperationCanceledException)
@@ -745,6 +746,9 @@ public partial class App : Application
         services.AddSingleton<Services.Karaoke.KaraokeLibrary>();
         services.AddSingleton<Services.Karaoke.SingAudioEngine>();
         services.AddSingleton<Services.Karaoke.MicrophoneCapture>();
+        services.AddSingleton<Services.Karaoke.Dance.DancerService>();
+        services.AddSingleton<ViewModels.Karaoke.Dance.DancersViewModel>();
+        services.AddSingleton<ViewModels.Karaoke.Dance.KinectSetupViewModel>();
         services.AddSingleton<ViewModels.Karaoke.SingViewModel>();
         services.AddSingleton<ViewModels.Karaoke.SongSelectViewModel>();
         services.AddSingleton<Services.Karaoke.LatencyCalibrationRunner>();
@@ -873,13 +877,20 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Phase 8: Maintenance Task - Runs daily cleanup operations.
+    /// Phase 8: Maintenance Task - runs once per launch, on a pool thread.
     /// - Deletes backup files older than 7 days
-    /// - Vacuums database for performance
+    /// - Compacts the database, at most once a week (see LibraryDatabaseMaintenance)
     /// </summary>
     private async Task RunMaintenanceTasksAsync()
     {
-        await PerformMaintenanceAsync();
+        try
+        {
+            await PerformMaintenanceAsync();
+        }
+        catch (Exception ex)
+        {
+            Serilog.Log.Warning(ex, "[Maintenance] Startup maintenance failed");
+        }
     }
 
     private async Task PerformMaintenanceAsync()
@@ -926,21 +937,12 @@ public partial class App : Application
             }
         }
         
-        // Task 2: Vacuum database for performance
-        try
-        {
-            var dbService = Services?.GetService<DatabaseService>();
-            if (dbService != null)
-            {
-                await dbService.VacuumDatabaseAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            Serilog.Log.Warning(ex, "[Maintenance] Database vacuum failed");
-        }
+        // Task 2: compact the database, weekly. This used to run on every launch and on the UI
+        // thread (SQLite's "async" calls are not), which froze the window on a large library.
+        if (Singularity.Services.LibraryDatabaseMaintenance.RunScheduledVacuum(
+                onError: ex => Serilog.Log.Warning(ex, "[Maintenance] Weekly VACUUM failed")))
+            Serilog.Log.Information("[Maintenance] Weekly VACUUM completed");
 
-        
         Serilog.Log.Information("[Maintenance] Daily maintenance completed");
     }
 

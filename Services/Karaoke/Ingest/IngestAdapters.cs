@@ -56,6 +56,10 @@ public sealed class FfmpegIngestMedia(HttpClient http) : IIngestMedia
     public Task StripAudioAsync(string videoIn, string videoOut, CancellationToken ct) =>
         RunAsync(Ffmpeg, new[] { "-v", "error", "-nostdin", "-y", "-i", videoIn, "-map", "0:v:0", "-c", "copy", "-an", videoOut }, ct);
 
+    /// <summary>A video's sound as a file of its own, unchanged.</summary>
+    public Task ExtractAudioAsync(string videoIn, string audioOut, CancellationToken ct) =>
+        RunAsync(Ffmpeg, new[] { "-v", "error", "-nostdin", "-y", "-i", videoIn, "-map", "0:a:0", "-c", "copy", "-vn", audioOut }, ct);
+
     public async Task<byte[]?> DownloadAsync(string url, CancellationToken ct)
     {
         using var response = await http.GetAsync(url, ct);

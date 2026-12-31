@@ -16,17 +16,17 @@
         <vm:CreateSmartPlaylistViewModel/>
     </Design.DataContext>
 
-    <Border Padding="20" Background="#1E1E1E">
+    <Border Padding="20" Background="{DynamicResource BrushBg1}">
         <StackPanel Spacing="15">
             <TextBlock Text="Create Smart Playlist" FontSize="20" FontWeight="Bold" Foreground="White" Margin="0,0,0,10"/>
 
             <!-- Name -->
             <StackPanel Spacing="5">
-                <TextBlock Text="Playlist Name" Foreground="#AAAAAA"/>
+                <TextBlock Text="Playlist Name" Foreground="{DynamicResource BrushText1}"/>
                 <TextBox Text="{Binding Name}" Watermark="e.g. High Energy Techno"/>
             </StackPanel>
 
-            <Separator Background="#333333" Height="1"/>
+            <Separator Background="{DynamicResource BrushBg4}" Height="1"/>
 
             <!-- Criteria -->
             <TextBlock Text="Criteria" FontWeight="SemiBold" Foreground="White"/>
@@ -34,11 +34,11 @@
             <!-- Energy -->
             <Grid ColumnDefinitions="*, 10, *">
                 <StackPanel Grid.Column="0" Spacing="5">
-                    <TextBlock Text="Min Energy (0.0 - 1.0)" Foreground="#AAAAAA" FontSize="12"/>
+                    <TextBlock Text="Min Energy (0.0 - 1.0)" Foreground="{DynamicResource BrushText1}" FontSize="12"/>
                     <TextBox Text="{Binding MinEnergy}" Watermark="0.0"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2" Spacing="5">
-                    <TextBlock Text="Max Energy (0.0 - 1.0)" Foreground="#AAAAAA" FontSize="12"/>
+                    <TextBlock Text="Max Energy (0.0 - 1.0)" Foreground="{DynamicResource BrushText1}" FontSize="12"/>
                     <TextBox Text="{Binding MaxEnergy}" Watermark="1.0"/>
                 </StackPanel>
             </Grid>
@@ -46,11 +46,11 @@
             <!-- Mood (Valence) -->
             <Grid ColumnDefinitions="*, 10, *">
                 <StackPanel Grid.Column="0" Spacing="5">
-                    <TextBlock Text="Min Mood (0.0 - 1.0)" Foreground="#AAAAAA" FontSize="12"/>
+                    <TextBlock Text="Min Mood (0.0 - 1.0)" Foreground="{DynamicResource BrushText1}" FontSize="12"/>
                     <TextBox Text="{Binding MinValence}" Watermark="0.0"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2" Spacing="5">
-                    <TextBlock Text="Max Mood (0.0 - 1.0)" Foreground="#AAAAAA" FontSize="12"/>
+                    <TextBlock Text="Max Mood (0.0 - 1.0)" Foreground="{DynamicResource BrushText1}" FontSize="12"/>
                     <TextBox Text="{Binding MaxValence}" Watermark="1.0"/>
                 </StackPanel>
             </Grid>
@@ -58,11 +58,11 @@
             <!-- BPM -->
             <Grid ColumnDefinitions="*, 10, *">
                 <StackPanel Grid.Column="0" Spacing="5">
-                    <TextBlock Text="Min BPM" Foreground="#AAAAAA" FontSize="12"/>
+                    <TextBlock Text="Min BPM" Foreground="{DynamicResource BrushText1}" FontSize="12"/>
                     <TextBox Text="{Binding MinBpm}" Watermark="120"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2" Spacing="5">
-                    <TextBlock Text="Max BPM" Foreground="#AAAAAA" FontSize="12"/>
+                    <TextBlock Text="Max BPM" Foreground="{DynamicResource BrushText1}" FontSize="12"/>
                     <TextBox Text="{Binding MaxBpm}" Watermark="140"/>
                 </StackPanel>
             </Grid>
@@ -70,42 +70,42 @@
             <!-- Danceability -->
             <Grid ColumnDefinitions="*, 10, *">
                 <StackPanel Grid.Column="0" Spacing="5">
-                    <TextBlock Text="Min Danceability (0.0 - 1.0)" Foreground="#AAAAAA" FontSize="12"/>
+                    <TextBlock Text="Min Danceability (0.0 - 1.0)" Foreground="{DynamicResource BrushText1}" FontSize="12"/>
                     <TextBox Text="{Binding MinDanceability}" Watermark="0.0"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2" Spacing="5">
-                    <TextBlock Text="Max Danceability (0.0 - 1.0)" Foreground="#AAAAAA" FontSize="12"/>
+                    <TextBlock Text="Max Danceability (0.0 - 1.0)" Foreground="{DynamicResource BrushText1}" FontSize="12"/>
                     <TextBox Text="{Binding MaxDanceability}" Watermark="1.0"/>
                 </StackPanel>
             </Grid>
 
             <!-- Genre -->
             <StackPanel Spacing="5">
-                <TextBlock Text="Genre (Contains)" Foreground="#AAAAAA"/>
+                <TextBlock Text="Genre (Contains)" Foreground="{DynamicResource BrushText1}"/>
                 <TextBox Text="{Binding Genre}" Watermark="e.g. House"/>
             </StackPanel>
 
             <!-- Rating / Liked -->
             <Grid ColumnDefinitions="*, 10, *">
                 <StackPanel Grid.Column="0" Spacing="5">
-                    <TextBlock Text="Min Rating (0-5 stars)" Foreground="#AAAAAA" FontSize="12"/>
+                    <TextBlock Text="Min Rating (0-5 stars)" Foreground="{DynamicResource BrushText1}" FontSize="12"/>
                     <TextBox Text="{Binding MinRating}" Watermark="0"/>
                 </StackPanel>
                 <StackPanel Grid.Column="2" Spacing="5" VerticalAlignment="Bottom">
-                    <CheckBox Content="Only Liked tracks" IsChecked="{Binding OnlyLiked}" Foreground="#AAAAAA"/>
+                    <CheckBox Content="Only Liked tracks" IsChecked="{Binding OnlyLiked}" Foreground="{DynamicResource BrushText1}"/>
                 </StackPanel>
             </Grid>
 
-            <Separator Background="#333333" Height="1" Margin="0,5"/>
+            <Separator Background="{DynamicResource BrushBg4}" Height="1" Margin="0,5"/>
 
             <TextBlock Text="Target Profile Preview" FontWeight="SemiBold" Foreground="White" Margin="0,0,0,5"/>
 
-            <Separator Background="#333333" Height="1" Margin="0,5"/>
+            <Separator Background="{DynamicResource BrushBg4}" Height="1" Margin="0,5"/>
 
             <!-- Buttons -->
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
-                <Button Command="{Binding CancelCommand}" Content="Cancel" Background="Transparent" Foreground="#AAAAAA"/>
-                <Button Command="{Binding SaveCommand}" Content="Create Playlist" Background="#007ACC" Foreground="White" FontWeight="Bold" Padding="15,8"/>
+                <Button Command="{Binding CancelCommand}" Content="Cancel" Background="Transparent" Foreground="{DynamicResource BrushText1}"/>
+                <Button Command="{Binding SaveCommand}" Content="Create Playlist" Background="{DynamicResource BrushAccentFill}" Foreground="White" FontWeight="Bold" Padding="15,8"/>
             </StackPanel>
         </StackPanel>
     </Border>

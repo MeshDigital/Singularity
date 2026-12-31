@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -21,8 +22,9 @@ namespace Singularity.ViewModels.Karaoke;
 /// </summary>
 public sealed class StageBrowseViewModel : ReactiveObject, IDisposable
 {
-    public const int Neighbours = 2;
+    public const int Neighbours = 5;
     public const int LargeCoverWidth = 720;
+    private const int SettleMs = 90;
 
     private static readonly ConcurrentDictionary<string, Color> Glows = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Color DefaultGlow = Color.FromRgb(0x5B, 0x3F, 0xA8);
@@ -30,6 +32,7 @@ public sealed class StageBrowseViewModel : ReactiveObject, IDisposable
     private readonly SongSelectViewModel _songs;
     private SongCardViewModel? _current;
     private Bitmap? _largeCover;
+    private Bitmap? _backdrop;
     private Color _glow = DefaultGlow;
     private int _load;
 
@@ -48,15 +51,14 @@ public sealed class StageBrowseViewModel : ReactiveObject, IDisposable
         _songs.Songs.CollectionChanged += (_, _) => Follow();
         _songs.UpNext.CollectionChanged += (_, _) =>
         {
-            this.RaisePropertyChanged(nameof(UpNextText));
+            this.RaisePropertyChanged(nameof(NextSingers));
+            this.RaisePropertyChanged(nameof(MoreSingers));
             this.RaisePropertyChanged(nameof(HasUpNext));
         };
         Follow();
     }
 
-    /// <summary>The next three singers for the room: "Alice · Mr. Brightside     Bob · Hot N Cold".</summary>
-    public string UpNextText => string.Join("      ", _songs.UpNext.Take(3).Select(q => $"{q.Place}. {q.Singer} · {q.Item.Title}"))
-        + (_songs.UpNext.Count > 3 ? $"      +{_songs.UpNext.Count - 3} more" : "");
+    public StageColours Colours => _songs.Colours;
 
     public bool HasUpNext => _songs.UpNext.Count > 0;
 
@@ -134,6 +136,15 @@ public sealed class StageBrowseViewModel : ReactiveObject, IDisposable
     /// <summary>The highlighted song's cover, decoded large; null while loading or without a cover.</summary>
     public Bitmap? LargeCover { get => _largeCover; private set => this.RaiseAndSetIfChanged(ref _largeCover, value); }
 
+    /// <summary>The highlighted song's cover, blurred, to light the whole screen; the last one stays until the next is ready.</summary>
+    public Bitmap? Backdrop { get => _backdrop; private set => this.RaiseAndSetIfChanged(ref _backdrop, value); }
+
+    /// <summary>Who sings next, for the room: the first three in the queue.</summary>
+    public IReadOnlyList<QueuedSongViewModel> NextSingers => _songs.UpNext.Take(3).ToList();
+
+    /// <summary>"+2 more" when the queue is longer than what is shown.</summary>
+    public string? MoreSingers => _songs.UpNext.Count > 3 ? $"+{_songs.UpNext.Count - 3} more" : null;
+
     /// <summary>The cover's dominant colour, for the glow behind everything.</summary>
     public Color Glow { get => _glow; private set => this.RaiseAndSetIfChanged(ref _glow, value); }
 
@@ -150,7 +161,8 @@ public sealed class StageBrowseViewModel : ReactiveObject, IDisposable
     public bool HasStack1 => StackDepth >= 1;
     public bool HasStack2 => StackDepth >= 2;
 
-    public string Position => _current is null ? "" : $"{_songs.Songs.IndexOf(_current) + 1} / {_songs.Songs.Count}";
+    public string Position => _current is null ? "" : $"{_songs.Songs.IndexOf(_current) + 1}";
+    public string Total => $"of {_songs.Songs.Count:N0}";
 
     public void MoveSong(int step)
     {
@@ -198,7 +210,7 @@ public sealed class StageBrowseViewModel : ReactiveObject, IDisposable
 
     private void RaiseVersion()
     {
-        foreach (var name in new[] { nameof(VersionBadge), nameof(BestScoreBadge), nameof(HasBestScore), nameof(StackDepth), nameof(HasStack1), nameof(HasStack2), nameof(Position) })
+        foreach (var name in new[] { nameof(VersionBadge), nameof(BestScoreBadge), nameof(HasBestScore), nameof(StackDepth), nameof(HasStack1), nameof(HasStack2), nameof(Position), nameof(Total) })
             this.RaisePropertyChanged(name);
     }
 
@@ -211,10 +223,14 @@ public sealed class StageBrowseViewModel : ReactiveObject, IDisposable
         if (path is null)
         {
             Glow = DefaultGlow;
+            Backdrop = null;
             return;
         }
-        _ = Task.Run(() =>
+        _ = Task.Run(async () =>
         {
+            // Holding an arrow key runs past dozens of songs: only the one it stops on is worth decoding.
+            await Task.Delay(SettleMs).ConfigureAwait(false);
+            if (load != Volatile.Read(ref _load)) return;
             Bitmap? bitmap = null;
             try
             {
@@ -226,17 +242,20 @@ public sealed class StageBrowseViewModel : ReactiveObject, IDisposable
                 Serilog.Log.Debug(ex, "Cover {Path} could not be decoded", path);
             }
             var glow = Glows.GetOrAdd(path, DominantColor);
+            var backdrop = CoverArt.Backdrop(path);
             Dispatcher.UIThread.Post(() =>
             {
                 if (load != _load)
                 {
                     bitmap?.Dispose();
+                    backdrop?.Dispose();
                     return;
                 }
                 var old = LargeCover;
                 LargeCover = bitmap;
                 old?.Dispose();
                 Glow = glow;
+                Backdrop = backdrop; // the old one may still be fading out on screen, so it is left to the collector
             });
         });
     }

@@ -173,7 +173,7 @@ public partial class LibraryPage : UserControl
                 if (!vm.Projects.AllProjects.Any())
                 {
                     _logger?.LogInformation("[PERF] LibraryPage.OnLoaded: Starting LoadProjectsAsync");
-                    await vm.LoadProjectsAsync();
+                    await vm.Projects.EnsureProjectsLoadedAsync();
                     _logger?.LogInformation("[PERF] LoadProjectsAsync took {Ms}ms", stepSw.ElapsedMilliseconds);
                 }
                 else
