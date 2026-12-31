@@ -36,6 +36,12 @@ public class SpotifyAuthService
 
     public event EventHandler<bool>? AuthenticationChanged;
 
+    /// <summary>
+    /// Singularity's own Spotify app. An ID isn't a secret: sign-in uses PKCE, which needs none. Spotify lets a
+    /// personal app serve 5 accounts, which its owner lists on developer.spotify.com.
+    /// </summary>
+    public const string DefaultClientId = "67842a599c6f45edbf3de3d84231deb4";
+
     private bool _isAuthenticated;
     public bool IsAuthenticated
     {
@@ -201,8 +207,12 @@ public class SpotifyAuthService
     /// </summary>
     public async Task<bool> StartAuthorizationAsync(CancellationToken cancellationToken = default)
     {
+        // Nobody has to type an app ID: the built-in one is used unless Settings has another.
         if (string.IsNullOrWhiteSpace(_config.SpotifyClientId))
-            throw new InvalidOperationException("Spotify Client ID must be configured in Settings");
+        {
+            _config.SpotifyClientId = DefaultClientId;
+            _config.SpotifyClientSecret = "";
+        }
 
         // Parse configured port/URI
         var uri = new Uri(_config.SpotifyRedirectUri);
@@ -274,7 +284,6 @@ public class SpotifyAuthService
                 Scope = new[]
                 {
                     Scopes.UserReadPrivate,
-                    Scopes.UserReadEmail,
                     Scopes.PlaylistReadPrivate,
                     Scopes.PlaylistReadCollaborative,
                     Scopes.UserLibraryRead,
@@ -303,7 +312,7 @@ public class SpotifyAuthService
             // Exchange
             if (!string.IsNullOrEmpty(code))
             {
-                 await ExchangeCodeForTokensAsync(code);
+                 await ExchangeCodeForTokensAsync(code, uri);
                  return true;
             }
             
@@ -330,7 +339,7 @@ public class SpotifyAuthService
     /// <summary>
     /// Exchanges the authorization code for access and refresh tokens.
     /// </summary>
-    private async Task ExchangeCodeForTokensAsync(string authCode)
+    private async Task ExchangeCodeForTokensAsync(string authCode, Uri redirectUri)
     {
         if (string.IsNullOrEmpty(_currentCodeVerifier))
             throw new InvalidOperationException("Code verifier not set. Call StartAuthorizationAsync first.");
@@ -338,7 +347,7 @@ public class SpotifyAuthService
         if (string.IsNullOrEmpty(_config.SpotifyClientId))
             throw new InvalidOperationException("Spotify Client ID is not configured.");
 
-        var tokenRequest = new PKCETokenRequest(_config.SpotifyClientId, authCode, new Uri(_config.SpotifyRedirectUri), _currentCodeVerifier);
+        var tokenRequest = new PKCETokenRequest(_config.SpotifyClientId, authCode, redirectUri, _currentCodeVerifier); // the very address the browser came back to, fallback port included
 
         var config = SpotifyClientConfig.CreateDefault();
         var oauthClient = new OAuthClient(config);
@@ -346,6 +355,9 @@ public class SpotifyAuthService
         // Add 30-second timeout to token exchange
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var tokenResponse = await oauthClient.RequestToken(tokenRequest).WaitAsync(cts.Token);
+
+        // The browser says "Success" even to an account the app may not serve; ask before calling it connected.
+        await EnsureAccountIsServedAsync(new SpotifyClient(SpotifyClientConfig.CreateDefault().WithToken(tokenResponse.AccessToken)));
 
         _currentTokenResponse = tokenResponse;
         _tokenExpiresAt = DateTime.UtcNow.AddSeconds(tokenResponse.ExpiresIn);
@@ -359,7 +371,7 @@ public class SpotifyAuthService
 
         // Save the successful callback port to config for deterministic RedirectUri
         // This ensures future auth attempts use the same port that worked
-        _config.SpotifyCallbackPort = new Uri(_config.SpotifyRedirectUri).Port;
+        _config.SpotifyCallbackPort = redirectUri.Port;
         _logger.LogInformation("Saved Spotify callback port {Port} for future auth attempts", _config.SpotifyCallbackPort);
 
         // Create authenticated client with PKCEAuthenticator for immediate auto-refresh support
@@ -379,6 +391,28 @@ public class SpotifyAuthService
 
         _logger.LogInformation("Successfully exchanged authorization code for tokens and initialized client with PKCE auto-refresh");
     }
+
+    private async Task EnsureAccountIsServedAsync(SpotifyClient client)
+    {
+        try
+        {
+            await client.UserProfile.Current();
+        }
+        catch (Exception ex) when (IsAccountRefused(ex))
+        {
+            _logger.LogWarning(ex, "Spotify signed the account in, but refuses it for app {ClientId}", _config.SpotifyClientId);
+            throw new SpotifyAccountRefusedException(ex);
+        }
+        catch (Exception ex)
+        {
+            // A network hiccup doesn't undo a good sign-in; the first import tells.
+            _logger.LogWarning(ex, "Couldn't check the Spotify account right after sign-in");
+        }
+    }
+
+    /// <summary>Spotify answers 403 to every call of an account that isn't on the app's list of users.</summary>
+    internal static bool IsAccountRefused(Exception ex) =>
+        ex is APIException { Response.StatusCode: System.Net.HttpStatusCode.Forbidden };
 
     /// <summary>
     /// Refreshes the access token using the stored refresh token.
@@ -734,4 +768,12 @@ public class SpotifyAuthService
             throw;
         }
     }
+}
+
+/// <summary>The sign-in worked, but Spotify doesn't let this account use the app. The message is written for the user.</summary>
+public sealed class SpotifyAccountRefusedException : Exception
+{
+    public SpotifyAccountRefusedException(Exception? inner = null) : base(
+        "Spotify doesn't let this account sign in to Singularity: it allows only 5 people, chosen by the app's owner. "
+        + "Public songs, albums and playlists still work from their link, up to 100 songs of a playlist.", inner) { }
 }

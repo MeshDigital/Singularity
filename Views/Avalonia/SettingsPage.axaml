@@ -205,8 +205,9 @@
 
                     <!-- Panel 1: Disconnected State -->
                     <StackPanel IsVisible="{Binding IsSpotifyDisconnected}" Spacing="12">
-                        <TextBlock Text="You don't need this to add songs: paste any public Spotify link. Connect an account only for Liked Songs and private playlists."
+                        <TextBlock Text="You don't need this to add songs: paste any public Spotify link. Sign in only for Liked Songs, private playlists and playlists of more than 100 songs."
                                    TextWrapping="Wrap" Foreground="#CCC"/>
+                        <TextBlock Text="{Binding SpotifyProblem}" IsVisible="{Binding SpotifyProblem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" Foreground="#FFB900"/>
 
                         <Button Command="{Binding ConnectSpotifyCommand}"
                                 Background="#1DB954"
@@ -214,7 +215,7 @@
                                 Padding="24,10"
                                 CornerRadius="20">
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="Connect with Spotify" FontWeight="Bold" Foreground="White"/>
+                                <TextBlock Text="Sign in with Spotify" FontWeight="Bold" Foreground="White"/>
                                 <PathIcon Data="{StaticResource icons_spotify}" Width="16" Height="16" Foreground="White"/>
                             </StackPanel>
                         </Button>
@@ -287,6 +288,8 @@
                                 <TextBlock Grid.Column="0" Text="Client ID:" VerticalAlignment="Center" Foreground="{DynamicResource BrushText2}"/>
                                 <TextBox Grid.Column="1" Text="{Binding SpotifyClientId}" Watermark="Default (Singularity)" Background="#111" BorderThickness="0"/>
                             </Grid>
+                            <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource BrushText2}"
+                                       Text="Leave this as it is, unless Spotify refuses your account. Then an app of your own works: make one on developer.spotify.com with the redirect address http://127.0.0.1:5000/callback and paste its Client ID here. No secret is needed."/>
                         </StackPanel>
                      </Expander>
                 </StackPanel>

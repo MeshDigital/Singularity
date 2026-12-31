@@ -115,7 +115,7 @@ public class SpotifyImportProvider : IStreamingImportProvider
             SourceTitle = tracks[0].SourceTitle ?? "Spotify Playlist",
             TotalEstimated = tracks.Count,
             Notice = tracks.Count >= PublicPageLimit && input.Contains("playlist", StringComparison.OrdinalIgnoreCase)
-                ? $"Spotify's public page lists only a playlist's first {PublicPageLimit} songs. For a longer one, split it into playlists of up to {PublicPageLimit}."
+                ? $"Spotify's public page lists only a playlist's first {PublicPageLimit} songs. For a longer one, sign in with Spotify in Settings, or split it."
                 : null
         };
     }
