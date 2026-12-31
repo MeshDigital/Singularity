@@ -37,6 +37,12 @@ function Run([string]$name, [int]$seconds) {
         throw "$name`: Singularity stopped by itself with $($p.ExitCode)"
     }
     if (-not $p.MainWindowHandle) { throw "$name`: no window" }
+    # What the window says, so the log alone shows which screen came up.
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+    $window = [System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
+    $texts = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+        ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique -First 60
+    Write-Host "On screen, $name`: $($p.MainWindowTitle) | $($texts -join ' | ')"
     Stop-Process $p -Force
     $p.WaitForExit()
 }
