@@ -1276,7 +1276,7 @@
 
             <!-- Strategy Command Center -->
             <Border Background="{DynamicResource BrushBg2}" CornerRadius="8" Padding="20" BorderBrush="#3E3E3E" BorderThickness="1"
-            IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Strategy Command Center DJ Mode Data Saver Quality First Balanced safety gates enforce file integrity strict title match duration match'}">
+            IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Strategy Command Center Data Saver Quality First Balanced safety gates enforce file integrity strict title match duration match'}">
                 <StackPanel Spacing="16">
                     <StackPanel Spacing="4">
                         <StackPanel Orientation="Horizontal" Spacing="8">

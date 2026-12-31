@@ -1332,17 +1332,10 @@ public class SettingsViewModel : INotifyPropertyChanged, IDisposable
             IsSelected = _config.RankingProfile == "Balanced" || string.IsNullOrEmpty(_config.RankingProfile)
         });
 
-        Strategies.Add(new RankingStrategyViewModel
-        {
-            Id = "DJ Mode",
-            Title = "DJ Ready",
-            Description = "Prioritizes BPM, Key, and mix-friendly files (Extended Mixes).",
-            Icon = "🎛️",
-            IsSelected = _config.RankingProfile == "DJ Mode"
-        });
-
         // Set initial selection without triggering logic (already loaded from config)
-        _selectedStrategy = Strategies.FirstOrDefault(s => s.IsSelected);
+        _selectedStrategy = Strategies.FirstOrDefault(s => s.IsSelected)
+            ?? Strategies.FirstOrDefault(s => s.Id == "Balanced"); // "DJ Mode" from an older version
+        if (_selectedStrategy != null) _selectedStrategy.IsSelected = true;
     }
 
     private void ExecuteSelectStrategy(RankingStrategyViewModel? strategy)
@@ -1361,7 +1354,6 @@ public class SettingsViewModel : INotifyPropertyChanged, IDisposable
 
         // Map ID to SearchPolicy
         if (strategyId == "Quality First") _config.SearchPolicy = SearchPolicy.QualityFirst();
-        else if (strategyId == "DJ Mode") _config.SearchPolicy = SearchPolicy.DjReady();
         else 
         {
             // Balanced / Default
