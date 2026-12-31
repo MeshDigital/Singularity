@@ -63,13 +63,14 @@ The working list, in the order it will be done. Ticked items stay for a release 
 - [x] An installed copy started from inside the source folder logs to the source folder's `logs` (it takes it for a
   development run).
 
+## Decided by the owner
+
+- **Licence and visibility** (31 December 2026): the repository stays public, under GPL-3.0.
+
 ## Decisions for the owner
 
 These wait for an answer; nothing is done about them until then.
 
-- **Licence.** None yet, which means "all rights reserved". Open source (MIT, or GPL so changes stay open), or private?
-- **Public or private repository.** Private now, so images in release notes only show to signed-in members. Goes with
-  the licence.
 - **Code signing.** Without a certificate Windows SmartScreen warns on every install (about €100-400 a year). Worth it
   once other people install the app.
 - **Two versions of a song.** Re-importing or re-charting a song replaces its chart. Keep a community and an AI chart
