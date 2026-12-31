@@ -22,13 +22,16 @@ Singularity.Karaoke        the game core, no UI
   ├─ Scoring/              UltraStar scoring, difficulty, line ratings
   ├─ Library/              song scanner, version grouping (SongClusters), medley finder
   ├─ Display/              note lane layout, lyrics timeline
-  └─ Sync/                 video sync, chart sync
+  ├─ Editing/              the chart editor's operations
+  ├─ Party/                the party queue
+  └─ Sync/                 video sync, chart sync, chart checks against the singer
 
 Singularity (app)          Avalonia UI + ORBIT's services
   ├─ Services/Karaoke/     audio engine, microphones, stems, stage window, library, worker
   │   ├─ Ingest/           the song pipeline (queue, packager, adapters, ORBIT glue)
+  │   ├─ Party/            the phones' web server, page and QR code
   │   └─ Usdb/             USDB client and community charts
-  ├─ ViewModels/Karaoke/   song select, sing, add songs, downloads, settings, projector browse
+  ├─ ViewModels/Karaoke/   song select, sing, chart editor, add songs, downloads, settings, projector browse
   └─ Views/Avalonia/Karaoke/
 
 inference/                 Python AI worker: Demucs, faster-whisper, MMS forced aligner, SwiftF0, librosa
@@ -170,9 +173,9 @@ accuracy against the human chart is 0.77 for A, 0.70 for B and 0.61 for "needs c
   120 ms late, 0 from 400 ms. A line's bonus keeps `1 - 0.25 x (1 - timing)` of its share; note points don't change.
   On the singers' own vocals timing is 97-100%; 150 ms late costs about 20-30 points.
 - **Chart note check.** `ChartNoteCheck` compares each note with the singer's median pitch over it: agreeing within
-  half a semitone, steadily elsewhere (corrected in AI charts at import), lines where most notes disagree, and a
-  mismatch below 40% agreement. The result is `metadata.json`'s `check`; song select shows it, and the Sing page runs
-  it again from the reference curve for every song with separated vocals.
+  half a semitone, steadily elsewhere (AI charts are corrected at import by `ChartMelody`, below), lines where
+  most notes disagree, and a mismatch below 40% agreement. The result is `metadata.json`'s `check`; song select
+  shows it, and the Sing page runs it again from the reference curve for every song with separated vocals.
 - **Note lane.** `NoteLaneLayout` keeps one pitch scale per song (its widest line plus a margin) and gives each line
   a centre the stage glides to. The singer's pitch is folded to the octave of the note being sung and steadied by
   `PitchSmoother` (3-reading median, EMA) for display only.
