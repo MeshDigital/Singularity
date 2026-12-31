@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Singularity.ViewModels.Karaoke"
              xmlns:k="clr-namespace:Singularity.Views.Avalonia.Karaoke"
+             xmlns:d="clr-namespace:Singularity.Views.Avalonia.Karaoke.Dance"
              x:Class="Singularity.Views.Avalonia.Karaoke.MicSetupPage"
              x:DataType="vm:MicSetupViewModel"
              x:CompileBindings="True"
@@ -94,6 +95,10 @@
                     </StackPanel>
                     <TextBlock Text="{Binding CalibrationText}" TextWrapping="Wrap"/>
                 </StackPanel>
+            </Border>
+
+            <Border Classes="panel">
+                <d:KinectPanel Name="Kinect"/>
             </Border>
         </StackPanel>
     </ScrollViewer>

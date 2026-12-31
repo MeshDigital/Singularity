@@ -1,5 +1,9 @@
 using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Singularity.Services.Karaoke.Dance;
+using Singularity.ViewModels.Karaoke.Dance;
 using Singularity.Views.Avalonia.Karaoke;
+using Singularity.Views.Avalonia.Karaoke.Dance;
 using Xunit;
 
 namespace Singularity.HeadlessTests;
@@ -49,5 +53,22 @@ public class PagePhotoTests
         ui.Open(page);
         Assert.NotNull(ui.Main.CurrentPage);
         ui.Photo(page.ToLowerInvariant());
+    });
+
+    /// <summary>The Kinect check at the bottom of the microphone page says what is missing, and stops with the page.</summary>
+    [Fact]
+    public void KinectCheck() => HeadlessUi.Run(ui =>
+    {
+        ui.Open("MicSetup");
+        var panel = ui.Window.GetVisualDescendants().OfType<KinectPanel>().Single();
+        var vm = Assert.IsType<KinectSetupViewModel>(panel.DataContext);
+        vm.ToggleCommand.Execute(null);
+        ui.Until(() => vm.Rows.Count > 0, "the checks");
+        panel.GetVisualAncestors().OfType<ScrollViewer>().First().ScrollToEnd();
+        ui.Settle();
+        Assert.True(panel.Bounds.Width > 0);
+        ui.Photo("micsetup-kinect");
+        ui.Open("Settings");
+        ui.Until(() => !vm.IsRunning, "the check to stop");
     });
 }

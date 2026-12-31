@@ -199,6 +199,12 @@ runtime), each singer can have 1, 2 or 3 background dancers who earn them extra 
 
 - **Join:** stand 2 to 4 metres in front of the Kinect and hold both hands above your head for a second. With several
   singers, player 1's dancers stand on the left as you face the screen, the last player's on the right.
+- **Singers don't dance:** whoever holds a microphone still at their mouth for a few seconds is taken for a singer, and
+  stays one for as long as the Kinect is on. People at the sides are recognised soonest. A singer behind a microphone
+  stand isn't recognised, but only becomes a dancer by raising both hands. Wrong guess? Click the person in the Kinect
+  check, or hold both hands up for four seconds to dance after all.
+- **Does the Kinect work?** On the Microphone page, *Check the Kinect* looks at its software, connection, USB port and
+  driver, says what to do about anything that is wrong, and shows live whom it sees and who is a singer.
 - **Dance:** copy the dancers on screen as if they were your mirror image; both do the same. The coming poses slide
   towards the ring; be in the pose when it gets there. Your right glove is orange, your left one blue. The light around
   the dancers flares up when you hit a pose, in the singer's colour when there are one or two singers.
@@ -274,7 +280,7 @@ profiles).
 | A song fails at *Couldn't be downloaded* | Nobody on Soulseek shared it at that moment; **Retry failed** later |
 | No AI charts, no vocal removal | Settings → System shows whether the AI worker is installed; **Set up AI worker…** there installs it (several GB) |
 | No music videos | Settings → System shows whether yt-dlp is installed; *Find the music video* must be on |
-| "No Kinect found" | The Kinect needs its own power supply and a USB 3 port, and takes up to 10 seconds to wake up. Check it with Microsoft's Kinect Studio or Configuration Verifier |
+| "No Kinect found" | The Kinect needs its own power supply and a USB 3 port, and takes up to 10 seconds to wake up. *Check the Kinect* on the Microphone page says what is wrong |
 | A dancer keeps losing their place | Stand further back and apart: someone hidden behind another dancer isn't seen |
 | The video is dimmed | It's a different version of the song (another edit, a long intro), so it plays as a backdrop instead of in sync |
 | A Spotify link isn't recognised | Connect Spotify in Settings, or paste the songs as `Artist - Title` |

@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Singularity.ViewModels.Karaoke.Dance"
+             xmlns:d="clr-namespace:Singularity.Views.Avalonia.Karaoke.Dance"
+             x:Class="Singularity.Views.Avalonia.Karaoke.Dance.KinectPanel"
+             x:DataType="vm:KinectSetupViewModel"
+             x:CompileBindings="True">
+    <StackPanel Spacing="10">
+        <TextBlock Classes="head" Text="Kinect for background dancers"/>
+        <Grid ColumnDefinitions="Auto,12,*">
+            <Button Classes="quiet" Content="{Binding ToggleText}" Command="{Binding ToggleCommand}"/>
+            <TextBlock Grid.Column="2" Text="{Binding Summary}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{StaticResource BrushText1}"/>
+        </Grid>
+        <ItemsControl ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:KinectCheckRow">
+                    <Grid ColumnDefinitions="24,130,*" Margin="0,0,0,8">
+                        <TextBlock Text="{Binding Mark}" Foreground="{Binding Colour}" FontWeight="Bold"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold"/>
+                        <StackPanel Grid.Column="2" Spacing="4">
+                            <TextBlock Text="{Binding Found}" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding Fix}" IsVisible="{Binding HasFix}" TextWrapping="Wrap" Foreground="{StaticResource BrushWarning}"/>
+                            <Button Classes="quiet" Content="Open Microsoft's download page" IsVisible="{Binding HasLink}" CommandParameter="{Binding Link}"
+                                    Command="{Binding $parent[ItemsControl].((vm:KinectSetupViewModel)DataContext).OpenLinkCommand}"/>
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Spacing="6" IsVisible="{Binding IsRunning}">
+            <d:PeopleView Name="View" People="{Binding People}" Height="260"/>
+            <TextBlock Classes="hint"
+                       Text="Whoever holds a microphone still at their mouth for a few seconds is taken for a singer, and never dances for points. Wrong? Click the person here, or during a song hold both hands above your head for four seconds to dance after all."/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

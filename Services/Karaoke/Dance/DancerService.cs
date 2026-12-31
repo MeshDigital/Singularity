@@ -48,8 +48,13 @@ public sealed class DancerService : IDisposable
     private Func<double> _clock = () => 0;
     private Func<bool> _paused = () => true;
     private UltraStarSong? _song;
-    private bool _menuOpen;
+    private bool _menuOpen, _setupOpen;
     private int _peopleSeen;
+    private readonly SingerSpotter _singers = new();
+    private IReadOnlyList<Body> _bodies = Array.Empty<Body>();
+    private double _fps;
+    private long _fpsSince;
+    private int _fpsFrames;
     private DanceRecorder? _recorder;
     private readonly string _recordings;
 
@@ -145,10 +150,45 @@ public sealed class DancerService : IDisposable
         }
     }
 
-    /// <summary>Turns the sensor off and forgets who danced, unless a song is on.</summary>
+    /// <summary>The Kinect check is running: watch, also when dancers are switched off.</summary>
+    public void SetSetupOpen(bool open)
+    {
+        lock (_sync)
+        {
+            _setupOpen = open;
+            if (open) StartSensor();
+            else if (PerSinger == 0) StopSensor();
+            else if (_song is null && !_menuOpen) _linger.Change(MenuLingerMs, Timeout.Infinite);
+        }
+    }
+
+    /// <summary>Body frames a second, over the last second; 0 while none come.</summary>
+    public double FramesPerSecond => Sensor == BodySourceState.Watching ? _fps : 0;
+
+    /// <summary>Everyone in view, and whether they were seen to be singing or dancing.</summary>
+    public IReadOnlyList<SeenPerson> People
+    {
+        get
+        {
+            lock (_sync)
+            {
+                if (Sensor != BodySourceState.Watching) return Array.Empty<SeenPerson>();
+                return _bodies.Select(b => _lineup?.Slots.FirstOrDefault(s => s.BodyId == b.Id) is { } slot ? new SeenPerson(b, PersonRole.Dancer, slot.Lead)
+                    : new SeenPerson(b, _singers.IsSinger(b.Id) ? PersonRole.Singer : PersonRole.None, null)).ToList();
+            }
+        }
+    }
+
+    /// <summary>Puts a wrong guess right: this person is, or isn't, a singer.</summary>
+    public void SetSinger(ulong bodyId, bool singer)
+    {
+        lock (_sync) _singers.Set(bodyId, singer);
+    }
+
+    /// <summary>Turns the sensor off and forgets who danced, unless a song or the Kinect check is on.</summary>
     private void StopSensor()
     {
-        if (_song is not null) return;
+        if (_song is not null || _setupOpen) return;
         _source?.Stop();
         _lineup = null;
         _peopleSeen = 0;
@@ -178,8 +218,20 @@ public sealed class DancerService : IDisposable
         lock (_sync)
         {
             _peopleSeen = bodies.Count;
-            if (_song is null) return;
-            _lineup?.Update(bodies, Environment.TickCount64);
+            _bodies = bodies;
+            long now = Environment.TickCount64;
+            _fpsFrames++;
+            if (now - _fpsSince is >= 1000 and var passed)
+            {
+                _fps = passed < 3000 ? _fpsFrames * 1000.0 / passed : 0; // after a pause the first second doesn't count
+                (_fpsSince, _fpsFrames) = (now, 0);
+            }
+            if (_song is null)
+            {
+                _singers.Update(bodies, now, id => _lineup?.Slots.Any(s => s.BodyId == id) == true);
+                return;
+            }
+            _lineup?.Update(bodies, now);
             if (_paused()) return;
             if (_recorder is { } recorder)
             {
@@ -208,7 +260,7 @@ public sealed class DancerService : IDisposable
         {
             (_song, _clock, _paused, _session) = (song, clock, paused, null);
             var wanted = (string.Join(",", leads), perSinger);
-            if (_lineup is null || _lineupFor != wanted) (_lineup, _lineupFor) = (new DancerLineup(leads, perSinger), wanted);
+            if (_lineup is null || _lineupFor != wanted) (_lineup, _lineupFor) = (new DancerLineup(leads, perSinger, _singers), wanted);
             StartSensor();
             _recorder = RecordNext ? new DanceRecorder() : null;
             RecordNext = false;
