@@ -11,6 +11,7 @@ The working list, in the order it will be done. Ticked items stay for a release 
 - [x] **Release 2.0.0-alpha.1**, the 2.0 early alpha: [what's in it](releases/v2.0.0-alpha.1.md). Built, installed over 0.2.2 and
   started by the release workflow.
 - [x] **Release 2.0.0-alpha.2**: public Spotify links without a login, [the notes](releases/v2.0.0-alpha.2.md).
+- [x] **Release 2.0.0-alpha.3**: what ORBIT learned about searching and downloading, and signing in with Spotify, [the notes](releases/v2.0.0-alpha.3.md).
 - [ ] **Try 2.0 for real.** Done: a Soulseek download, microphones and a projector in the new look, a phone over Wi-Fi, a
   watched playlist against Spotify, and dancers in front of a Kinect.
 

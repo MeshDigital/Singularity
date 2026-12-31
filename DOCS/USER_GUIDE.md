@@ -62,7 +62,10 @@ Open **Add songs** and paste one of:
 - a Spotify **album** or **playlist** link: every song in it (a playlist must be public; without a login Spotify shows
   only its first 100 songs);
 - a **YouTube** link: the sound and the video both come from that video, without Soulseek;
+- a **YouTube playlist** or a **SoundCloud** link: every song in it;
 - songs as text, one per line: `Queen - Bohemian Rhapsody`.
+
+**List file…** takes a list saved as CSV, M3U, TXT or JSON, for example from TuneMyMusic, Soundiiz or Excel.
 
 A label under the box says what it recognised ("Spotify playlist", "12 songs"). Press **Add** or Enter
 (Shift+Enter starts a new line).

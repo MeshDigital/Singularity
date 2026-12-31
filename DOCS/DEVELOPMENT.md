@@ -123,8 +123,8 @@ The sync methods were checked the same way: `VideoSync` on the collection's vide
 
 1. Set `<Version>` in `Singularity.csproj` (such as `2.0.0-alpha.2`) and write `DOCS/releases/v<version>.md`.
 2. The *Release* workflow (`.github/workflows/release.yml`) builds the zip and the installer with
-   `Tools/release-alpha.ps1`, installs it over the previous release with a library and settings in it, and starts it, also as
-   on a new PC. Its *screenshots* artifact shows what came up.
+   `Tools/release-alpha.ps1`, installs it over the previous release with a filled library and settings in it, starts it and
+   checks that nothing was lost, then starts it as on a new PC. Its *screenshots* artifact shows what came up.
 3. Run the workflow by hand on master with *publish* ticked. It waits for the tests on that commit, then makes the tag and a
    pre-release with those files, the notes and their checksums.
 

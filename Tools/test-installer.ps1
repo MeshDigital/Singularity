@@ -48,27 +48,26 @@ function Run([string]$name, [int]$seconds, [string]$expect = "", [switch]$online
     $p.WaitForExit()
 }
 
-function Database([string]$code) {
-    $file = New-TemporaryFile
-    Set-Content $file $code
-    python $file $db
-    if ($LASTEXITCODE -ne 0) { throw "The library check failed" }
+function Database([string]$step) {
+    python -X utf8 "$PSScriptRoot\test-installer-library.py" $step $db "$env:TEMP\upgrade-test"
+    if ($LASTEXITCODE -ne 0) { throw "The library $step failed" }
+}
+
+# Errors in the app's own log are shown; one about the library's structure means the update of the library went wrong.
+function CheckLog([string]$name) {
+    $lines = Get-ChildItem "$local\logs\run_*.txt" -ErrorAction Stop | Get-Content -Encoding utf8
+    if (-not $lines) { throw "$name`: Singularity wrote no log" }
+    $lines = $lines |
+        Where-Object { $_ -match '\b(ERR|FTL)\]|Schema reconciliation:|no such (table|column)|SQLite Error|malformed' } | Select-Object -Unique
+    Write-Host "In the log, ${name}:"
+    $lines | Select-Object -First 60 | ForEach-Object { Write-Host "  $_" }
+    if ($lines -match '\bFTL\]|no such (table|column)|malformed|Failures: \[[^\]]') { throw "$name`: the log shows a problem with the library" }
 }
 
 Install $OldInstaller
 Run "1-old" 40
 if (-not (Test-Path $db)) { throw "The old version made no library" }
-Database @'
-import sqlite3, sys
-db = sqlite3.connect(sys.argv[1])
-row = {}
-for _, name, kind, notnull, default, key in db.execute("PRAGMA table_info(LibraryEntries)"):
-    if name in ("Artist", "Title", "UniqueHash", "FilePath"): row[name] = "Upgrade test " + name
-    elif notnull and default is None: row[name] = 1 if any(k in kind.upper() for k in ("INT", "REAL")) else "2026-01-01 00:00:00" if "At" in name else "1" if key else ""
-db.execute(f"INSERT INTO LibraryEntries ({','.join(row)}) VALUES ({','.join('?' * len(row))})", list(row.values()))
-db.commit()
-print("Added", row)
-'@
+Database fill
 $settings = if (Test-Path $config) { Get-Content $config } else { @() }
 $settings = @($settings | Where-Object { $_ -notmatch '^Player1Name\s*=' })
 $at = [array]::IndexOf($settings, "[Karaoke]")
@@ -76,23 +75,19 @@ if ($at -lt 0) { $settings += "[Karaoke]", "Player1Name = Upgrade Tester" }
 else { $settings = $settings[0..$at] + "Player1Name = Upgrade Tester" + $settings[($at + 1)..($settings.Count)] }
 Set-Content $config $settings
 
+Remove-Item "$local\logs" -Recurse -Force -ErrorAction SilentlyContinue
 Install $NewInstaller
 $installed = (Get-Item $exe).VersionInfo.ProductVersion
 if (-not $installed.StartsWith($Version)) { throw "Installed $installed, not $Version" }
 if (-not (Test-Path "$(Split-Path $exe)\inference\pyproject.toml")) { throw "The AI part's setup files are missing" }
 Run "2-updated" 60
 if (-not (Select-String -Path $config -Pattern '^Player1Name = Upgrade Tester$' -Quiet)) { throw "The settings were lost" }
-Database @'
-import sqlite3, sys
-db = sqlite3.connect(sys.argv[1])
-assert db.execute("PRAGMA integrity_check").fetchone()[0] == "ok", "damaged"
-found = db.execute("SELECT Artist, Title FROM LibraryEntries WHERE UniqueHash = 'Upgrade test UniqueHash'").fetchall()
-assert found == [("Upgrade test Artist", "Upgrade test Title")], found
-print("The library is intact")
-'@
+Database check
+CheckLog "2-updated"
 
 Remove-Item $roaming, $local -Recurse -Force -ErrorAction SilentlyContinue
 # Not offline: that leaves the first-start setup out.
 Run "3-new-pc" 60 -online -expect "Get ready to sing"
 if (-not (Test-Path $db)) { throw "No library was made on a new PC" }
+CheckLog "3-new-pc"
 Write-Host "Updating and starting fresh both work: $installed"
