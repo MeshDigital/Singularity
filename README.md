@@ -125,8 +125,8 @@ Optional, for the full experience:
 | Downloading songs | A Soulseek account (Settings → Accounts) |
 | Spotify links | A Spotify developer app (client id and secret) or a Spotify login |
 | Community charts | A [USDB](https://usdb.animux.de) account (Settings → Accounts) |
-| AI charts and vocal removal | The Python inference worker: Settings → System → **Set up AI worker…**, or `inference/setup.ps1` (Python 3.11, an NVIDIA GPU with 8 GB recommended); see [inference/README.md](inference/README.md) |
-| Music videos | [yt-dlp](https://github.com/yt-dlp/yt-dlp) (`winget install yt-dlp.yt-dlp`) and FFmpeg on `PATH` |
+| AI charts and vocal removal | The Python inference worker: the setup page at the first start (later: Settings → System → **Check and install…**), or `inference/setup.ps1` (Python 3.11, an NVIDIA GPU with 8 GB recommended); see [inference/README.md](inference/README.md) |
+| Music videos | [yt-dlp](https://github.com/yt-dlp/yt-dlp) and FFmpeg: the same setup page, or `winget install yt-dlp.yt-dlp` |
 
 Your UltraStar songs are found in `D:\KARAOKE\songs`, or wherever you point Settings → Folders. Songs Singularity
 makes go to their own folder, so your collection is only ever read.

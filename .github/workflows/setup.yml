@@ -1,0 +1,43 @@
+# Runs the setup page's installs for real on a clean Windows: the music video tools, the AI part (processor version, then
+# the switch to the graphics card version) and Microsoft's Kinect download. It takes a while and downloads gigabytes, so it
+# only runs when the setup or what it installs changes.
+name: Setup installs
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'Services/Setup/**'
+      - 'Tests/Singularity.Tests/Services/Setup/RealSetupTests.cs'
+      - 'inference/pyproject.toml'
+      - '.github/workflows/setup.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: Install everything on a clean Windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      SINGULARITY_TEST_SETUP: 1
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Install and check
+        run: >
+          dotnet test Tests/Singularity.Tests/Singularity.Tests.csproj
+          --filter "FullyQualifiedName~RealSetupTests"
+          --logger "console;verbosity=detailed"

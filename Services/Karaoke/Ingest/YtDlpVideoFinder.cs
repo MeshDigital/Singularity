@@ -61,6 +61,7 @@ public sealed class YtDlpVideoFinder : IVideoFinder
         {
             Path.Combine(AppContext.BaseDirectory, name),
             Path.Combine(AppContext.BaseDirectory, "Tools", name),
+            Path.Combine(Setup.MediaTools.Folder, name), // Singularity's own setup
             // winget's command aliases; an app started before the install doesn't see the new PATH yet.
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WinGet", "Links", name),
         };

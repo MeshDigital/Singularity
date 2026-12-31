@@ -73,6 +73,35 @@ public sealed class KaraokeWorker : Ingest.ITrackAnalyzer, IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Lets the running task finish, then stops the worker and holds new tasks back until the result is disposed: for
+    /// replacing the worker's files, which Windows won't allow while it runs.
+    /// </summary>
+    public async Task<IAsyncDisposable> PauseAsync(CancellationToken ct)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            if (_host is not null) await _host.DisposeAsync();
+            _host = null;
+        }
+        catch
+        {
+            _gate.Release();
+            throw;
+        }
+        return new Pause(_gate);
+    }
+
+    private sealed class Pause(SemaphoreSlim gate) : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync()
+        {
+            gate.Release();
+            return ValueTask.CompletedTask;
+        }
+    }
+
     private InferenceWorkerHost CreateHost()
     {
         var options = InferenceWorkerOptions.Discover()

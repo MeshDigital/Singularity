@@ -195,7 +195,7 @@
   </ItemGroup>
 
   <!-- The AI worker's source and setup script ship with the app (not its .venv or caches): an installed copy sets
-       the worker up next to itself with inference\setup.ps1 (Settings > System > Set up AI worker). -->
+       the worker up next to itself (Services/Setup/AiInstaller, or inference\setup.ps1 by hand). -->
   <ItemGroup>
     <None Include="inference\setup.ps1;inference\pyproject.toml;inference\README.md">
       <Link>inference\%(Filename)%(Extension)</Link>

@@ -212,6 +212,9 @@ public sealed class AudioIngestionPipeline
         string toolsPath = Path.Combine(AppContext.BaseDirectory, "Tools", "ffmpeg", "ffmpeg.exe");
         if (File.Exists(toolsPath)) return toolsPath;
 
+        // The one Singularity's own setup installed.
+        if (Setup.MediaTools.Find("ffmpeg") is { } installed) return installed;
+
         // 3. Search system PATH
         string query = OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg";
         var pathEnv = Environment.GetEnvironmentVariable("PATH");
