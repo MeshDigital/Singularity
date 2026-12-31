@@ -6,14 +6,14 @@
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="300"
              x:Class="Singularity.Views.Avalonia.Controls.BlackBoxTerminal">
 
-    <Border Background="#0A0A0A" BorderBrush="#333" BorderThickness="1" CornerRadius="4">
+    <Border Background="#0A0A0A" BorderBrush="{DynamicResource BrushBg4}" BorderThickness="1" CornerRadius="4">
         <Grid RowDefinitions="Auto,*">
             <!-- Terminal Header -->
-            <Border Grid.Row="0" Background="#1A1A1A" Padding="12,6" CornerRadius="4,4,0,0">
+            <Border Grid.Row="0" Background="{DynamicResource BrushBg1}" Padding="12,6" CornerRadius="4,4,0,0">
                 <Grid ColumnDefinitions="Auto,*,Auto">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Text=">_" Foreground="#4EC9B0" FontWeight="Bold" FontFamily="{StaticResource CodeFont}"/>
-                        <TextBlock Text="BLACK BOX TELEMETRY" FontSize="10" FontWeight="Bold" Foreground="#888" VerticalAlignment="Center" LetterSpacing="1"/>
+                        <TextBlock Text=">_" Foreground="{DynamicResource BrushAccent}" FontWeight="Bold" FontFamily="{StaticResource CodeFont}"/>
+                        <TextBlock Text="BLACK BOX TELEMETRY" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource BrushText2}" VerticalAlignment="Center" LetterSpacing="1"/>
                     </StackPanel>
                     
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12">
@@ -66,15 +66,15 @@
                             <Grid ColumnDefinitions="Auto,Auto,Auto,*" Margin="12,2" VerticalAlignment="Center">
                                 <!-- Timestamp -->
                                 <TextBlock Text="{Binding Timestamp, StringFormat='{}{0:HH:mm:ss.ff}'}" 
-                                           Foreground="#555" 
+                                           Foreground="{DynamicResource BrushText2}" 
                                            FontFamily="{StaticResource CodeFont}" 
                                            FontSize="11" 
                                            Margin="0,0,12,0"/>
                                 
                                 <!-- Stage -->
-                                <Border Background="#151515" BorderBrush="#333" BorderThickness="1" CornerRadius="2" Padding="4,1" Margin="0,0,8,0">
+                                <Border Background="#151515" BorderBrush="{DynamicResource BrushBg4}" BorderThickness="1" CornerRadius="2" Padding="4,1" Margin="0,0,8,0">
                                     <TextBlock Text="{Binding Stage}" 
-                                               Foreground="#888" 
+                                               Foreground="{DynamicResource BrushText2}" 
                                                FontSize="9" 
                                                FontWeight="Bold" 
                                                FontFamily="{StaticResource CodeFont}"/>

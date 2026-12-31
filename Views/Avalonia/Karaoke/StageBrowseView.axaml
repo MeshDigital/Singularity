@@ -5,115 +5,143 @@
              x:Class="Singularity.Views.Avalonia.Karaoke.StageBrowseView"
              x:DataType="vm:StageBrowseViewModel"
              x:CompileBindings="True"
-             Background="Black" Foreground="White">
-    <!-- Designed at 1920x1080 and scaled to the projector, so it reads the same from the back of the room at any resolution. -->
-    <Viewbox Stretch="Uniform">
-        <Grid Width="1920" Height="1080">
-            <Grid.Background>
-                <RadialGradientBrush Center="50%,42%" GradientOrigin="50%,42%" RadiusX="70%" RadiusY="70%">
-                    <GradientStop Offset="0" Color="{Binding Glow}"/>
-                    <GradientStop Offset="0.85" Color="#00000000"/>
-                </RadialGradientBrush>
-            </Grid.Background>
-            <Border Background="#40000000"/>
+             Background="#08070B" Foreground="{StaticResource BrushText0}">
+    <Panel>
+        <!-- Outside the scaled part, so the colour reaches the edges whatever the projector's shape. -->
+        <Image Source="{Binding Backdrop}" Stretch="UniformToFill" Opacity="0.8"/>
+        <Border>
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                    <GradientStop Offset="0" Color="#8008070B"/>
+                    <GradientStop Offset="0.55" Color="#6608070B"/>
+                    <GradientStop Offset="1" Color="#F208070B"/>
+                </LinearGradientBrush>
+            </Border.Background>
+        </Border>
 
-            <!-- Phones join here: the QR code, bottom right (clear of the covers and the title). -->
-            <Border VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="0,0,60,110" Background="#59000000" CornerRadius="18" Padding="14"
-                    IsVisible="{Binding HasPhoneQr}">
-                <StackPanel Spacing="8">
-                    <Border Background="White" CornerRadius="10" Padding="8">
-                        <Image Source="{Binding PhoneQr}" Width="200" Height="200"/>
-                    </Border>
-                    <TextBlock Text="Scan to pick a song" FontSize="22" FontWeight="SemiBold" Foreground="#E8ECFF" HorizontalAlignment="Center"/>
-                </StackPanel>
-            </Border>
+        <!-- Designed at 1920x1080 and scaled to the projector, so it reads the same from the back of the room at any resolution. -->
+        <Viewbox Stretch="Uniform">
+            <Grid Width="1920" Height="1080" ClipToBounds="True">
+                <TextBlock Classes="poster" Text="No songs yet" FontSize="96" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasSong}"/>
 
-            <!-- Who sings next, for the room. -->
-            <Border VerticalAlignment="Top" HorizontalAlignment="Left" Margin="60,28,0,0" Background="#59000000" CornerRadius="22" Padding="22,10"
-                    IsVisible="{Binding HasUpNext}">
-                <StackPanel Orientation="Horizontal" Spacing="18">
-                    <TextBlock Text="Up next" FontSize="26" FontWeight="Bold" Foreground="#FFD23C"/>
-                    <TextBlock Text="{Binding UpNextText}" FontSize="26" Foreground="#E8ECFF" MaxWidth="1500" TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
-            </Border>
-
-            <TextBlock Text="No songs yet" FontSize="56" Foreground="#888" HorizontalAlignment="Center" VerticalAlignment="Center"
-                       IsVisible="{Binding !HasSong}"/>
-
-            <Grid ColumnDefinitions="*,640,*" RowDefinitions="Auto,Auto" Margin="0,90,0,0" IsVisible="{Binding HasSong}">
-                <!-- The songs before, fading out to the left. -->
-                <ItemsControl ItemsSource="{Binding Before}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,150,10,0">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="30"/></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:SongCardViewModel">
-                            <StackPanel Width="250" Opacity="0.45" Spacing="10">
-                                <Border Width="250" Height="250" CornerRadius="14" ClipToBounds="True" Background="#222">
-                                    <Image Source="{Binding Cover}" Stretch="UniformToFill"/>
-                                </Border>
-                                <TextBlock Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
-                            </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
-                <!-- The highlighted song, with its other versions peeking out behind it. -->
-                <Grid Grid.Column="1" Width="560" Height="560" HorizontalAlignment="Center">
-                        <Border Width="520" Height="520" CornerRadius="22" Background="#3A3F4C" BorderBrush="#556" BorderThickness="2"
-                                IsVisible="{Binding HasStack2}" RenderTransform="translate(36px,-36px)"/>
-                        <Border Width="520" Height="520" CornerRadius="22" Background="#4A5060" BorderBrush="#667" BorderThickness="2"
-                                IsVisible="{Binding HasStack1}" RenderTransform="translate(18px,-18px)"/>
-                        <Border Width="520" Height="520" CornerRadius="22" ClipToBounds="True" Background="#1C1F26"
-                                BoxShadow="0 18 60 0 #C0000000">
-                            <Grid>
-                                <TextBlock Text="♪" FontSize="200" Foreground="#445" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Grid ColumnDefinitions="600,*,Auto" Margin="80,72,80,0" VerticalAlignment="Top" IsVisible="{Binding HasSong}">
+                    <!-- The highlighted song, with its other versions peeking out behind it. -->
+                    <Grid Width="600" Height="600" Margin="0,24,0,0">
+                        <Border CornerRadius="24" Background="#59FFFFFF" IsVisible="{Binding HasStack2}" Margin="48,-24,-24,48"/>
+                        <Border CornerRadius="24" Background="#80FFFFFF" IsVisible="{Binding HasStack1}" Margin="24,-12,-12,24"/>
+                        <Border CornerRadius="24" ClipToBounds="True" Background="{StaticResource BrushBg3}" BoxShadow="0 24 80 0 #B3000000">
+                            <Panel>
+                                <PathIcon Data="{StaticResource icon_music}" Width="200" Height="200" Foreground="{StaticResource BrushBg5}"/>
+                                <Image Source="{Binding Current.Cover}" Stretch="UniformToFill"/>
                                 <Image Source="{Binding LargeCover}" Stretch="UniformToFill"/>
                                 <!-- While the preview plays, its music video takes the cover's place. -->
                                 <controls:VideoSurface IsVisible="{Binding HasPreviewVideo}" VideoPath="{Binding PreviewVideoPath}"
                                                        VideoGapMs="{Binding PreviewVideoGapMs}" Clock="{Binding PreviewClock}"/>
-                            </Grid>
+                            </Panel>
                         </Border>
-                </Grid>
-                <StackPanel Grid.Row="1" Grid.ColumnSpan="3" Spacing="22" HorizontalAlignment="Center" Margin="0,22,0,0">
-                    <TextBlock Text="{Binding Current.Title}" FontSize="64" FontWeight="Bold" TextAlignment="Center"
-                               TextTrimming="CharacterEllipsis" MaxWidth="1100" HorizontalAlignment="Center"/>
-                    <TextBlock Text="{Binding Current.Artist}" FontSize="40" Foreground="#DDE" TextAlignment="Center"
-                               TextTrimming="CharacterEllipsis" MaxWidth="1100" HorizontalAlignment="Center" Margin="0,-12,0,0"/>
-                    <StackPanel Orientation="Horizontal" Spacing="16" HorizontalAlignment="Center">
-                        <Border Background="#33FFFFFF" CornerRadius="26" Padding="28,10">
-                            <TextBlock Text="{Binding VersionBadge}" FontSize="30" Foreground="#E8ECFF"/>
-                        </Border>
+                    </Grid>
+
+                    <StackPanel Grid.Column="1" Margin="72,24,40,0" Height="600" Spacing="0">
+                        <TextBlock Classes="poster" Text="{Binding Current.Title}" FontSize="132" LineHeight="122" Padding="0,0,0,34" TextWrapping="Wrap" MaxLines="3" TextTrimming="WordEllipsis"/>
+                        <TextBlock Text="{Binding Current.Artist}" FontSize="46" Foreground="{StaticResource BrushText0}" TextTrimming="CharacterEllipsis" Margin="0,20,0,0"/>
+                        <TextBlock Text="{Binding VersionBadge}" FontSize="28" Foreground="{StaticResource BrushText1}" TextWrapping="Wrap" MaxLines="2" Margin="0,18,0,0"/>
                         <!-- The best score so far: something for the room to beat. -->
-                        <Border Background="#33FFD23C" BorderBrush="#FFD23C" BorderThickness="1" CornerRadius="26" Padding="24,10"
-                                IsVisible="{Binding HasBestScore}">
-                            <TextBlock Text="{Binding BestScoreBadge}" FontSize="30" FontWeight="SemiBold" Foreground="#FFD23C"/>
-                        </Border>
+                        <StackPanel Orientation="Horizontal" Spacing="16" IsVisible="{Binding HasBestScore}" Margin="0,22,0,0">
+                            <PathIcon Data="{StaticResource icon_star}" Width="38" Height="38" Foreground="{StaticResource BrushGold}"/>
+                            <TextBlock Classes="poster" Text="{Binding BestScoreBadge}" FontSize="48" LineHeight="48" Foreground="{StaticResource BrushGold}"/>
+                        </StackPanel>
                     </StackPanel>
-                </StackPanel>
 
-                <!-- The songs after, fading out to the right. -->
-                <ItemsControl Grid.Column="2" ItemsSource="{Binding After}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,150,0,0">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="30"/></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:SongCardViewModel">
-                            <StackPanel Width="250" Opacity="0.45" Spacing="10">
-                                <Border Width="250" Height="250" CornerRadius="14" ClipToBounds="True" Background="#222">
-                                    <Image Source="{Binding Cover}" Stretch="UniformToFill"/>
-                                </Border>
-                                <TextBlock Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"/>
-                            </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </Grid>
+                    <!-- For the room: who sings next, and how to join in. -->
+                    <StackPanel Grid.Column="2" Width="340" Spacing="32" Margin="0,24,0,0">
+                        <StackPanel Spacing="14" IsVisible="{Binding HasUpNext}">
+                            <TextBlock Classes="poster" Text="Up next" FontSize="44"/>
+                            <ItemsControl ItemsSource="{Binding NextSingers}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Spacing="16"/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:QueuedSongViewModel">
+                                        <Grid ColumnDefinitions="44,*">
+                                            <TextBlock Classes="poster" Text="{Binding Place}" FontSize="56" LineHeight="56" VerticalAlignment="Center" Foreground="{StaticResource BrushText1}"/>
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Singer}" FontSize="30" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding Item.Title}" FontSize="24" Foreground="{StaticResource BrushText1}" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="{Binding MoreSingers}" FontSize="24" Foreground="{StaticResource BrushText1}" Margin="44,0,0,0"
+                                       IsVisible="{Binding MoreSingers, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                        </StackPanel>
+                        <StackPanel Spacing="12" IsVisible="{Binding HasPhoneQr}">
+                            <Border Background="White" CornerRadius="16" Padding="12" HorizontalAlignment="Left">
+                                <Image Source="{Binding PhoneQr}" Width="200" Height="200"/>
+                            </Border>
+                            <TextBlock Text="Scan to pick a song" FontSize="26" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
 
-            <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Bottom" Margin="60,0,60,40">
-                <TextBlock Text="◀ ▶  song        ▲ ▼  version        Enter  sing" FontSize="26" Foreground="#99A"/>
-                <TextBlock Grid.Column="1" Text="{Binding Position}" FontSize="26" Foreground="#99A"/>
+                <!-- The shelf: songs before and after, the highlighted one in its place between them. -->
+                <Grid ColumnDefinitions="*,Auto,*" VerticalAlignment="Bottom" Margin="0,0,0,106" IsVisible="{Binding HasSong}">
+                    <Grid.Styles>
+                        <Style Selector="Border.shelf">
+                            <Setter Property="Width" Value="190"/>
+                            <Setter Property="Height" Value="190"/>
+                            <Setter Property="CornerRadius" Value="14"/>
+                            <Setter Property="ClipToBounds" Value="True"/>
+                            <Setter Property="Background" Value="{StaticResource BrushBg3}"/>
+                        </Style>
+                    </Grid.Styles>
+                    <ItemsControl ItemsSource="{Binding Before}" HorizontalAlignment="Right" VerticalAlignment="Center" Opacity="0.6">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="20"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SongCardViewModel"><Border Classes="shelf"><Image Source="{Binding Cover}" Stretch="UniformToFill"/></Border></DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border Grid.Column="1" BorderBrush="{StaticResource BrushText0}" BorderThickness="5" CornerRadius="24" Padding="6" Margin="20,0">
+                        <Border Classes="shelf" Width="210" Height="210"><Image Source="{Binding Current.Cover}" Stretch="UniformToFill"/></Border>
+                    </Border>
+                    <ItemsControl Grid.Column="2" ItemsSource="{Binding After}" HorizontalAlignment="Left" VerticalAlignment="Center" Opacity="0.6">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="20"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SongCardViewModel"><Border Classes="shelf"><Image Source="{Binding Cover}" Stretch="UniformToFill"/></Border></DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+
+                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Bottom" Margin="80,0,80,34">
+                    <Grid.Styles>
+                        <Style Selector="Border.key">
+                            <Setter Property="Background" Value="#29FFFFFF"/>
+                            <Setter Property="CornerRadius" Value="8"/>
+                            <Setter Property="Padding" Value="12,4"/>
+                        </Style>
+                        <Style Selector="TextBlock">
+                            <Setter Property="FontSize" Value="24"/>
+                            <Setter Property="VerticalAlignment" Value="Center"/>
+                        </Style>
+                    </Grid.Styles>
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Border Classes="key"><TextBlock Text="&#x2190; &#x2192;"/></Border>
+                        <TextBlock Text="Song" Margin="0,0,28,0"/>
+                        <Border Classes="key"><TextBlock Text="&#x2191; &#x2193;"/></Border>
+                        <TextBlock Text="Version" Margin="0,0,28,0"/>
+                        <Border Classes="key"><TextBlock Text="Enter"/></Border>
+                        <TextBlock Text="Sing"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding Position}" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Total}" Foreground="{StaticResource BrushText1}"/>
+                    </StackPanel>
+                </Grid>
             </Grid>
-        </Grid>
-    </Viewbox>
+        </Viewbox>
+    </Panel>
 </UserControl>

@@ -41,7 +41,7 @@
             <Setter Property="CornerRadius" Value="8"/>
         </Style>
         <Style Selector="ToggleButton.glass:checked /template/ ContentPresenter">
-            <Setter Property="Background" Value="#334EC9B0"/>
+            <Setter Property="Background" Value="#33FF5C97"/>
         </Style>
 
         <Style Selector="Border.chip">
@@ -70,8 +70,8 @@
             <Setter Property="Background" Value="#18FFFFFF"/>
         </Style>
         <Style Selector="Border.qrow.current">
-            <Setter Property="Background" Value="#2E4EC9B0"/>
-            <Setter Property="BorderBrush" Value="#804EC9B0"/>
+            <Setter Property="Background" Value="#2EFF5C97"/>
+            <Setter Property="BorderBrush" Value="#80FF5C97"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
         <Style Selector="Border.qrow.played">
@@ -135,7 +135,7 @@
                 <!-- Artwork + track info -->
                 <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="18">
                     <Border x:Name="Artwork" Width="300" Height="300" CornerRadius="14" ClipToBounds="True"
-                            HorizontalAlignment="Center" BoxShadow="0 20 60 0 #AA000000" Background="#1E1E1E">
+                            HorizontalAlignment="Center" BoxShadow="0 20 60 0 #AA000000" Background="{DynamicResource BrushBg1}">
                         <Panel>
                             <TextBlock Text="🎵" FontSize="80" Foreground="#40FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             <Image Source="{Binding CurrentTrack.ArtworkBitmap}" Stretch="UniformToFill"/>
@@ -150,7 +150,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
                         <Border Classes="chip"><TextBlock Text="{Binding CurrentTrack.BpmDisplay, StringFormat='{}{0} BPM'}" FontSize="11" Foreground="White"/></Border>
                         <Border Classes="chip"><TextBlock Text="{Binding CurrentTrack.CamelotDisplay}" FontSize="11" Foreground="White"/></Border>
-                        <Border Classes="chip" Background="#554EC9B0" IsVisible="{Binding IsCrossfading}">
+                        <Border Classes="chip" Background="#55FF5C97" IsVisible="{Binding IsCrossfading}">
                             <TextBlock Text="CROSSFADING" FontSize="11" FontWeight="SemiBold" Foreground="White"/>
                         </Border>
                     </StackPanel>
@@ -234,7 +234,7 @@
                                                 <Panel VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding QueueNumber}" FontSize="11" Foreground="#77FFFFFF"
                                                                HorizontalAlignment="Center" IsVisible="{Binding !IsQueueCurrent}"/>
-                                                    <TextBlock Text="♪" FontSize="14" Foreground="#4EC9B0"
+                                                    <TextBlock Text="♪" FontSize="14" Foreground="{DynamicResource BrushAccent}"
                                                                HorizontalAlignment="Center" IsVisible="{Binding IsQueueCurrent}"/>
                                                 </Panel>
                                                 <Border Grid.Column="1" Width="36" Height="36" CornerRadius="5" ClipToBounds="True" Background="#2A2A2A">

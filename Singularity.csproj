@@ -21,6 +21,9 @@
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
       <_Parameter1>Singularity.Tests</_Parameter1>
     </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>Singularity.HeadlessTests</_Parameter1>
+    </AssemblyAttribute>
   </ItemGroup>
 
   <ItemGroup>
@@ -157,6 +160,8 @@
          avares://Singularity/... in XAML — the root-level PNGs are not picked up by any default
          AvaloniaResource glob, confirmed by a startup FileNotFoundException without these. -->
     <AvaloniaResource Include="app_icon.png" />
+    <!-- The display face for titles, scores and lyrics (SIL Open Font License, text beside it). -->
+    <AvaloniaResource Include="assets\fonts\*.ttf" />
     <AvaloniaResource Include="tray_icon.png" />
     <Content Include="appsettings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

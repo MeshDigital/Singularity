@@ -3,16 +3,17 @@
 
     <!-- Foundation token layer — must be first -->
     <StyleInclude Source="/Themes/DesignTokens.axaml"/>
+    <StyleInclude Source="/Themes/Icons.axaml"/>
 
     <Styles.Resources>
         <ResourceDictionary>
             <!-- Premium Design Tokens (Phase 1) -->
-            <Color x:Key="AccentColor">#4EC9B0</Color>
-            <Color x:Key="AccentSecondaryColor">#2D8A74</Color>
-            <Color x:Key="Surface0Color">#0F0F0F</Color>
-            <Color x:Key="Surface1Color">#1A1A1A</Color>
-            <Color x:Key="Surface2Color">#252526</Color>
-            <Color x:Key="Surface3Color">#333333</Color>
+            <Color x:Key="AccentColor">#FF5C97</Color>
+            <Color x:Key="AccentSecondaryColor">#A81D52</Color>
+            <Color x:Key="Surface0Color">#08070B</Color>
+            <Color x:Key="Surface1Color">#0E0C13</Color>
+            <Color x:Key="Surface2Color">#18151F</Color>
+            <Color x:Key="Surface3Color">#231F2D</Color>
             
             <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}"/>
             <SolidColorBrush x:Key="AccentSecondaryBrush" Color="{StaticResource AccentSecondaryColor}"/>
@@ -33,13 +34,13 @@
             <SolidColorBrush x:Key="GlassBrush" Color="#15FFFFFF"/>
             <SolidColorBrush x:Key="GlassHeavyBrush" Color="#25FFFFFF"/>
             <SolidColorBrush x:Key="GlassThinBrush" Color="#08FFFFFF"/>
-            <SolidColorBrush x:Key="AccentGlowBrush" Color="#104EC9B0"/>
-            <SolidColorBrush x:Key="BorderGlowBrush" Color="#1A4EC9B0"/>
+            <SolidColorBrush x:Key="AccentGlowBrush" Color="#10FF5C97"/>
+            <SolidColorBrush x:Key="BorderGlowBrush" Color="#1AFF5C97"/>
             
             <!-- Typography -->
-            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#E5FFFFFF"/>
-            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#909090"/>
-            <SolidColorBrush x:Key="TextDisabledBrush" Color="#505050"/>
+            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F6F3FA"/>
+            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#C2BBCE"/>
+            <SolidColorBrush x:Key="TextDisabledBrush" Color="#6E677B"/>
 
             <!-- Workstation readability tiers (A10 contract) -->
             <SolidColorBrush x:Key="WsTextPrimaryReadable" Color="#E4EDF6"/>
@@ -68,109 +69,6 @@
         <Setter Property="FontSize" Value="14"/>
     </Style>
     
-    <!-- Primary Button Style (Blue Gradient) -->
-    <Style Selector="Button.primary">
-        <Setter Property="Foreground" Value="White"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Padding" Value="16,10"/>
-        <Setter Property="CornerRadius" Value="4"/>
-        <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Background">
-            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                <GradientStop Color="#0078D4" Offset="0"/>
-                <GradientStop Color="#0063B1" Offset="1"/>
-            </LinearGradientBrush>
-        </Setter>
-    </Style>
-    
-    <Style Selector="Button.primary:pointerover">
-        <Setter Property="Background">
-            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                <GradientStop Color="#1084D7" Offset="0"/>
-                <GradientStop Color="#0078D4" Offset="1"/>
-            </LinearGradientBrush>
-        </Setter>
-    </Style>
-    
-    <Style Selector="Button.primary:pressed">
-        <Setter Property="Background">
-            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                <GradientStop Color="#0063B1" Offset="0"/>
-                <GradientStop Color="#005A9E" Offset="1"/>
-            </LinearGradientBrush>
-        </Setter>
-    </Style>
-    
-    <!-- Navigation Button Style -->
-    <Style Selector="Button.nav">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Padding" Value="16,12"/>
-        <Setter Property="HorizontalContentAlignment" Value="Left"/>
-        <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}"/>
-        <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Transitions">
-            <Transitions>
-                <BrushTransition Property="Background" Duration="0:0:0.15"/>
-                <BrushTransition Property="Foreground" Duration="0:0:0.15"/>
-            </Transitions>
-        </Setter>
-    </Style>
-    
-    <Style Selector="Button.nav:pointerover">
-        <Setter Property="Background" Value="{StaticResource SecondaryBackgroundBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
-    </Style>
-    
-    <Style Selector="Button.nav:pressed">
-        <Setter Property="Background" Value="{StaticResource TertiaryBackgroundBrush}"/>
-    </Style>
-
-    <Style Selector="Button.nav.selected">
-        <Setter Property="Background" Value="{StaticResource GlassHeavyBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-    </Style>
-
-    <Style Selector="Button.nav.selected Border#Glow">
-        <Setter Property="IsVisible" Value="True"/>
-        <Setter Property="BoxShadow" Value="0 0 15 0 #404EC9B0"/>
-    </Style>
-    
-    <!-- Default Button Style -->
-    <Style Selector="Button">
-        <Setter Property="Background" Value="{StaticResource TertiaryBackgroundBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Padding" Value="12,6"/>
-        <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}"/>
-        <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Transitions">
-            <Transitions>
-                <BrushTransition Property="Background" Duration="0:0:0.1"/>
-                <BrushTransition Property="BorderBrush" Duration="0:0:0.1"/>
-            </Transitions>
-        </Setter>
-    </Style>
-    
-    <Style Selector="Button:pointerover">
-        <Setter Property="Background" Value="{StaticResource BorderStrongBrush}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
-    </Style>
-    
-    <Style Selector="Button:pressed">
-        <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource Surface0Color}"/>
-    </Style>
-
-    <!-- Keyboard Focus Visual -->
-    <Style Selector="Button:focus-visible">
-        <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
-        <Setter Property="BorderThickness" Value="2"/>
-    </Style>
-    
     <!-- TextBox Style -->
     <Style Selector="TextBox">
         <Setter Property="Background" Value="{StaticResource DeepBackgroundBrush}"/>
@@ -191,81 +89,6 @@
         <Setter Property="Background" Value="{StaticResource PrimaryBackgroundBrush}"/>
     </Style>
     
-    <!-- ListBox Style -->
-    <Style Selector="ListBox">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
-        <Setter Property="BorderThickness" Value="0"/>
-    </Style>
-    
-    <Style Selector="ListBoxItem">
-        <Setter Property="Padding" Value="10"/>
-        <Setter Property="Margin" Value="2,1"/>
-        <Setter Property="CornerRadius" Value="{StaticResource ControlCornerRadius}"/>
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Transitions">
-            <Transitions>
-                <BrushTransition Property="Background" Duration="0:0:0.1"/>
-            </Transitions>
-        </Setter>
-    </Style>
-    
-    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource GlassBrush}"/>
-    </Style>
-    
-    <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource GlassHeavyBrush}"/>
-    </Style>
-    
-    <Style Selector="ListBoxItem:selected TextBlock">
-        <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-    </Style>
-    
-    <!-- Chip Style (for filter buttons) -->
-    <Style Selector="ToggleButton.chip">
-        <Setter Property="Background" Value="#2D2D2D"/>
-        <Setter Property="Foreground" Value="#A0A0A0"/>
-        <Setter Property="BorderBrush" Value="#3E3E3E"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="16"/>
-        <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="FontSize" Value="13"/>
-    </Style>
-    
-    <Style Selector="ToggleButton.chip:pointerover">
-        <Setter Property="Background" Value="#3E3E3E"/>
-        <Setter Property="Foreground" Value="White"/>
-    </Style>
-    
-    <Style Selector="ToggleButton.chip:checked">
-        <Setter Property="Background" Value="#0078D4"/>
-        <Setter Property="Foreground" Value="White"/>
-        <Setter Property="BorderBrush" Value="#0078D4"/>
-    </Style>
-    
-    <!-- Icon Button Style -->
-    <Style Selector="Button.icon-button">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Foreground" Value="#A0A0A0"/>
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Padding" Value="10"/>
-        <Setter Property="CornerRadius" Value="8"/>
-        <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Width" Value="40"/>
-        <Setter Property="Height" Value="40"/>
-    </Style>
-    
-    <Style Selector="Button.icon-button:pointerover">
-        <Setter Property="Background" Value="#2D2D2D"/>
-        <Setter Property="Foreground" Value="White"/>
-    </Style>
-    
-    <Style Selector="Button.icon-button:pressed">
-        <Setter Property="Background" Value="#3E3E3E"/>
-    </Style>
-
     <!-- ScrollBar Polish -->
     <Style Selector="ScrollBar">
         <!-- <Setter Property="AllowExternalArrowKeys" Value="True"/> -->
@@ -353,4 +176,6 @@
         <Setter Property="LetterSpacing" Value="1.5"/>
     </Style>
     
+    <!-- The class vocabulary; last, so it wins over the rules above. -->
+    <StyleInclude Source="/Themes/Controls.axaml"/>
 </Styles>

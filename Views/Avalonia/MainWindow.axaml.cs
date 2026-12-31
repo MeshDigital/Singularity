@@ -145,9 +145,9 @@ namespace Singularity.Views.Avalonia
                     case global::Avalonia.Input.Key.Left:
                         if (e.KeyModifiers == global::Avalonia.Input.KeyModifiers.None)
                         {
-                            if (vm.PlayerViewModel.PreviousTrackCommand.CanExecute(null))
+                            if (vm.PlayerViewModel.SeekBackwardCommand.CanExecute(null))
                             {
-                                vm.PlayerViewModel.PreviousTrackCommand.Execute(null);
+                                vm.PlayerViewModel.SeekBackwardCommand.Execute(null);
                                 e.Handled = true;
                             }
                         }
@@ -156,9 +156,9 @@ namespace Singularity.Views.Avalonia
                     case global::Avalonia.Input.Key.Right:
                          if (e.KeyModifiers == global::Avalonia.Input.KeyModifiers.None)
                         {
-                            if (vm.PlayerViewModel.NextTrackCommand.CanExecute(null))
+                            if (vm.PlayerViewModel.SeekForwardCommand.CanExecute(null))
                             {
-                                vm.PlayerViewModel.NextTrackCommand.Execute(null);
+                                vm.PlayerViewModel.SeekForwardCommand.Execute(null);
                                 e.Handled = true;
                             }
                         }
@@ -202,7 +202,7 @@ namespace Singularity.Views.Avalonia
                 // Auto-collapse navigation below 800px
                 if (width < 800 && !vm.IsNavigationCollapsed)
                     vm.IsNavigationCollapsed = true;
-                else if (width >= 1200 && vm.IsNavigationCollapsed)
+                else if (width >= 1200 && vm.IsNavigationCollapsed && !vm.IsSinging && !vm.IsZenMode)
                     vm.IsNavigationCollapsed = false;
 
                 // Responsive breakpoints for Epic 12 #111 / #112

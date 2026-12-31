@@ -1,0 +1,233 @@
+<!--
+  The class vocabulary: what every page builds from. If a page needs something that isn't here, add it here first.
+  Buttons: primary (one per area), quiet, icon, nav. Segments and chips: RadioButton.segment, ToggleButton.chip.
+  Surfaces: Border.panel. Text: poster (display face), page-title, lead, label, hint.
+  Colours on hover and press are set on the button's ContentPresenter: Fluent paints that one, so a Background set on
+  the button itself never shows while the pointer is over it.
+-->
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- ── Text ─────────────────────────────────────────────────────────── -->
+  <Style Selector="TextBlock.poster">
+    <Setter Property="FontFamily" Value="{StaticResource FontDisplay}"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushText0}"/>
+  </Style>
+  <Style Selector="TextBlock.page-title">
+    <Setter Property="FontFamily" Value="{StaticResource FontDisplay}"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="FontSize" Value="44"/>
+    <Setter Property="LineHeight" Value="54"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushText0}"/>
+  </Style>
+  <Style Selector="TextBlock.lead">
+    <Setter Property="FontSize" Value="14"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushText1}"/>
+    <Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+  <Style Selector="TextBlock.hint">
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushText2}"/>
+  </Style>
+
+  <!-- ── Buttons ──────────────────────────────────────────────────────── -->
+  <Style Selector="Button">
+    <Setter Property="Background" Value="{StaticResource BrushBg3}"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushText0}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="Padding" Value="12,6"/>
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusMd}"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BrushBg4}"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushText0}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+  </Style>
+  <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BrushBg5}"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushText0}"/>
+  </Style>
+  <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BrushBg2}"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushTextDisabled}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+  </Style>
+  <!-- Keyboard and couch use: where you are must be obvious. -->
+  <Style Selector="Button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="BorderBrush" Value="{StaticResource BrushText0}"/>
+  </Style>
+
+  <Style Selector="Button.primary, Button.accent">
+    <Setter Property="Background" Value="{StaticResource BrushAccentFill}"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushOnAccent}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BrushAccentFillHover}"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushOnAccent}"/>
+  </Style>
+  <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter, Button.accent:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BrushAccentDim}"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushOnAccent}"/>
+  </Style>
+
+  <!-- quiet: sits on a picture or a panel -->
+  <Style Selector="Button.quiet, DropDownButton.quiet">
+    <Setter Property="Background" Value="#1FFFFFFF"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusMd}"/>
+    <Setter Property="Padding" Value="12,7"/>
+  </Style>
+  <Style Selector="Button.quiet:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#33FFFFFF"/>
+  </Style>
+  <Style Selector="Button.quiet:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#0FFFFFFF"/>
+  </Style>
+
+  <!-- icon: a square button holding one PathIcon; give it a ToolTip.Tip -->
+  <Style Selector="Button.icon, Button.icon-button">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushText1}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="Width" Value="36"/>
+    <Setter Property="Height" Value="36"/>
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Button.icon-button">
+    <Setter Property="Width" Value="40"/>
+    <Setter Property="Height" Value="40"/>
+  </Style>
+  <Style Selector="Button.icon:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.icon-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#1FFFFFFF"/>
+  </Style>
+  <Style Selector="Button.icon:disabled /template/ ContentPresenter#PART_ContentPresenter, Button.icon-button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="Button.icon PathIcon">
+    <Setter Property="Width" Value="16"/>
+    <Setter Property="Height" Value="16"/>
+  </Style>
+
+  <!-- nav: the menu on the left -->
+  <Style Selector="Button.nav">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushText1}"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Left"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="Padding" Value="12,0"/>
+    <Setter Property="MinHeight" Value="44"/>
+    <Setter Property="FontSize" Value="14"/>
+  </Style>
+  <Style Selector="Button.nav PathIcon">
+    <Setter Property="Width" Value="18"/>
+    <Setter Property="Height" Value="18"/>
+  </Style>
+  <Style Selector="Button.nav:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#14FFFFFF"/>
+  </Style>
+  <Style Selector="Button.nav.selected">
+    <Setter Property="Background" Value="#1FFFFFFF"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushText0}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style Selector="Button.nav.selected PathIcon">
+    <Setter Property="Foreground" Value="{StaticResource BrushAccent}"/>
+  </Style>
+  <Style Selector="Button.group-header:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+
+  <!-- ── Chips: filters that can be on or off ─────────────────────────── -->
+  <Style Selector="ToggleButton.chip">
+    <Setter Property="Background" Value="#14FFFFFF"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushText1}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="16"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="ToggleButton.chip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#29FFFFFF"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushText0}"/>
+  </Style>
+  <Style Selector="ToggleButton.chip:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BrushText0}"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushBg1}"/>
+  </Style>
+  <Style Selector="ToggleButton.chip.danger:checked /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BrushError}"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushBg0}"/>
+  </Style>
+
+  <!-- ── Lists ────────────────────────────────────────────────────────── -->
+  <Style Selector="ListBox">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushText0}"/>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style Selector="ListBoxItem">
+    <Setter Property="Padding" Value="10"/>
+    <Setter Property="Margin" Value="2,1"/>
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusMd}"/>
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#12FFFFFF"/>
+  </Style>
+  <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="#24FFFFFF"/>
+  </Style>
+
+  <!-- ── Segments: a few options, one chosen, all visible ─────────────── -->
+  <Style Selector="ListBox.segments">
+    <Setter Property="Background" Value="#1FFFFFFF"/>
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusMd}"/>
+    <Setter Property="Padding" Value="3"/>
+  </Style>
+  <Style Selector="ListBox.segments ListBoxItem">
+    <Setter Property="Padding" Value="0,6"/>
+    <Setter Property="Margin" Value="0"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushText1}"/>
+    <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style Selector="ListBox.segments ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource BrushText0}"/>
+    <Setter Property="Foreground" Value="{StaticResource BrushBg1}"/>
+  </Style>
+  <Style Selector="ListBox.segments ListBoxItem:selected TextBlock">
+    <Setter Property="Foreground" Value="{StaticResource BrushBg1}"/>
+  </Style>
+
+  <!-- ── Inputs ───────────────────────────────────────────────────────── -->
+  <Style Selector="ComboBox">
+    <Setter Property="Background" Value="#14FFFFFF"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusMd}"/>
+    <Setter Property="MinHeight" Value="36"/>
+  </Style>
+  <Style Selector="ComboBox:pointerover /template/ Border#Background">
+    <Setter Property="Background" Value="#24FFFFFF"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+  </Style>
+  <Style Selector="ComboBox:focus-visible /template/ Border#Background">
+    <Setter Property="BorderBrush" Value="{StaticResource BrushText0}"/>
+  </Style>
+
+  <!-- ── Surfaces ─────────────────────────────────────────────────────── -->
+  <Style Selector="Border.panel">
+    <Setter Property="Background" Value="{StaticResource BrushBg2}"/>
+    <Setter Property="CornerRadius" Value="{StaticResource RadiusLg}"/>
+    <Setter Property="Padding" Value="20,18"/>
+  </Style>
+</Styles>

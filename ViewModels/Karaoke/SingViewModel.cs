@@ -47,18 +47,29 @@ public sealed record StageSnapshot(double Beat, IReadOnlyList<PlayerSnapshot> Pl
 /// <param name="HighScoreText">"New high score!", "3rd best on this song", or empty.</param>
 /// <param name="Player">1 or 2: picks the singer's lane colour.</param>
 public sealed record PlayerResult(string Name, int Score, string Title, string Notes, string Golden, string LineBonus, string Lines,
-    string HighScoreText = "", int Player = 1)
+    string HighScoreText = "", int Player = 1, bool Won = false)
 {
+    /// <summary>What the score is made of, top to bottom; anything else that earns points gets a row here.</summary>
+    public IReadOnlyList<ResultRow> Rows => new[]
+    {
+        new ResultRow("Notes", Notes), new ResultRow("Golden notes", Golden, IsGold: true), new ResultRow("Line bonus", LineBonus),
+    };
+
+    public bool HasName => Name.Length > 0;
+
     public bool HasHighScore => HighScoreText.Length > 0;
 
     /// <summary>The singer's colour on the stage (blue, red), for the card's accent and score meter.</summary>
     public Avalonia.Media.IBrush Accent => new Avalonia.Media.SolidColorBrush(Player == 2
         ? Avalonia.Media.Color.FromRgb(255, 90, 100) : Avalonia.Media.Color.FromRgb(60, 170, 255));
 
-    /// <summary>The score meter's width: the score out of 10,000 on a 320 px track.</summary>
+    /// <summary>The score meter's width: the score out of 10,000 on the card's track.</summary>
     public double MeterWidth => Math.Clamp(Score / 10_000.0, 0, 1) * MeterTrack;
-    public const double MeterTrack = 320;
+    public const double MeterTrack = 480;
 }
+
+/// <summary>One line of a singer's score on the results screen.</summary>
+public sealed record ResultRow(string Label, string Value, bool IsGold = false);
 
 /// <summary>
 /// The sing screen for one or two singers: plays the song, scores each microphone, and gives the
@@ -103,7 +114,7 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
     private string _title = "";
     private string _artist = "";
     private string _status = "";
-    private Bitmap? _background;
+    private Bitmap? _backdrop;
     private bool _isPaused;
     private bool _showResults;
 
@@ -208,11 +219,12 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
     /// <summary>Microphone / playback notices shown in the corner.</summary>
     public string Status { get => _status; private set => this.RaiseAndSetIfChanged(ref _status, value); }
 
-    public Bitmap? Background { get => _background; private set => this.RaiseAndSetIfChanged(ref _background, value); }
+    /// <summary>The song's background or cover, already blurred: behind the stage when there is no video, and behind the results.</summary>
+    public Bitmap? Backdrop { get => _backdrop; private set => this.RaiseAndSetIfChanged(ref _backdrop, value); }
 
     /// <summary>The cover's colour, darkened, glowing behind a song without a synced video.</summary>
     public Avalonia.Media.Color Glow { get => _glow; private set => this.RaiseAndSetIfChanged(ref _glow, value); }
-    public bool IsPaused { get => _isPaused; private set => this.RaiseAndSetIfChanged(ref _isPaused, value); }
+    public bool IsPaused { get => _isPaused; internal set => this.RaiseAndSetIfChanged(ref _isPaused, value); }
     public bool IsActive => _song is not null;
 
     public ICommand BackCommand { get; }
@@ -304,8 +316,7 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
         var song = entry.Song;
         Title = song.Title;
         Artist = song.Artist;
-        Background = LoadBackground(entry.BackgroundPath ?? entry.CoverPath);
-        LoadGlow(entry.CoverPath ?? entry.BackgroundPath);
+        LoadArt(entry.CoverPath ?? entry.BackgroundPath, entry.BackgroundPath ?? entry.CoverPath);
 
         // Background vocal removal and song import give the GPU to the singers until the song ends (not for
         // the jukebox: nobody is singing).
@@ -546,14 +557,16 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
             RecordHighScore(p, shown.Total), p.Mic.Player);
     }
 
-    private void PublishResults(IReadOnlyList<PlayerResult> results)
+    internal void PublishResults(IReadOnlyList<PlayerResult> results)
     {
         _audio.Stop();
         StopMicrophones();
         _batch.Release(); // nobody is singing on the results screen
         _ingest.Queue.Release();
         Results.Clear();
-        foreach (var r in results) Results.Add(r);
+        // With two singers somebody wins, unless it's a draw.
+        int best = results.Count > 1 && results.Select(r => r.Score).Distinct().Count() > 1 ? results.Max(r => r.Score) : -1;
+        foreach (var r in results) Results.Add(r with { Won = r.Score == best });
         ShowTopScores();
         ShowResults = true;
     }
@@ -791,35 +804,29 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
         }
     }
 
-    private void LoadGlow(string? coverPath)
+    /// <summary>The glow colour and the backdrop, worked out off the UI thread so the song starts at once.</summary>
+    private void LoadArt(string? coverPath, string? backdropPath)
     {
         int load = ++_glowLoad;
-        if (coverPath is null) return;
+        Backdrop = null;
+        if (coverPath is null || backdropPath is null) return;
         _ = Task.Run(() =>
         {
             var c = StageBrowseViewModel.DominantColor(coverPath);
             // Darkened: it sits behind the notes and lyrics, which must stay readable.
             var dim = Avalonia.Media.Color.FromRgb((byte)(c.R * 0.45), (byte)(c.G * 0.45), (byte)(c.B * 0.45));
+            var backdrop = CoverArt.Backdrop(backdropPath);
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
-                if (load == _glowLoad) Glow = dim;
+                if (load != _glowLoad)
+                {
+                    backdrop?.Dispose();
+                    return;
+                }
+                Glow = dim;
+                Backdrop = backdrop;
             });
         });
-    }
-
-    private Bitmap? LoadBackground(string? path)
-    {
-        if (path is null) return null;
-        try
-        {
-            using var stream = File.OpenRead(path);
-            return Bitmap.DecodeToWidth(stream, 1280);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            _logger.LogDebug(ex, "Background {Path} could not be decoded", path);
-            return null;
-        }
     }
 
     public void Dispose() => StopPlayback();

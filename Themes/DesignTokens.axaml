@@ -21,24 +21,31 @@
            ================================================================ -->
 
       <!-- Background hierarchy (darkest → lightest) -->
-      <Color x:Key="ColorBase0">#0A0A0C</Color>
-      <Color x:Key="ColorBase1">#0F0F14</Color>
-      <Color x:Key="ColorBase2">#1A1A24</Color>
-      <Color x:Key="ColorBase3">#222230</Color>
-      <Color x:Key="ColorBase4">#2C2C3E</Color>
-      <Color x:Key="ColorBase5">#363650</Color>
+      <Color x:Key="ColorBase0">#08070B</Color>
+      <Color x:Key="ColorBase1">#0E0C13</Color>
+      <Color x:Key="ColorBase2">#18151F</Color>
+      <Color x:Key="ColorBase3">#231F2D</Color>
+      <Color x:Key="ColorBase4">#2F2A3B</Color>
+      <Color x:Key="ColorBase5">#3D374B</Color>
 
-      <!-- Accent: mint-teal (#4EC9B0) -->
-      <Color x:Key="ColorAccent">#4EC9B0</Color>
-      <Color x:Key="ColorAccentDim">#2D8A74</Color>
-      <Color x:Key="ColorAccentGlow">#304EC9B0</Color>
-      <Color x:Key="ColorAccentSubtle">#0D4EC9B0</Color>
+      <!-- Accent: hot pink. ColorAccent is for text, lines and icons on dark; ColorAccentFill carries white text. -->
+      <Color x:Key="ColorAccent">#FF5C97</Color>
+      <Color x:Key="ColorAccentFill">#E3266B</Color>
+      <Color x:Key="ColorAccentFillHover">#F2387C</Color>
+      <Color x:Key="ColorAccentDim">#A81D52</Color>
+      <Color x:Key="ColorAccentGlow">#40FF5C97</Color>
+      <Color x:Key="ColorAccentSubtle">#1FFF5C97</Color>
 
       <!-- Semantic colours -->
-      <Color x:Key="ColorSuccess">#44FF88</Color>
-      <Color x:Key="ColorWarning">#FFB03A</Color>
-      <Color x:Key="ColorError">#FF4466</Color>
-      <Color x:Key="ColorInfo">#4FC3F7</Color>
+      <Color x:Key="ColorSuccess">#5BDB98</Color>
+      <Color x:Key="ColorWarning">#FFB95C</Color>
+      <Color x:Key="ColorError">#FF7272</Color>
+      <Color x:Key="ColorInfo">#7CC4FF</Color>
+
+      <!-- The game's own colours: a singer keeps theirs on every screen, gold is only for golden notes and best scores -->
+      <Color x:Key="ColorSinger1">#3CAAFF</Color>
+      <Color x:Key="ColorSinger2">#FF5A64</Color>
+      <Color x:Key="ColorGold">#FFD23C</Color>
 
       <!-- Stem accent colours (reusable token names) -->
       <Color x:Key="ColorStemVocals">#00CFFF</Color>
@@ -47,10 +54,10 @@
       <Color x:Key="ColorStemOther">#BB88FF</Color>
 
       <!-- Text -->
-      <Color x:Key="ColorText0">#F0FFFFFF</Color>  <!-- primary -->
-      <Color x:Key="ColorText1">#AAAAAA</Color>      <!-- secondary -->
-      <Color x:Key="ColorText2">#666666</Color>      <!-- tertiary / placeholder -->
-      <Color x:Key="ColorTextDisabled">#444444</Color>
+      <Color x:Key="ColorText0">#F6F3FA</Color>  <!-- primary -->
+      <Color x:Key="ColorText1">#C2BBCE</Color>      <!-- secondary -->
+      <Color x:Key="ColorText2">#9A92A8</Color>      <!-- tertiary / placeholder -->
+      <Color x:Key="ColorTextDisabled">#6E677B</Color>
 
       <!-- ================================================================
            SEMANTIC BRUSHES
@@ -62,10 +69,14 @@
       <SolidColorBrush x:Key="BrushBg2"         Color="{StaticResource ColorBase2}"/>
       <SolidColorBrush x:Key="BrushBg3"         Color="{StaticResource ColorBase3}"/>
       <SolidColorBrush x:Key="BrushBg4"         Color="{StaticResource ColorBase4}"/>
+      <SolidColorBrush x:Key="BrushBg5"         Color="{StaticResource ColorBase5}"/>
       <SolidColorBrush x:Key="BrushSurface"     Color="{StaticResource ColorBase3}"/>
 
       <!-- Accents -->
       <SolidColorBrush x:Key="BrushAccent"      Color="{StaticResource ColorAccent}"/>
+      <SolidColorBrush x:Key="BrushAccentFill"  Color="{StaticResource ColorAccentFill}"/>
+      <SolidColorBrush x:Key="BrushAccentFillHover" Color="{StaticResource ColorAccentFillHover}"/>
+      <SolidColorBrush x:Key="BrushOnAccent"    Color="White"/>
       <SolidColorBrush x:Key="BrushAccentDim"   Color="{StaticResource ColorAccentDim}"/>
       <SolidColorBrush x:Key="BrushAccentGlow"  Color="{StaticResource ColorAccentGlow}"/>
       <SolidColorBrush x:Key="BrushAccentSubtle" Color="{StaticResource ColorAccentSubtle}"/>
@@ -75,6 +86,10 @@
       <SolidColorBrush x:Key="BrushWarning"     Color="{StaticResource ColorWarning}"/>
       <SolidColorBrush x:Key="BrushError"       Color="{StaticResource ColorError}"/>
       <SolidColorBrush x:Key="BrushInfo"        Color="{StaticResource ColorInfo}"/>
+
+      <SolidColorBrush x:Key="BrushSinger1"     Color="{StaticResource ColorSinger1}"/>
+      <SolidColorBrush x:Key="BrushSinger2"     Color="{StaticResource ColorSinger2}"/>
+      <SolidColorBrush x:Key="BrushGold"        Color="{StaticResource ColorGold}"/>
 
       <!-- Text -->
       <SolidColorBrush x:Key="BrushText0"       Color="{StaticResource ColorText0}"/>
@@ -106,6 +121,8 @@
 
       <!-- Font families -->
       <FontFamily x:Key="FontUI">avares://Avalonia.Fonts.Inter/Assets#Inter</FontFamily>
+      <!-- Titles, scores and lyrics: a condensed poster face, so a long song title still sets large. -->
+      <FontFamily x:Key="FontDisplay">avares://Singularity/assets/fonts#Barlow Condensed, avares://Avalonia.Fonts.Inter/Assets#Inter</FontFamily>
       <FontFamily x:Key="FontMono">JetBrains Mono, Consolas, Menlo, monospace</FontFamily>
 
       <!-- Size scale (px at default font-size = 14) -->
@@ -115,7 +132,7 @@
       <x:Double x:Key="TextSizeH3">17</x:Double>        <!-- sub-section headings -->
       <x:Double x:Key="TextSizeBody">14</x:Double>      <!-- default body text    -->
       <x:Double x:Key="TextSizeBodySm">12</x:Double>    <!-- secondary info       -->
-      <x:Double x:Key="TextSizeCaption">10</x:Double>   <!-- labels / metadata    -->
+      <x:Double x:Key="TextSizeCaption">11</x:Double>   <!-- labels / metadata    -->
       <x:Double x:Key="TextSizeMono">12</x:Double>      <!-- code / tech values   -->
 
       <!-- Weight aliases -->
@@ -160,7 +177,7 @@
       <BoxShadows x:Key="ShadowSm">0 1 4 0 #30000000</BoxShadows>
       <BoxShadows x:Key="ShadowMd">0 4 12 0 #40000000</BoxShadows>
       <BoxShadows x:Key="ShadowLg">0 8 24 0 #50000000</BoxShadows>
-      <BoxShadows x:Key="ShadowAccent">0 0 16 0 #404EC9B0</BoxShadows>
+      <BoxShadows x:Key="ShadowAccent">0 0 16 0 #40FF5C97</BoxShadows>
 
       <!-- ================================================================
            TRANSITION DURATIONS (seconds as Double — use in Transitions)

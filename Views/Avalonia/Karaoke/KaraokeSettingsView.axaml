@@ -4,10 +4,10 @@
              x:Class="Singularity.Views.Avalonia.Karaoke.KaraokeSettingsView"
              x:DataType="vm:KaraokeSettingsViewModel"
              x:CompileBindings="True"
-             Background="{DynamicResource BrushBg1}" Foreground="White">
+             Background="{DynamicResource BrushBg1}" Foreground="{StaticResource BrushText0}">
     <UserControl.Styles>
         <Style Selector="Border.card">
-            <Setter Property="Background" Value="#0DFFFFFF"/>
+            <Setter Property="Background" Value="{StaticResource BrushBg2}"/>
             <Setter Property="CornerRadius" Value="14"/>
             <Setter Property="Padding" Value="20,16"/>
             <Setter Property="Margin" Value="0,0,0,14"/>
@@ -18,29 +18,24 @@
             <Setter Property="Margin" Value="0,0,0,4"/>
         </Style>
         <Style Selector="TextBlock.hint">
-            <Setter Property="Foreground" Value="#8A93A0"/>
+            <Setter Property="Foreground" Value="{StaticResource BrushText2}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style Selector="TextBlock.label">
-            <Setter Property="Foreground" Value="#C8CDD4"/>
+            <Setter Property="Foreground" Value="{StaticResource BrushText1}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
-        <Style Selector="Button.quiet">
-            <Setter Property="Background" Value="#1AFFFFFF"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="12,6"/>
-        </Style>
-        <Style Selector="TextBlock.ok"><Setter Property="Foreground" Value="#6C8"/></Style>
-        <Style Selector="TextBlock.warn"><Setter Property="Foreground" Value="#FC6"/></Style>
+        <Style Selector="TextBlock.ok"><Setter Property="Foreground" Value="{StaticResource BrushSuccess}"/></Style>
+        <Style Selector="TextBlock.warn"><Setter Property="Foreground" Value="{StaticResource BrushWarning}"/></Style>
     </UserControl.Styles>
 
     <ScrollViewer>
         <StackPanel Margin="32,26" MaxWidth="900" HorizontalAlignment="Left">
             <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,18">
                 <StackPanel Spacing="6">
-                    <TextBlock Text="Settings" FontSize="32" FontWeight="Bold"/>
-                    <TextBlock Text="Where songs come from, where they're kept, and how they're sung." Foreground="#9AA" FontSize="14"/>
+                    <TextBlock Classes="page-title" Text="Settings"/>
+                    <TextBlock Text="Where songs come from, where they're kept, and how they're sung." Foreground="{DynamicResource BrushText1}" FontSize="14"/>
                 </StackPanel>
                 <ToggleSwitch Grid.Column="1" IsChecked="{Binding ShowAdvanced}" OnContent="Advanced" OffContent="Advanced" VerticalAlignment="Top"
                               ToolTip.Tip="Every setting, including search, quality and diagnostics"/>
@@ -178,8 +173,8 @@
                     <TextBlock Classes="section" Text="Phones"/>
                     <CheckBox IsChecked="{Binding PhoneRemote}" Content="Guests pick songs and join the queue from their phone"/>
                     <TextBlock Text="Only phones on this network, with the QR code shown on the projector. Windows asks once whether Singularity may use the network: allow it for private networks."
-                               Foreground="#889" FontSize="12" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding PhoneStatus}" Foreground="#9BD" FontSize="13" TextWrapping="Wrap"/>
+                               Foreground="{DynamicResource BrushText2}" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding PhoneStatus}" Foreground="{StaticResource BrushInfo}" FontSize="13" TextWrapping="Wrap"/>
                     <StackPanel Orientation="Horizontal" Spacing="16" IsVisible="{Binding HasPhoneQr}">
                         <Border Background="White" CornerRadius="8" Padding="6">
                             <Image Source="{Binding PhoneQr}" Width="150" Height="150"/>

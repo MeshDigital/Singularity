@@ -5,6 +5,7 @@ using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.Immutable;
 using Singularity.Contracts.UltraStar;
 using Singularity.Karaoke.Display;
 using Singularity.Karaoke.Scoring;
@@ -24,23 +25,34 @@ namespace Singularity.Views.Avalonia.Karaoke;
 /// to the new line's centre instead of jumping. The singer's pitch is folded to the octave of the note being
 /// sung and steadied by a <see cref="PitchSmoother"/> before it is drawn.
 ///
-/// The look: a glass lane with faint pitch guides; notes with a gradient and a lit top edge, golden
+/// The look: the lane is a dark band across the whole stage that fades out above and below, so the video stays one
+/// picture; faint pitch guides; notes with a gradient and a lit top edge, golden
 /// notes glowing; sung parts filled in the singer's colour with a glow; the singer's pitch as a glowing
 /// dot trailing the last beats; lyrics outlined so they read over any video; line ratings that pop up
-/// and fade; a score that counts up; and a thin song progress bar.
+/// and fade; a score that counts up; and a thin song progress bar. Scores and lyrics use the display face, whose
+/// narrow letters let a long line stay large.
+///
+/// The top left of each lane, right of the singer's name, is kept free for that singer's background dancers.
 /// </summary>
 public sealed class SingStage : Control
 {
+    private static readonly FontFamily Display = new("avares://Singularity/assets/fonts#Barlow Condensed, avares://Avalonia.Fonts.Inter/Assets#Inter");
     private static readonly Typeface Font = new(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
-    private static readonly Typeface BoldFont = new(FontFamily.Default, FontStyle.Normal, FontWeight.Bold);
+    private static readonly Typeface BoldFont = new(Display, FontStyle.Normal, FontWeight.Bold);
 
-    private static readonly IBrush LaneBrush = new LinearGradientBrush
+    private static readonly IBrush LaneBrush = Fade((0, 0), (0.14, 170), (0.86, 170), (1, 0));
+
+    /// <summary>Darkens the stage under the lyrics, towards the bottom edge.</summary>
+    private static readonly IBrush LyricsShade = Fade((0, 0), (0.4, 120), (1, 215));
+
+    /// <summary>A top-to-bottom fade of the stage's black: (where, how dark).</summary>
+    private static IBrush Fade(params (double At, byte Alpha)[] stops)
     {
-        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-        EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-        GradientStops = { new GradientStop(Color.FromArgb(150, 24, 28, 44), 0), new GradientStop(Color.FromArgb(175, 8, 10, 18), 1) },
-    };
-    private static readonly IPen LaneBorder = new Pen(new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)), 1);
+        var brush = new LinearGradientBrush { StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative) };
+        foreach (var (at, alpha) in stops) brush.GradientStops.Add(new GradientStop(Color.FromArgb(alpha, 8, 7, 11), at));
+        return brush.ToImmutable();
+    }
+
     private static readonly IPen GuidePen = new Pen(new SolidColorBrush(Color.FromArgb(14, 255, 255, 255)), 1);
     private static readonly IBrush NoteBrush = new LinearGradientBrush
     {
@@ -65,7 +77,11 @@ public sealed class SingStage : Control
     /// <summary>Per-player colours: player 1 blue, player 2 red.</summary>
     private static readonly Color[] PlayerColours = { Color.FromRgb(60, 170, 255), Color.FromRgb(255, 90, 100) };
 
+    private static readonly IBrush[] PlayerBrushes = PlayerColours.Select(c => (IBrush)new ImmutableSolidColorBrush(c)).ToArray();
+
     private static Color ColourOf(int player) => PlayerColours[(player - 1) % PlayerColours.Length];
+    private static IBrush BrushOf(int player) => PlayerBrushes[(player - 1) % PlayerBrushes.Length];
+    private static readonly IBrush JukeboxBrush = new ImmutableSolidColorBrush(Color.FromRgb(255, 92, 151));
 
     private bool _attached;
 
@@ -124,13 +140,16 @@ public sealed class SingStage : Control
     /// <summary>The frame to draw, taken before the render pass.</summary>
     private StageSnapshot? _frame;
 
+    /// <summary>A fixed frame to draw instead of the song being played (tests and pictures).</summary>
+    internal StageSnapshot? Still { get; set; }
+
     // The view model is advanced here, before the render pass, never inside Render: Tick updates bound
     // properties (live scores, results), and changing a bound control while Avalonia renders throws
     // "Visual was invalidated during the render pass".
     private void RequestFrame() => TopLevel.GetTopLevel(this)?.RequestAnimationFrame(_ =>
     {
         if (!_attached) return;
-        _frame = (DataContext as SingViewModel)?.Tick();
+        _frame = Still ?? (DataContext as SingViewModel)?.Tick();
         if (_frame is { } f) Remember(f);
         InvalidateVisual();
         RequestFrame();
@@ -177,23 +196,25 @@ public sealed class SingStage : Control
         if (s.Jukebox)
         {
             // Listening, not singing: just the lyrics, a little larger, and a label.
+            ctx.DrawRectangle(LyricsShade, null, new Rect(0, h * 0.58, w, h * 0.42));
             if (s.Players.Count > 0)
-                DrawLyrics(ctx, w, s.Players[0].Lyrics, h * 0.66, h * 0.66 + h * 0.085 * k + 12, Math.Max(18, h * 0.065 * k), Color.FromRgb(120, 220, 200));
+                DrawLyrics(ctx, w, s.Players[0].Lyrics, h * 0.70, h * 0.70 + h * 0.095 * k + 12, Math.Max(20, h * 0.08 * k), JukeboxBrush);
             DrawOutlinedText(ctx, "Jukebox", Math.Max(14, h * 0.022), Dim, new Point(w - 24, 18), alignRight: true, bold: true);
             DrawSongProgress(ctx, s, w, h);
             return;
         }
         if (s.Players.Count == 1)
         {
-            DrawPlayer(ctx, s, s.Players[0], new Rect(w * 0.05, h * 0.10, w * 0.90, h * 0.50), lyricsY: h * 0.68, nextY: h * 0.68 + h * 0.075 * k + 12,
-                lyricSize: Math.Max(16, h * 0.055 * k), w, h, k, showName: false);
+            ctx.DrawRectangle(LyricsShade, null, new Rect(0, h * 0.60, w, h * 0.40));
+            DrawPlayer(ctx, s, s.Players[0], new Rect(w * 0.04, h * 0.08, w * 0.92, h * 0.52), lyricsY: h * 0.68, nextY: h * 0.68 + h * 0.092 * k + 8,
+                lyricSize: Math.Max(20, h * 0.078 * k), w, h, k, showName: false);
         }
         else
         {
             // Two singers: lanes at the top and bottom, video visible between them.
-            double lyricSize = Math.Max(14, h * 0.04 * k);
-            DrawPlayer(ctx, s, s.Players[0], new Rect(w * 0.05, h * 0.07, w * 0.90, h * 0.24), lyricsY: h * 0.315, nextY: null, lyricSize, w, h, k, showName: true);
-            DrawPlayer(ctx, s, s.Players[1], new Rect(w * 0.05, h * 0.60, w * 0.90, h * 0.24), lyricsY: h * 0.845, nextY: null, lyricSize, w, h, k, showName: true);
+            double lyricSize = Math.Max(16, h * 0.055 * k);
+            DrawPlayer(ctx, s, s.Players[0], new Rect(w * 0.04, h * 0.05, w * 0.92, h * 0.27), lyricsY: h * 0.32, nextY: null, lyricSize, w, h, k, showName: true);
+            DrawPlayer(ctx, s, s.Players[1], new Rect(w * 0.04, h * 0.60, w * 0.92, h * 0.27), lyricsY: h * 0.87, nextY: null, lyricSize, w, h, k, showName: true);
         }
 
         DrawSongProgress(ctx, s, w, h);
@@ -203,22 +224,25 @@ public sealed class SingStage : Control
         double lyricSize, double w, double h, double k, bool showName)
     {
         var colour = ColourOf(p.Player);
-        var colourBrush = new SolidColorBrush(colour);
-        ctx.DrawRectangle(LaneBrush, LaneBorder, new RoundedRect(lane, 14), new BoxShadows(new BoxShadow { Blur = 24, Color = Color.FromArgb(90, 0, 0, 0), OffsetY = 6 }));
-        if (p.Lane is { } layout) DrawLane(ctx, lane, layout, CentreFor(p.Player, layout), s.Beat, p, colour, k, _trails.GetValueOrDefault(p.Player));
+        var colourBrush = BrushOf(p.Player);
+        // With two singers the band carries on under the lyrics, which have no shade of their own.
+        ctx.DrawRectangle(LaneBrush, null, new Rect(0, lane.Top - h * 0.03, w, lane.Height + h * (nextY is null ? 0.13 : 0.06)));
+        double scoreSize = Math.Max(26, h * (showName ? 0.062 : 0.085) * k), ratingSize = Math.Max(20, h * 0.042 * k);
+        // The notes stop short of the score, so a high note coming in never runs through the number.
+        var notes = lane.WithWidth(lane.Width - Math.Min(lane.Width * 0.3, scoreSize * 2.7));
+        if (p.Lane is { } layout) DrawLane(ctx, notes, layout, CentreFor(p.Player, layout), s.Beat, p, colour, k, _trails.GetValueOrDefault(p.Player));
 
-        double scoreSize = Math.Max(18, h * 0.034 * k), ratingSize = Math.Max(18, h * 0.03 * k);
         int shownScore = (int)Math.Round(_shownScores.GetValueOrDefault(p.Player, p.Score));
-        DrawOutlinedText(ctx, $"{shownScore:N0}", scoreSize, showName ? colourBrush : Brushes.White, new Point(lane.Right - 18, lane.Top + 10), alignRight: true, bold: true);
-        if (showName) DrawOutlinedText(ctx, $"P{p.Player}", Math.Max(14, h * 0.02 * k), colourBrush, new Point(lane.Left + 16, lane.Top + 10), bold: true);
+        DrawOutlinedText(ctx, $"{shownScore:N0}", scoreSize, showName ? colourBrush : Brushes.White, new Point(lane.Right - 18, lane.Top - scoreSize * 0.05), alignRight: true, bold: true);
+        if (showName) DrawOutlinedText(ctx, $"P{p.Player}", scoreSize, colourBrush, new Point(lane.Left + 18, lane.Top - scoreSize * 0.05), bold: true);
 
         if (p.LastLine is { } line && p.LastLineAgeBeats is >= 0 and < RatingBeats)
-            DrawRating(ctx, line.Rating, p.LastLineAgeBeats, ratingSize, new Point(lane.Right - 18, lane.Top + 16 + scoreSize * 1.25));
+            DrawRating(ctx, line.Rating, p.LastLineAgeBeats, ratingSize, new Point(lane.Right - 18, lane.Top + scoreSize * 1.1));
 
         if (LaneNote(s, p) is { } note)
             DrawOutlinedText(ctx, note, Math.Max(13, h * 0.02 * k), Dim, new Point(lane.Center.X, lane.Top + 10), center: true);
 
-        DrawLyrics(ctx, w, p.Lyrics, lyricsY, nextY, lyricSize, colour, s.MsPerBeat);
+        DrawLyrics(ctx, w, p.Lyrics, lyricsY, nextY, lyricSize, colourBrush, s.MsPerBeat);
         DrawMicLevel(ctx, p, new Point(lane.Right - 160, lane.Bottom + 8));
     }
 
@@ -389,26 +413,31 @@ public sealed class SingStage : Control
     /// <summary>From this long before a line, a "Next line in N" countdown in seconds shows above it.</summary>
     private const double CountdownFromMs = 2500;
 
-    private static void DrawLyrics(DrawingContext ctx, double w, LyricsFrame lyrics, double y, double? nextY, double size, Color colour,
+    private static void DrawLyrics(DrawingContext ctx, double w, LyricsFrame lyrics, double y, double? nextY, double size, IBrush sung,
         double msPerBeat = 0)
     {
-
-        var sung = new SolidColorBrush(colour);
         if (lyrics.Current is { } line)
         {
-            var parts = line.Syllables.Select(sy => (sy, Text(sy.Text, size, Unsung))).ToArray();
+            var parts = line.Syllables.Select(sy => (sy, Text(sy.Text, size, Unsung, BoldFont))).ToArray();
             double total = parts.Sum(p => p.Item2.WidthIncludingTrailingWhitespace);
+            if (total > w * 0.94)
+            {
+                // A long line gets smaller rather than running off the stage.
+                size *= w * 0.94 / total;
+                parts = line.Syllables.Select(sy => (sy, Text(sy.Text, size, Unsung, BoldFont))).ToArray();
+                total = parts.Sum(p => p.Item2.WidthIncludingTrailingWhitespace);
+            }
             double x = (w - total) / 2;
 
             foreach (var (syllable, text) in parts)
             {
-                DrawOutline(ctx, syllable.Text, size, new Point(x, y), Font);
+                DrawOutline(ctx, syllable.Text, size, new Point(x, y), BoldFont);
                 ctx.DrawText(text, new Point(x, y));
                 if (syllable.Progress > 0)
                 {
                     // Re-draw the sung part in the player's colour, clipped to the wipe position.
                     using (ctx.PushClip(new Rect(x, y - size * 0.2, text.WidthIncludingTrailingWhitespace * syllable.Progress, text.Height + size * 0.4)))
-                        ctx.DrawText(Text(syllable.Text, size, sung), new Point(x, y));
+                        ctx.DrawText(Text(syllable.Text, size, sung, BoldFont), new Point(x, y));
                 }
                 x += text.WidthIncludingTrailingWhitespace;
             }
@@ -418,7 +447,7 @@ public sealed class SingStage : Control
             if (msPerBeat > 0 && lyrics.BeatsUntilStart * msPerBeat >= CountdownFromMs)
             {
                 int seconds = (int)Math.Ceiling(lyrics.BeatsUntilStart * msPerBeat / 1000);
-                DrawOutlinedText(ctx, $"in {seconds} s", size * 0.6, new SolidColorBrush(colour),
+                DrawOutlinedText(ctx, $"in {seconds} s", size * 0.6, sung,
                     new Point((w - total) / 2 - size * 0.5, y + size * 0.2), alignRight: true, bold: true);
             }
 
@@ -438,7 +467,7 @@ public sealed class SingStage : Control
         }
 
         if (nextY is { } ny && lyrics.Next is { } next)
-            DrawOutlinedText(ctx, next.Text, size * 0.7, Dim, new Point(w / 2, ny), center: true);
+            DrawOutlinedText(ctx, next.Text, Math.Min(size * 0.68, size * 0.68 * w * 0.94 / Math.Max(1, Text(next.Text, size * 0.68, Dim, BoldFont).Width)), Dim, new Point(w / 2, ny), center: true, bold: true);
     }
 
     /// <summary>How many beats a line rating stays up.</summary>
@@ -450,10 +479,15 @@ public sealed class SingStage : Control
         double t = ageBeats / RatingBeats;
         double scale = t < 0.12 ? 1.25 - t / 0.12 * 0.25 : 1;
         double opacity = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
-        var brush = new SolidColorBrush(RatingColour(rating));
+        var brush = RatingBrush(rating);
         using (ctx.PushOpacity(Math.Clamp(opacity, 0, 1)))
             DrawOutlinedText(ctx, RatingText(rating), size * scale, brush, new Point(at.X, at.Y - t * size * 0.6), alignRight: true, bold: true);
     }
+
+    private static readonly Dictionary<LineRating, IBrush> RatingBrushes = new();
+
+    private static IBrush RatingBrush(LineRating rating) =>
+        RatingBrushes.TryGetValue(rating, out var brush) ? brush : RatingBrushes[rating] = new ImmutableSolidColorBrush(RatingColour(rating));
 
     private static Color RatingColour(LineRating rating) => rating switch
     {
@@ -568,8 +602,19 @@ public sealed class SingStage : Control
         _ => "Awful",
     };
 
-    private static FormattedText Text(string text, double size, IBrush brush, Typeface? font = null) =>
-        new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, font ?? Font, size, brush);
+    private static readonly Dictionary<(string, double, IBrush, Typeface), FormattedText> Texts = new();
+
+    /// <summary>
+    /// Text laid out for drawing, kept for the next frame: the same words are on screen for seconds, and laying them
+    /// out again sixty times a second, once per outline, is work for nothing. Only used on the UI thread.
+    /// </summary>
+    private static FormattedText Text(string text, double size, IBrush brush, Typeface? font = null)
+    {
+        var key = (text, size, brush, font ?? Font);
+        if (Texts.TryGetValue(key, out var laidOut)) return laidOut;
+        if (Texts.Count >= 400) Texts.Clear();
+        return Texts[key] = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, key.Item4, size, brush);
+    }
 
     /// <summary>A dark outline (the text drawn slightly offset around it) so text reads over any video.</summary>
     private static void DrawOutline(DrawingContext ctx, string text, double size, Point at, Typeface font)
