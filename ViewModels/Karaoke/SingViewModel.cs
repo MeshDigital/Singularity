@@ -217,7 +217,7 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
     public string Artist { get => _artist; private set => this.RaiseAndSetIfChanged(ref _artist, value); }
 
     /// <summary>Microphone / playback notices shown in the corner.</summary>
-    public string Status { get => _status; private set => this.RaiseAndSetIfChanged(ref _status, value); }
+    public string Status { get => _status; internal set => this.RaiseAndSetIfChanged(ref _status, value); }
 
     /// <summary>The song's background or cover, already blurred: behind the stage when there is no video, and behind the results.</summary>
     public Bitmap? Backdrop { get => _backdrop; private set => this.RaiseAndSetIfChanged(ref _backdrop, value); }

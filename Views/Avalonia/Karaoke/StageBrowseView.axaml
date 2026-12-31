@@ -42,7 +42,7 @@
                     </Grid>
 
                     <StackPanel Grid.Column="1" Margin="72,24,40,0" Height="600" Spacing="0">
-                        <TextBlock Classes="poster" Text="{Binding Current.Title}" FontSize="132" LineHeight="122" Padding="0,0,0,34" TextWrapping="Wrap" MaxLines="3" TextTrimming="WordEllipsis"/>
+                        <TextBlock Classes="poster" Text="{Binding Current.Title}" FontSize="132" LineHeight="122" Padding="0,0,0,34" Margin="0,0,0,-20" TextWrapping="Wrap" MaxLines="3" TextTrimming="WordEllipsis"/>
                         <TextBlock Text="{Binding Current.Artist}" FontSize="46" Foreground="{StaticResource BrushText0}" TextTrimming="CharacterEllipsis" Margin="0,20,0,0"/>
                         <TextBlock Text="{Binding VersionBadge}" FontSize="28" Foreground="{StaticResource BrushText1}" TextWrapping="Wrap" MaxLines="2" Margin="0,18,0,0"/>
                         <!-- The best score so far: something for the room to beat. -->

@@ -13,11 +13,13 @@ internal static class PhonePage
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f1117">
+<meta name="theme-color" content="#0d0b12">
 <title>Singularity karaoke</title>
 <style>
-  :root { --bg:#0f1117; --card:#1a1d27; --line:#2a2f3d; --text:#eef0f6; --dim:#9aa0b0; --accent:#b48cf0; --gold:#ffd23c; --ok:#6c8; --bad:#f77; }
+  :root { --bg:#0d0b12; --card:#1b1824; --line:#332e40; --text:#f7f4fb; --dim:#a8a1b5; --accent:#ff5c97; --fill:#e3266b; --gold:#ffd23c; --ok:#6c8; --bad:#f77; }
   * { box-sizing:border-box; }
+  input, button { font-family:inherit; }
+  #results { margin-top:10px; }
   body { margin:0; background:var(--bg); color:var(--text); font:16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   header { padding:18px 16px 8px; }
   h1 { margin:0; font-size:24px; }
@@ -33,15 +35,15 @@ internal static class PhonePage
   .place { color:var(--gold); font-weight:700; min-width:22px; }
   .who { font-weight:600; }
   .what { color:var(--dim); font-size:14px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .song img, .song .noimg { width:52px; height:52px; border-radius:8px; object-fit:cover; background:#262a36; flex:none; }
+  .song img, .song .noimg { width:52px; height:52px; border-radius:8px; object-fit:cover; background:#2a2635; flex:none; }
   .song .text { flex:1; min-width:0; }
   .song .title { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .tags { color:var(--dim); font-size:12px; }
-  button { border:0; border-radius:10px; padding:10px 14px; font-size:15px; font-weight:600; background:var(--accent); color:#160d24; flex:none; }
+  button { border:0; border-radius:10px; padding:10px 14px; font-size:15px; font-weight:600; background:var(--fill); color:#fff; flex:none; }
   button:disabled { opacity:.5; }
   .empty { color:var(--dim); font-size:14px; padding:6px 2px; }
   #toast { position:fixed; left:16px; right:16px; bottom:max(16px, env(safe-area-inset-bottom)); padding:14px 16px; border-radius:14px;
-           background:#232838; border:1px solid var(--line); font-weight:600; display:none; max-width:608px; margin:0 auto; }
+           background:#2a2635; border:1px solid var(--line); font-weight:600; display:none; max-width:608px; margin:0 auto; }
   #toast.ok { border-color:var(--ok); } #toast.bad { border-color:var(--bad); }
 </style>
 </head>

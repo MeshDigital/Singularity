@@ -7,8 +7,8 @@ person at the laptop; the people singing only need a microphone.
 
 Start Singularity. The menu on the left has three groups:
 
-- **Karaoke**: Sing (song select), Microphone, Add songs
-- **Acquire**: Search (find a single file on Soulseek by hand) and Downloads
+- At the top: Sing (song select), Add songs, Microphone
+- **Get music**: Search (find a single file on Soulseek by hand) and Downloads
 - **System**: Dashboard, Library, Users and Settings, mostly inherited from ORBIT
 
 Open **Settings** and work through the cards from the top.
@@ -97,32 +97,35 @@ length, the video sync and the song's details. It was tuned on 50 human-charted 
 ## 3. Singing
 
 Open **Sing**. Search by artist or title; the highlighted song previews (with its video when it has one). A song with
-several versions (community and AI chart, solo and duet) shows **◀ 1 of 2 ▶** on its card: Left and Right switch
-versions. Press **Sing** (or Enter, or double-click).
+several versions (community and AI chart, solo and duet) shows how many on its cover; the arrows under the big cover, or
+**Ctrl+Left / Ctrl+Right**, switch between them. Press **Sing** (or Enter, or double-click).
+
+The whole page works from the keyboard: the arrow keys move over the covers, typing a letter starts a search, Down or
+Enter goes from the search back to the covers, and Esc clears it.
 
 **Finding songs.** Next to the search box: show only *New* songs, songs *With video*, *Duets*, *Community charts*,
 *AI charts* or songs *Not sung yet*; pick a language; sort by artist, title, recently added, year or best score.
 A card shows the song's best score once it's been sung.
 
-**Another chart for a song.** Right-click a song's card: **Make an AI chart** makes one (for a song from your own
+**Another chart for a song.** Right-click a song's cover, or use the **⋯** button beside Sing: **Make an AI chart** makes one (for a song from your own
 folders it becomes an extra version), and on an AI-charted song **Look for a community chart** tries USDB again.
 Follow it on *Add songs*.
 
-**Jukebox.** **Play** on a card, or **Jukebox** at the top, plays songs with their lyrics and video and the
+**Jukebox.** The shuffle button at the top (or *Listen, with lyrics and video* in a song's menu) plays songs with their lyrics and video and the
 original vocals, no singing or scores: music between singers. When a song ends a random one from the list follows;
 **N** skips to the next.
 
-At the top of the page:
+The settings for singing:
 
-- **Difficulty**: how far off still earns points: Easy up to 1¾ semitones, Medium up to 1, Hard up to ⅔. Within 20
+- **Difficulty**, under the Sing button: how far off still earns points: Easy up to 1¾ semitones, Medium up to 1, Hard up to ⅔. Within 20
   cents of the note is always full marks, and the closer you sing, the more you earn. Octaves never matter, and the
   first moment of a note (a scoop onto it) isn't held against you. For songs with separated vocals you are also scored
   against what the original singer actually sang: where a chart's note is a semitone or two off, singing it the way the
   artist did still counts. Starting notes on time matters a little too: a note first sung more than 0.12 s late
   costs part of its line's bonus (at most a quarter of it, from 0.4 s late), and the results say how much of your
   singing was on time.
-- **Sing on**: this window, or a projector or TV (see below).
-- **Text size**: the size of lyrics, notes and scores on the stage.
+- **Sing on**, behind the screen button at the top right: this window, or a projector or TV (see below).
+- **Text size**, in the same place: the size of lyrics, notes and scores on the stage.
 
 **Charts that may be wrong.** Each song Singularity makes is checked against the original singer: an AI chart's notes
 the singer clearly sings elsewhere are moved there, and a card says "7 lines may be off" or "Chart doesn't match the
@@ -146,7 +149,7 @@ Songs in your own folders aren't edited.
 
 | Key | Does |
 |---|---|
-| Space or P | Pause and resume |
+| Space or P | Pause (with buttons to carry on, start over or pick another song) and resume |
 | S | Skip the intro (to three seconds before the first note) |
 | V | Original vocals: off, quiet guide, full (for songs with removed vocals) |
 | + / − | Bigger or smaller text |
@@ -171,13 +174,13 @@ again, **Enter** returns to song select.
 song becomes a sing-off on the same notes. The lanes go top and bottom, player 1 blue and player 2 red.
 
 **Removing vocals.** Songs Singularity makes come with their vocals already separated. For your own collection,
-press **Remove vocals** on a song, or **Remove vocals for all songs** for the whole collection: about 30 seconds a
+choose **Remove the original vocals** in a song's menu, or **Remove the vocals from every song** behind the screen button: about 30 seconds a
 song on the GPU, in the background. It pauses while someone sings, can be stopped and resumed, and keeps the PC
 awake while it runs.
 
 ## 4. The projector
 
-Connect the projector or TV as a second display (Windows: *Extend*), then choose it under **Sing on**. From then on:
+Connect the projector or TV as a second display (Windows: *Extend*), then choose it under **Sing on** (the screen button on the Sing page). From then on:
 
 - **Between songs** the projector shows song select for the room: the highlighted song large, its neighbours either
   side, the room lit in the cover's colour, and the music video playing in place of the cover during the preview.
@@ -193,8 +196,8 @@ on Spotify are downloaded and made into karaoke songs by themselves. Handy for a
 party. Songs the collection already has are skipped. The playlists are listed on *Add songs* with **Check now** and
 **Stop watching**.
 
-**The party queue.** Who sings what next. Right-click a song and choose **Add to the queue** (under the name typed in
-the *Up next* panel on the Sing page), or let guests add themselves from their phones. The projector shows the next
+**The party queue.** Who sings what next. Press the queue button beside Sing (the song goes under the name typed in
+the *Up next* bar at the bottom of the Sing page), or let guests add themselves from their phones. The projector shows the next
 three singers; **Sing next** starts the top one, under that singer's name (results and high scores say who sang).
 Each singer can have three songs waiting. The queue survives a restart.
 

@@ -59,6 +59,7 @@ public class StageTests
         var (vm, entry) = StartSong(ui, song);
         StageOf(ui).Still = Moment(entry, players);
         ui.Settle();
+        vm.Status = ""; // no sound device where the photos are usually taken
         ui.Photo($"stage-{players}");
         if (players == 1)
         {
