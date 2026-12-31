@@ -156,6 +156,25 @@ public sealed class KaraokeIngestService : IDisposable
         return await ImportListAsync(_tracklist, input);
     }
 
+    /// <summary>
+    /// One song asked for by artist and title (a guest's request): nothing new when it's being imported already, made
+    /// from the download when there is one, and searched for and downloaded otherwise.
+    /// </summary>
+    public async Task RequestAsync(string artist, string title)
+    {
+        var key = Singularity.Karaoke.Library.SongClusters.KeyOf(artist, title);
+        bool IsIt(string? a, string? t) => Singularity.Karaoke.Library.SongClusters.KeyOf(a ?? "", t ?? "") == key;
+        if (Queue.Items.Any(i => i.State is not (IngestState.Ready or IngestState.Failed) && IsIt(i.Artist, i.Title))) return;
+
+        // The downloader skips what it has downloaded before, so such a song wouldn't come by itself.
+        var downloaded = (await _library.GetAllPlaylistTracksAsync()).FirstOrDefault(t =>
+            t.Status == TrackStatus.Downloaded && t.TrackUniqueHash.Length > 0 && !string.IsNullOrEmpty(t.ResolvedFilePath)
+            && IsIt(t.Artist, t.Title) && File.Exists(t.ResolvedFilePath));
+        if (downloaded is null) AddSingle(new SearchQuery { Artist = artist, Title = title }, "requested");
+        else if (!await EnqueueIfNewAsync(downloaded, TrackDetails.Of(downloaded), includeImported: true))
+            EnqueueDownloaded(downloaded, TrackDetails.Of(downloaded));
+    }
+
     /// <summary>One song: a library entry of its own (like a download from Search), not a playlist of one.</summary>
     private string? AddSingle(SearchQuery q, string from)
     {

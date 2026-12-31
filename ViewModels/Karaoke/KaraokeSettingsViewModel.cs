@@ -137,6 +137,9 @@ public sealed class KaraokeSettingsViewModel : ReactiveObject
         }
     }
 
+    /// <summary>Guests may ask for songs the collection doesn't have; they are downloaded and made by themselves.</summary>
+    public bool PhoneRequests { get => _config.KaraokePhoneRequests; set => Set(v => _config.KaraokePhoneRequests = v, value); }
+
     public string? PhoneUrl => _phones?.Url;
     public Avalonia.Media.Imaging.Bitmap? PhoneQr => _phones?.Url is { } url ? Services.Karaoke.Party.PhoneQr.Render(url, 6) : null;
     public bool HasPhoneQr => _phones?.Url is not null;

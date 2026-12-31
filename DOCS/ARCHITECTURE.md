@@ -184,6 +184,10 @@ accuracy against the human chart is 0.77 for A, 0.70 for B and 0.61 for "needs c
   (no URL reservations or admin rights): only while switched on, only to private/loopback addresses, and every API
   call needs the key from the QR code (new per start; constant-time compare; 4 KB bodies). The page puts song text in
   with `textContent` only.
+- **Song requests.** `SongRequests` (Singularity.Karaoke) holds what guests asked for (3 open per phone or name, 20 in
+  all, kept a day in `song-requests.json`). `SongRequestService` hands each to `KaraokeIngestService.RequestAsync` and
+  follows it in the `IngestQueue`; a request is ready for the phone once the song is in the scanned list. A phone knows
+  its own requests by a random id it makes. The page polls: system notifications need https.
 - **AI chart notes from the singer.** At import an AI chart's notes are set by `ChartMelody`: the median of the
   singer's pitch over the middle 60% of each note, in the note's octave; a reading between two semitones (over 0.35
   from the nearer) takes the in-key one, the key estimated from the notes (Krumhansl-Kessler). ChartBench, 89 songs:
