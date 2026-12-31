@@ -253,6 +253,7 @@ public sealed class SongSelectViewModel : ReactiveObject
     private bool _isLoading;
     private bool _loaded;
     private Task _firstLoad = Task.CompletedTask;
+    private bool _scanAgain;
 
     public SongSelectViewModel(KaraokeLibrary library, SingViewModel sing, SongPreviewPlayer preview, StageScreenService stage,
         StemStore stems, StemSeparationService separation, StemBatchQueue batch, INavigationService navigation, ILogger<SongSelectViewModel> logger,
@@ -303,6 +304,7 @@ public sealed class SongSelectViewModel : ReactiveObject
         _library.SongsAdded += () => Dispatcher.UIThread.Post(() =>
         {
             if (_loaded && !IsLoading) _ = LoadAsync();
+            else if (IsLoading) _scanAgain = true; // this scan may have passed the new song's folder already
         });
         SingCommand = new RelayCommand<SongCardViewModel>(Sing, card => card?.Entry.IsPlayable == true);
         MakeAiChartCommand = new RelayCommand<SongCardViewModel>(card => Rechart(card, preferAi: true), card => card?.Entry.IsPlayable == true);
@@ -600,6 +602,11 @@ public sealed class SongSelectViewModel : ReactiveObject
         finally
         {
             IsLoading = false;
+        }
+        if (_scanAgain)
+        {
+            _scanAgain = false;
+            await LoadAsync();
         }
     }
 

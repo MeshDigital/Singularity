@@ -70,6 +70,9 @@ public class AppConfig
     /// <summary>Phones on this network may browse the songs and queue themselves (a QR code shows on the projector). Off by default.</summary>
     public bool KaraokePhoneRemote { get; set; }
 
+    /// <summary>Guests' phones may also ask for songs the collection doesn't have; they are downloaded and made by themselves.</summary>
+    public bool KaraokePhoneRequests { get; set; } = true;
+
     /// <summary>Spotify playlists checked now and then for new songs, as "https://open.spotify.com/playlist/{id}" joined with " | ".</summary>
     public string KaraokeWatchedPlaylists { get; set; } = "";
 
