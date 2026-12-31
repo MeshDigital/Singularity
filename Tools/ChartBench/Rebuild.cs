@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using Singularity.Contracts.Inference;
 using Singularity.Contracts.UltraStar;
@@ -12,15 +13,20 @@ namespace Singularity.Tools.ChartBench;
 public sealed record SavedAnalysis(double TempoBpm, IReadOnlyList<LyricLine> Lines);
 
 /// <summary>
-/// Rebuilds each benchmarked song's chart from its saved analysis with other chart-builder settings (the minimum grid
-/// BPM), applies the import's pitch correction from the singer (<see cref="ChartMelody"/>), and compares with the
-/// human chart: timing (note starts within 50 and 100 ms) and pitch, as medians per setting.
+/// Rebuilds each benchmarked song's chart from its saved analysis with other settings (the minimum grid BPM, and a
+/// shift of the whole chart in ms), applies the import's pitch correction from the singer (<see cref="ChartMelody"/>),
+/// and compares with the human chart: timing (note starts within 50 and 100 ms) and pitch, as medians per setting.
+/// The first setting is the baseline: the others also show how many songs they made better and worse. The medians are
+/// repeated for every other song, so a setting picked on one half can be confirmed on the other. Per-song numbers go
+/// to rebuild.csv in the output folder.
 /// </summary>
 public static class Rebuild
 {
-    public static void Run(string songsDir, string outDir, IReadOnlyList<double> grids)
+    public static void Run(string songsDir, string outDir, IReadOnlyList<double> grids, IReadOnlyList<int> shifts)
     {
-        var results = grids.ToDictionary(g => g, _ => new List<ChartComparison>());
+        var settings = shifts.SelectMany(s => grids.Select(g => (Grid: g, ShiftMs: s))).Distinct().ToList();
+        var results = settings.ToDictionary(x => x, _ => new List<ChartComparison>());
+        var csv = new StringBuilder("song,min_grid_bpm,shift_ms,recall50,recall100,precision100,onset_err_ms,pitch_class,pitch_semitone\n");
         int songs = 0;
         foreach (var songOut in Directory.GetDirectories(outDir).Order(StringComparer.OrdinalIgnoreCase))
         {
@@ -34,12 +40,16 @@ public static class Rebuild
             var reference = UltraStarSerializer.ReadFile(referenceFile);
             var singer = File.Exists(vocals) ? ReferencePitch.FromVocals(Decode(vocals, 16_000), 16_000) : null;
             songs++;
-            foreach (var grid in grids)
+            foreach (var setting in settings)
             {
+                var (grid, shift) = setting;
                 var (bpm, gap, voice) = UltraStarChartBuilder.Build(analysis.TempoBpm, analysis.Lines, grid);
-                var generated = new UltraStarSong { Title = reference.Title, Artist = reference.Artist, AudioFile = "audio", Bpm = bpm, GapMs = gap, Voices = new[] { voice } };
+                var generated = new UltraStarSong { Title = reference.Title, Artist = reference.Artist, AudioFile = "audio", Bpm = bpm, GapMs = gap + shift, Voices = new[] { voice } };
                 if (singer is not null) generated = ChartMelody.FitNotes(generated, singer).Song;
-                results[grid].Add(ChartComparison.Compare(reference, generated));
+                var c = ChartComparison.Compare(reference, generated);
+                results[setting].Add(c);
+                csv.Append(string.Create(CultureInfo.InvariantCulture,
+                    $"\"{name.Replace("\"", "\"\"")}\",{grid},{shift},{c.Recall50:0.####},{c.Recall100:0.####},{c.Precision100:0.####},{c.MedianOnsetErrorMs:0.#},{c.PitchClass:0.####},{c.PitchWithinSemitone:0.####}\n"));
             }
         }
         if (songs == 0)
@@ -47,14 +57,35 @@ public static class Rebuild
             Console.WriteLine("Nothing to rebuild: run the bench first (it saves analysis.json).");
             return;
         }
-        static double Median(IEnumerable<double> xs) { var a = xs.Order().ToArray(); return a[a.Length / 2]; }
-        Console.WriteLine($"{songs} songs");
-        Console.WriteLine("min grid BPM | beat ms | recall50 recall100 precision100 | pitch class within semitone");
-        foreach (var grid in grids)
+        Console.WriteLine($"{songs} songs; better/worse: songs whose recall100 rose/fell against the first setting");
+        Print("all songs", _ => true);
+        Print("odd songs (choose on these)", i => i % 2 == 0);
+        Print("even songs (confirm on these)", i => i % 2 == 1);
+        var csvFile = Path.Combine(outDir, "rebuild.csv");
+        File.WriteAllText(csvFile, csv.ToString());
+        Console.WriteLine($"per song: {csvFile}");
+
+        void Print(string title, Func<int, bool> include)
         {
-            var r = results[grid];
-            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"{grid,12:0} | {60000 / (grid * 4),7:0} | {Median(r.Select(c => c.Recall50)),8:0.000} {Median(r.Select(c => c.Recall100)),9:0.000} {Median(r.Select(c => c.Precision100)),11:0.000} | {Median(r.Select(c => c.PitchClass)),11:0.000} {Median(r.Select(c => c.PitchWithinSemitone)),15:0.000}"));
+            var baseline = results[settings[0]].Where((_, i) => include(i)).ToList();
+            if (baseline.Count == 0) return;
+            Console.WriteLine();
+            Console.WriteLine($"{title}: {baseline.Count}");
+            Console.WriteLine("min grid BPM | shift ms | recall50 recall100 precision100 | better worse | onset error ms | pitch class within semitone");
+            foreach (var setting in settings)
+            {
+                var r = results[setting].Where((_, i) => include(i)).ToList();
+                int better = r.Zip(baseline).Count(x => x.First.Recall100 > x.Second.Recall100);
+                int worse = r.Zip(baseline).Count(x => x.First.Recall100 < x.Second.Recall100);
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"{setting.Grid,12:0} | {setting.ShiftMs,8} | {Median(r.Select(c => c.Recall50)),8:0.000} {Median(r.Select(c => c.Recall100)),9:0.000} {Median(r.Select(c => c.Precision100)),12:0.000} | {better,6} {worse,5} | {Median(r.Select(c => c.MedianOnsetErrorMs)),14:0} | {Median(r.Select(c => c.PitchClass)),11:0.000} {Median(r.Select(c => c.PitchWithinSemitone)),15:0.000}"));
+            }
+        }
+
+        static double Median(IEnumerable<double> xs)
+        {
+            var a = xs.Where(x => !double.IsNaN(x)).Order().ToArray();
+            return a.Length == 0 ? double.NaN : a.Length % 2 == 1 ? a[a.Length / 2] : (a[a.Length / 2 - 1] + a[a.Length / 2]) / 2;
         }
     }
 

@@ -79,6 +79,14 @@ Stems are cached in the output folder, so a re-run after a pipeline change only 
 import's corrections from the singer's pitch (`ChartNoteCheck`, `ChartMelody`), to try changes to those in minutes. The
 collection is only read; the output folder must be outside it.
 
+`--rebuild` makes the charts again from each song's saved `analysis.json`, also without the worker, for every
+combination of `--grid <minimum grid BPM>` and `--shift <ms, negative = earlier>` (both can be repeated). The first
+setting is the baseline; pick a setting on the odd songs and confirm it on the even ones:
+
+```powershell
+dotnet run --project Tools/ChartBench -c Release -- "D:\KARAOKE\songs" "<output folder>" --rebuild --grid 200 --grid 400 --shift 0 --shift -20
+```
+
 The sync methods were checked the same way: `VideoSync` on the collection's videos with sound against their human
 `#VIDEOGAP`, and `ChartSync` on the cached vocal stems against the songs' own charts. Results are in
 [ARCHITECTURE.md](ARCHITECTURE.md).
