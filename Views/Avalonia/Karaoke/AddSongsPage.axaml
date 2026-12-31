@@ -22,7 +22,7 @@
             <StackPanel Spacing="6">
                 <TextBlock Classes="page-title" Text="Add songs"/>
                 <TextBlock Classes="lead"
-                           Text="Paste a Spotify or YouTube link, or type songs as Artist - Title, one per line. Each song is downloaded, gets a community chart from USDB or an AI chart, and lands in your library with its music video."/>
+                           Text="Paste a Spotify, YouTube or SoundCloud link, or type songs as Artist - Title, one per line. Each song is downloaded, gets a community chart from USDB or an AI chart, and lands in your library with its music video."/>
             </StackPanel>
 
             <!-- One box for everything: a link or a list. Enter adds; Shift+Enter starts a new line. -->
@@ -53,6 +53,8 @@
             <WrapPanel Orientation="Horizontal">
                 <Button Classes="quiet" Content="Audio file…" Click="OnAddFile" Margin="0,0,10,8"
                         ToolTip.Tip="Make a song from an audio file on this PC"/>
+                <Button Classes="quiet" Content="List file…" Click="OnAddList" Margin="0,0,10,8"
+                        ToolTip.Tip="A list of songs saved as CSV, M3U, TXT or JSON, for example from TuneMyMusic, Soundiiz or Excel"/>
                 <Button Classes="quiet" Content="Make karaoke songs from my downloads" Command="{Binding CatchUpCommand}" Margin="0,0,16,8"
                         ToolTip.Tip="For songs downloaded before. Songs already in the collection are skipped."/>
                 <CheckBox Content="Every download becomes a karaoke song" IsChecked="{Binding IngestAllDownloads}" Margin="0,0,0,8"

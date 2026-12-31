@@ -8,7 +8,7 @@ namespace Singularity.Services;
 /// Published whenever <see cref="NotificationServiceAdapter.Show"/> is called, so the UI layer
 /// (a toast host bound in MainViewModel) can render an actual on-screen notification.
 /// </summary>
-public record ToastRequestedEvent(string Title, string Message, NotificationType Type, TimeSpan? Duration);
+public record ToastRequestedEvent(string Title, string Message, NotificationType Type, TimeSpan? Duration, string? OpenPage = null);
 
 /// <summary>
 /// Adapter that implements the view-level INotificationService for Avalonia.

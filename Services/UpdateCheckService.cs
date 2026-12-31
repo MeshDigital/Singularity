@@ -36,19 +36,19 @@ public sealed class UpdateCheckService : IUpdateCheckService
 
     private readonly AppConfig _config;
     private readonly ConfigManager _configManager;
-    private readonly INotificationService _notificationService;
+    private readonly IEventBus _eventBus;
     private readonly ILogger<UpdateCheckService> _logger;
     private readonly HttpClient _httpClient;
 
     public UpdateCheckService(
         AppConfig config,
         ConfigManager configManager,
-        INotificationService notificationService,
+        IEventBus eventBus,
         ILogger<UpdateCheckService> logger)
     {
         _config = config;
         _configManager = configManager;
-        _notificationService = notificationService;
+        _eventBus = eventBus;
         _logger = logger;
 
         _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
@@ -95,11 +95,12 @@ public sealed class UpdateCheckService : IUpdateCheckService
             _config.LastSeenUpdateVersion = tagName;
             await _configManager.SaveAsync(_config).ConfigureAwait(false);
 
-            _notificationService.Show(
-                "Update Available",
-                $"Singularity {tagName} is available — you're on {currentVersionText}. {releaseUrl}",
+            _eventBus.Publish(new ToastRequestedEvent(
+                "A new version is out",
+                $"Singularity {tagName} is available. You have {currentVersionText}.",
                 NotificationType.Information,
-                TimeSpan.FromSeconds(15));
+                TimeSpan.FromSeconds(30),
+                OpenPage: releaseUrl));
         }
         catch (OperationCanceledException)
         {

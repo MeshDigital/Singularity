@@ -276,6 +276,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
         CancelDownloadsCommand = new RelayCommand(CancelAllowedDownloads);
         // Using generic RelayCommand<PlaylistTrackViewModel> for DeleteTrackCommand
         DeleteTrackCommand = new AsyncRelayCommand<PlaylistTrackViewModel>(DeleteTrackAsync);
+        SendFeedbackCommand = new AsyncRelayCommand(() => _dialogService.ShowFeedbackDialogAsync());
         DismissToastCommand = new RelayCommand<ToastNotificationViewModel>(toast =>
         {
             if (toast != null) Toasts.Remove(toast);
@@ -1063,6 +1064,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     public ICommand ResumeAllDownloadsCommand { get; }
     public ICommand CancelDownloadsCommand { get; }
     public ICommand DeleteTrackCommand { get; }
+    public ICommand SendFeedbackCommand { get; }
     public ICommand DismissToastCommand { get; }
 
     // Page instances (lazy-loaded)
@@ -1284,7 +1286,10 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     public void OpenToast(ToastNotificationViewModel toast)
     {
         Toasts.Remove(toast);
-        if (toast.OpenPage == "Projects") NavigateProjectsCommand.Execute(null);
+        if (toast.OpenPage == App.ErrorsPage) Avalonia.ErrorStreamWindow.ShowOne();
+        else if (toast.OpenPage?.StartsWith("https://", StringComparison.Ordinal) == true)
+            global::Singularity.Utils.ExternalUrlHelper.TryOpen(toast.OpenPage);
+        else if (toast.OpenPage == "Projects") NavigateProjectsCommand.Execute(null);
         else if (toast.OpenPage != null)
         {
             IsGlobalSidebarOpen = false;
@@ -1294,7 +1299,7 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private void ShowToast(Singularity.Services.ToastRequestedEvent evt, string? openPage = null)
     {
-        var toast = new ToastNotificationViewModel(evt.Title, evt.Message, evt.Type, openPage);
+        var toast = new ToastNotificationViewModel(evt.Title, evt.Message, evt.Type, openPage ?? evt.OpenPage);
         Toasts.Add(toast);
 
         // Cap how many stack up on screen at once — oldest drops off first.

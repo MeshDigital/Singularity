@@ -328,6 +328,12 @@
                                     <TextBlock Text="Settings" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
+                            <Button Classes="nav" Command="{Binding SendFeedbackCommand}" ToolTip.Tip="Something wrong? Make a report to send. Nothing is sent by itself.">
+                                <StackPanel Orientation="Horizontal" Spacing="14">
+                                    <PathIcon Data="{StaticResource icon_alert}"/>
+                                    <TextBlock Text="Send feedback" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
                             </StackPanel>
                         </StackPanel>
                     </StackPanel>
