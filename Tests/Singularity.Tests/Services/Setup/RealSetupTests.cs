@@ -49,7 +49,12 @@ public class RealSetupTests(ITestOutputHelper output)
     {
         if (!Enabled) return;
         var work = Directory.CreateTempSubdirectory().FullName;
-        output.WriteLine(await new KinectInstaller(new SetupDownloader(new HttpClient())).FetchAsync(work, new Heard(output), default));
+        var installer = await new KinectInstaller(new SetupDownloader(new HttpClient())).FetchAsync(work, new Heard(output), default);
+        foreach (var file in Directory.EnumerateFiles(work, "*", SearchOption.AllDirectories)) output.WriteLine($"{new FileInfo(file).Length,12} {Path.GetRelativePath(work, file)}");
+        output.WriteLine($"Starts {installer}");
+        // The program a person would double-click, not one of the driver's helpers.
+        Assert.DoesNotContain("drivers", Path.GetRelativePath(work, installer), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Kinect", System.Diagnostics.FileVersionInfo.GetVersionInfo(installer).FileDescription ?? "", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>The processor version first, then the switch to the graphics card version, which needs no card to install.</summary>

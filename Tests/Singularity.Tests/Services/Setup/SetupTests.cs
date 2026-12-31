@@ -153,6 +153,18 @@ public sealed class SetupTests : IDisposable
     }
 
     [Fact]
+    public void TheKinectInstaller_IsTheOneAtTheTop_NotADriversHelper()
+    {
+        foreach (var file in new[] { "drivers/K4W/K4WRuntimeInstallService.exe", "KinectRuntime-Setup.exe" })
+        {
+            var path = Path.Combine(_folder, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, "");
+        }
+        Assert.Equal("KinectRuntime-Setup.exe", Path.GetFileName(KinectInstaller.Installer(_folder)));
+    }
+
+    [Fact]
     public void AChecksum_IsFoundInTheList() =>
         Assert.Equal("bb", MediaTools.Checksum("aa  yt-dlp\nbb  yt-dlp.exe\ncc *yt-dlp_x86.exe\n", "yt-dlp.exe"));
 

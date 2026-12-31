@@ -15,7 +15,7 @@ namespace Singularity.Services.Setup;
 /// <param name="ForGraphicsCard">The PyTorch build that uses an NVIDIA card.</param>
 public sealed record AiPlan(bool Engine, bool ForGraphicsCard, IReadOnlyList<AiModel> Models)
 {
-    private const long Python = 18_000_000, Packages = 450_000_000, TorchCard = 3_000_000_000, TorchProcessor = 250_000_000;
+    private const long Python = 18_000_000, Packages = 200_000_000, TorchCard = 3_000_000_000, TorchProcessor = 250_000_000;
 
     public long TorchBytes => ForGraphicsCard ? TorchCard : TorchProcessor;
     public long PackageBytes => Packages;

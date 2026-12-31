@@ -50,7 +50,14 @@ public sealed class KinectInstaller(SetupDownloader downloader)
             (done, size) => progress.Report(new SetupProgress("Downloading from Microsoft", done, size ?? Bytes)), ct).ConfigureAwait(false);
         var files = Path.Combine(work, "files");
         await Task.Run(() => ZipFile.ExtractToDirectory(zip, files), ct).ConfigureAwait(false);
-        return Directory.EnumerateFiles(files, "*.exe", SearchOption.AllDirectories).FirstOrDefault()
+        return Installer(files)
                ?? throw new SetupException("Microsoft's download holds no installer. Use the link to their page instead.");
     }
+
+    /// <summary>The setup program at the top of the package; the driver folders below it hold helper programs of their own.</summary>
+    internal static string? Installer(string files) => Directory.EnumerateFiles(files, "*.exe", SearchOption.AllDirectories)
+        .OrderBy(f => Path.GetRelativePath(files, f).Count(c => c == Path.DirectorySeparatorChar))
+        .ThenByDescending(f => Path.GetFileName(f).Contains("setup", StringComparison.OrdinalIgnoreCase))
+        .ThenByDescending(f => new FileInfo(f).Length)
+        .FirstOrDefault();
 }
