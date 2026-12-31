@@ -280,16 +280,6 @@
                                 <TextBlock Grid.Row="2" Grid.Column="0" Text="Revoke &amp; Re-authenticate (Full Reset)" VerticalAlignment="Center" Foreground="#FF8888" Margin="0,12,0,0"/>
                                 <Button Grid.Row="2" Grid.Column="1" Command="{Binding RevokeAndReAuthCommand}" Content="Revoke All" Background="#552222" Foreground="#FF8888" Margin="0,12,0,0"/>
                             </Grid>
-
-                            <Separator Background="{DynamicResource BrushBg4}" Height="1" Margin="0,8"/>
-
-                            <!-- Client ID Override -->
-                            <Grid ColumnDefinitions="120,*">
-                                <TextBlock Grid.Column="0" Text="Client ID:" VerticalAlignment="Center" Foreground="{DynamicResource BrushText2}"/>
-                                <TextBox Grid.Column="1" Text="{Binding SpotifyClientId}" Watermark="Default (Singularity)" Background="#111" BorderThickness="0"/>
-                            </Grid>
-                            <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource BrushText2}"
-                                       Text="Leave this as it is, unless Spotify refuses your account. Then an app of your own works: make one on developer.spotify.com with the redirect address http://127.0.0.1:5000/callback and paste its Client ID here. No secret is needed."/>
                         </StackPanel>
                      </Expander>
                 </StackPanel>

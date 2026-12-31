@@ -90,10 +90,6 @@ public class SettingsViewModel : INotifyPropertyChanged, IDisposable
     private readonly ILibraryService? _libraryService;
     private readonly IDialogService? _dialogService;
 
-    // Hardcoded public client ID provided by user/project
-    // Ideally this would be in a secured config, but for this desktop app scenario it's acceptable as a default.
-    private const string DefaultSpotifyClientId = SpotifyAuthService.DefaultClientId;
-
     public event PropertyChangedEventHandler? PropertyChanged;
 
     // Settings Properties
@@ -967,18 +963,6 @@ public class SettingsViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public string SpotifyClientId
-    {
-        get => _config.SpotifyClientId ?? "";
-        set { _config.SpotifyClientId = value; OnPropertyChanged(); SaveSettings(); }
-    }
-    
-    public string SpotifyClientSecret
-    {
-        get => _config.SpotifyClientSecret ?? "";
-        set { _config.SpotifyClientSecret = value; OnPropertyChanged(); SaveSettings(); }
-    }
-
     public bool ClearSpotifyOnExit
     {
         get => _config.ClearSpotifyOnExit;
@@ -1795,14 +1779,6 @@ public class SettingsViewModel : INotifyPropertyChanged, IDisposable
         _lifecycle = lifecycle;
         _libraryService = libraryService;
         _dialogService = dialogService;
-
-        // Ensure default Client ID is set if empty
-        if (string.IsNullOrEmpty(_config.SpotifyClientId))
-        {
-            _config.SpotifyClientId = DefaultSpotifyClientId;
-            // Clear secret if we are setting the public ID, as PKCE doesn't use it
-            _config.SpotifyClientSecret = ""; 
-        }
 
         SaveSettingsCommand = new RelayCommand(SaveSettingsWithConfirmation);
         BrowseDownloadPathCommand = new AsyncRelayCommand(BrowseDownloadPathAsync);
