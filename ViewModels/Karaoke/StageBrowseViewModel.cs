@@ -19,7 +19,7 @@ namespace Singularity.ViewModels.Karaoke;
 /// move between songs, Up and Down between a song's versions, Enter sings. It shares the list and the
 /// highlighted song with the laptop's song select, so either screen can drive it.
 /// </summary>
-public sealed class StageBrowseViewModel : ReactiveObject
+public sealed class StageBrowseViewModel : ReactiveObject, IDisposable
 {
     public const int Neighbours = 2;
     public const int LargeCoverWidth = 720;
@@ -104,9 +104,15 @@ public sealed class StageBrowseViewModel : ReactiveObject
         }
         else if (!HasArrived)
         {
-            _arrivedTimer?.Stop();
-            _arrivedTimer = null;
+            Dispose();
         }
+    }
+
+    /// <summary>Stops the timer (it starts again with the next arrival).</summary>
+    public void Dispose()
+    {
+        _arrivedTimer?.Stop();
+        _arrivedTimer = null;
     }
 
     /// <summary>The phones' QR code while they are allowed in: "scan to pick a song".</summary>
