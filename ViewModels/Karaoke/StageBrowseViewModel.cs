@@ -19,7 +19,7 @@ namespace Singularity.ViewModels.Karaoke;
 /// move between songs, Up and Down between a song's versions, Enter sings. It shares the list and the
 /// highlighted song with the laptop's song select, so either screen can drive it.
 /// </summary>
-public sealed class StageBrowseViewModel : ReactiveObject
+public sealed class StageBrowseViewModel : ReactiveObject, IDisposable
 {
     public const int Neighbours = 2;
     public const int LargeCoverWidth = 720;
@@ -68,6 +68,8 @@ public sealed class StageBrowseViewModel : ReactiveObject
         if (phones is null || ReferenceEquals(phones, _phones)) return;
         _phones = phones;
         phones.StateChanged += () => Avalonia.Threading.Dispatcher.UIThread.Post(PhonesChanged);
+        phones.RequestsChanged += () => Avalonia.Threading.Dispatcher.UIThread.Post(RefreshArrived);
+        RefreshArrived();
         PhonesChanged();
     }
 
@@ -76,6 +78,41 @@ public sealed class StageBrowseViewModel : ReactiveObject
         _phoneQr = null;
         this.RaisePropertyChanged(nameof(PhoneQr));
         this.RaisePropertyChanged(nameof(HasPhoneQr));
+    }
+
+    private static readonly TimeSpan ArrivedShownFor = TimeSpan.FromMinutes(10);
+    private DispatcherTimer? _arrivedTimer;
+    private string _arrivedText = "";
+
+    /// <summary>Requested songs that just arrived, for guests whose phone is in their pocket: "Holiday, for Sam".</summary>
+    public string ArrivedText { get => _arrivedText; private set => this.RaiseAndSetIfChanged(ref _arrivedText, value); }
+
+    private bool _hasArrived;
+    public bool HasArrived { get => _hasArrived; private set => this.RaiseAndSetIfChanged(ref _hasArrived, value); }
+
+    private void RefreshArrived()
+    {
+        var arrived = _phones?.JustArrived(ArrivedShownFor) ?? Array.Empty<Singularity.Karaoke.Party.SongRequest>();
+        ArrivedText = string.Join("   ·   ", arrived.Take(2).Select(r => $"{r.Title}, for {r.Singer}"));
+        HasArrived = arrived.Count > 0;
+        // Checked once a minute while something shows, so it goes away by itself.
+        if (HasArrived && _arrivedTimer is null)
+        {
+            _arrivedTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+            _arrivedTimer.Tick += (_, _) => RefreshArrived();
+            _arrivedTimer.Start();
+        }
+        else if (!HasArrived)
+        {
+            Dispose();
+        }
+    }
+
+    /// <summary>Stops the timer (it starts again with the next arrival).</summary>
+    public void Dispose()
+    {
+        _arrivedTimer?.Stop();
+        _arrivedTimer = null;
     }
 
     /// <summary>The phones' QR code while they are allowed in: "scan to pick a song".</summary>

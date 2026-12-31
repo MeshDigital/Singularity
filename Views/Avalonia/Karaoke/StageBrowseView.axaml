@@ -37,6 +37,15 @@
                 </StackPanel>
             </Border>
 
+            <!-- Requested songs that just arrived (left of the cover). -->
+            <Border VerticalAlignment="Top" HorizontalAlignment="Left" Margin="60,100,0,0" Background="#59000000" CornerRadius="22" Padding="22,10"
+                    IsVisible="{Binding HasArrived}">
+                <StackPanel Orientation="Horizontal" Spacing="18">
+                    <TextBlock Text="New" FontSize="26" FontWeight="Bold" Foreground="#66CC88"/>
+                    <TextBlock Text="{Binding ArrivedText}" FontSize="26" Foreground="#E8ECFF" MaxWidth="480" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </Border>
+
             <TextBlock Text="No songs yet" FontSize="56" Foreground="#888" HorizontalAlignment="Center" VerticalAlignment="Center"
                        IsVisible="{Binding !HasSong}"/>
 

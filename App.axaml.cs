@@ -758,6 +758,9 @@ public partial class App : Application
         services.AddSingleton<Singularity.Services.Karaoke.Ingest.WatchedPlaylistService>();
         services.AddSingleton(_ => new Singularity.Karaoke.Party.PartyQueue(System.IO.Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Singularity", "party-queue.json")));
+        services.AddSingleton(_ => new Singularity.Karaoke.Party.SongRequests(System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Singularity", "song-requests.json")));
+        services.AddSingleton<Services.Karaoke.Party.SongRequestService>();
         services.AddSingleton<Services.Karaoke.Ingest.KaraokeIngestService>();
         services.AddSingleton<Services.Karaoke.StemSeparationService>();
         services.AddSingleton<Services.Karaoke.IStemSeparator>(sp => sp.GetRequiredService<Services.Karaoke.StemSeparationService>());

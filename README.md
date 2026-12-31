@@ -44,6 +44,8 @@ ORBIT's search, download, library and playlist engine and builds the karaoke gam
   them off, as a quiet guide, or full (V while singing).
 - A party queue, filled from guests' phones: they scan a QR code on the projector, pick a song and join; the
   projector shows who's next.
+- Song requests: a guest asks for a song that isn't there, Singularity gets and makes it, and their phone says when
+  it's ready.
 - A projector or TV as the stage: the singing goes full screen there while the laptop keeps the controls. Between
   songs the projector shows song select for the room, browsable with arrow keys.
 - Microphone setup with a live pitch view and a latency test.
