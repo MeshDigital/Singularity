@@ -255,6 +255,7 @@ public sealed class AddSongsViewModel : ReactiveObject
             var link = Link;
             var error = await _ingest.ImportAsync(link);
             Message = error ?? "Added. Each song appears below as it is found and made.";
+            if (error is null && _ingest.LastNotice is { } notice) Message += " " + notice;
             if (error is null && WatchThis && _watched?.Watch(link) == true)
                 Message += $" The playlist is checked every {WatchedPlaylistService.IntervalMinutes} minutes for songs added on Spotify.";
             if (error is null) Link = "";

@@ -33,6 +33,15 @@ public sealed class KaraokePackagerTests : IDisposable
         new(audio, "The Killers", "Mr. Brightside", "Hot Fuss", trackId, "USIR20400274", expectedMs, "https://art/cover.jpg", videoPath);
 
     [Fact]
+    public async Task ASongWithoutACover_GetsItFromSpotifysPublicPreview()
+    {
+        var result = await Packager().BuildAsync(Source(Download()) with { CoverUrl = null }, Output);
+
+        Assert.Equal(new[] { "https://open.spotify.com/oembed?url=https://open.spotify.com/track/abc", "https://art/from-spotify.jpg" }, _media.Downloads);
+        Assert.True(File.Exists(Path.Combine(result.PackageFolder, SongPackage.CoverFileName)));
+    }
+
+    [Fact]
     public async Task BuildsAFinishedPackage_AndLeavesNoStagingBehind()
     {
         var audio = Download();
@@ -417,7 +426,12 @@ internal sealed class FakeMedia : IIngestMedia
         return Task.CompletedTask;
     }
 
-    public Task<byte[]?> DownloadAsync(string url, CancellationToken ct) => Task.FromResult<byte[]?>(new byte[] { 0xFF, 0xD8 });
+    public List<string> Downloads { get; } = new();
+    public Task<byte[]?> DownloadAsync(string url, CancellationToken ct)
+    {
+        Downloads.Add(url);
+        return Task.FromResult<byte[]?>(url.Contains("/oembed?") ? "{\"thumbnail_url\":\"https://art/from-spotify.jpg\"}"u8.ToArray() : new byte[] { 0xFF, 0xD8 });
+    }
 }
 
 internal sealed class FakeCommunity : ICommunityCharts

@@ -64,7 +64,7 @@
                         <TextBlock Classes="label" Text="Spotify"/>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Orbit.SpotifyDisplayName}" IsVisible="{Binding Orbit.IsSpotifyConnected}"/>
-                            <TextBlock Classes="hint" Text="Connect to add songs from Spotify links (playlists, albums, songs)." IsVisible="{Binding !Orbit.IsSpotifyConnected}"/>
+                            <TextBlock Classes="hint" TextWrapping="Wrap" Text="No login needed: public songs, albums and playlists work from their link. Connecting is optional, for private playlists." IsVisible="{Binding !Orbit.IsSpotifyConnected}"/>
                         </StackPanel>
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
                             <Button Classes="quiet" Content="Connect" Command="{Binding Orbit.ConnectSpotifyCommand}" IsVisible="{Binding !Orbit.IsSpotifyConnected}"/>

@@ -144,14 +144,14 @@ public class SpotifyInputSource : IInputSource
             var playlist = await client.Playlists.Get(playlistId);
             var playlistName = playlist.Name ?? "Spotify Playlist";
             
-            var request = new PlaylistGetItemsRequest { Limit = 100 };
-            var items = await client.Playlists.GetItems(playlistId, request);
+            var request = new PlaylistGetItemsRequest { Limit = 50 };
+            var items = await client.Playlists.GetPlaylistItems(playlistId, request);
             var total = items.Total ?? 0;
             var batch = new List<SearchQuery>();
             
             await foreach (var item in client.Paginate(items))
                 {
-                    if (item.Track is FullTrack track)
+                    if ((item.Item ?? item.Track) is FullTrack track)
                     {
                         batch.Add(MapToSearchQuery(track, playlistName, total));
                         if (batch.Count >= 50)
@@ -203,13 +203,13 @@ public class SpotifyInputSource : IInputSource
 		var queries = new List<SearchQuery>();
 		var playlist = await client.Playlists.Get(playlistId);
 		
-		var request = new PlaylistGetItemsRequest { Limit = 100 };
-		var items = await client.Playlists.GetItems(playlistId, request);
+		var request = new PlaylistGetItemsRequest { Limit = 50 };
+		var items = await client.Playlists.GetPlaylistItems(playlistId, request);
 		var total = items.Total ?? 0;
 
 		await foreach (var item in client.Paginate(items))
 			{
-				if (item.Track is FullTrack track)
+				if ((item.Item ?? item.Track) is FullTrack track)
 				{
 					queries.Add(MapToSearchQuery(track, playlist.Name ?? "Spotify Playlist", total, playlistId));
 				}

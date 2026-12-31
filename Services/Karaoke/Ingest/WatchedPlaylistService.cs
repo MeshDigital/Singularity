@@ -105,6 +105,7 @@ public sealed class WatchedPlaylistService : IDisposable
                     var (downloading, making) = _ingest.LastImport;
                     int fresh = downloading + making;
                     result = error ?? (fresh == 0 ? "Nothing new" : fresh == 1 ? "1 new song" : $"{fresh} new songs");
+                    if (error is null && _ingest.LastNotice is { } notice) result += ". " + notice;
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {

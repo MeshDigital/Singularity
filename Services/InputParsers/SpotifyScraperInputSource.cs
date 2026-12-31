@@ -11,24 +11,30 @@ using Singularity.Models;
 namespace Singularity.Services.InputParsers;
 
 /// <summary>
-/// Scrapes public Spotify playlists and albums without requiring API keys.
+/// Reads public Spotify songs, albums and playlists from Spotify's own web pages: no login, no app ID.
 /// Uses multiple strategies: OEmbed (most reliable), HTML scraping, JSON-LD fallback.
 /// Hardened against Spotify frontend changes with rate limiting.
 /// </summary>
 public class SpotifyScraperInputSource
 {
     private readonly ILogger<SpotifyScraperInputSource> _logger;
-    private readonly HttpClient _httpClient;
+    private readonly IHttpClientFactory _httpClientFactory;
 
-    public SpotifyScraperInputSource(ILogger<SpotifyScraperInputSource> logger)
+    public SpotifyScraperInputSource(ILogger<SpotifyScraperInputSource> logger, IHttpClientFactory httpClientFactory)
     {
         _logger = logger;
-        _httpClient = new HttpClient();
-        _httpClient.DefaultRequestHeaders.Add("User-Agent", 
+        _httpClientFactory = httpClientFactory;
+    }
+
+    private HttpClient CreateClient()
+    {
+        var client = _httpClientFactory.CreateClient();
+        client.DefaultRequestHeaders.Add("User-Agent", 
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
-        _httpClient.DefaultRequestHeaders.Add("Accept-Language", "en-US,en;q=0.9");
-        _httpClient.DefaultRequestHeaders.Add("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8");
-        _httpClient.Timeout = TimeSpan.FromSeconds(15);
+        client.DefaultRequestHeaders.Add("Accept-Language", "en-US,en;q=0.9");
+        client.DefaultRequestHeaders.Add("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8");
+        client.Timeout = TimeSpan.FromSeconds(15);
+        return client;
     }
 
     /// <summary>
@@ -91,10 +97,9 @@ public class SpotifyScraperInputSource
         {
             _logger.LogInformation("Parsing Spotify content (public scraping): {Url}", url);
 
-            // Normalize URL to avoid Spotify "si" tracking parameters that sometimes break scraping
-            var canonicalUrl = NormalizeSpotifyUrl(url);
-            if (!string.Equals(canonicalUrl, url, StringComparison.Ordinal))
-                _logger.LogDebug("Using canonical Spotify URL: {CanonicalUrl}", canonicalUrl);
+            // One clean address, whatever was pasted: with ?si=, /intl-de/, or a spotify: URI.
+            var canonicalUrl = CanonicalUrl(url)
+                ?? throw new InvalidOperationException("That isn't a Spotify song, album or playlist link.");
 
             // Strategy 1: Try OEmbed for metadata
             var oembedTitle = await TryOEmbedAsync(canonicalUrl);
@@ -121,10 +126,9 @@ public class SpotifyScraperInputSource
             _logger.LogInformation("Successfully extracted {Count} tracks from Spotify", tracks.Count);
             return tracks;
         }
-        catch (HttpRequestException ex)
+        catch (OperationCanceledException ex) // the client's time-out
         {
-            _logger.LogError(ex, "Network error accessing Spotify");
-            throw new InvalidOperationException($"Network error: {ex.Message}");
+            throw new HttpRequestException("Spotify didn't answer in time.", ex);
         }
         catch (Exception ex)
         {
@@ -133,30 +137,12 @@ public class SpotifyScraperInputSource
         }
     }
 
-    /// <summary>
-    /// Removes tracking query params and rebuilds a clean Spotify URL for more reliable scraping.
-    /// </summary>
-    private static string NormalizeSpotifyUrl(string url)
+    /// <summary>"https://open.spotify.com/{track|album|playlist}/{id}" for any link or URI of one; null for anything else.</summary>
+    internal static string? CanonicalUrl(string url)
     {
-        try
-        {
-            var uri = new Uri(url);
-
-            // Keep only the path (playlist/album) without query fragments like ?si=...
-            var cleanBuilder = new UriBuilder(uri.Scheme, uri.Host)
-            {
-                Path = uri.AbsolutePath,
-                Query = string.Empty
-            };
-
-            return cleanBuilder.Uri.ToString().TrimEnd('/');
-        }
-        catch
-        {
-            // Fallback: strip common "?" tracking manually
-            var qIndex = url.IndexOf('?', StringComparison.Ordinal);
-            return qIndex >= 0 ? url[..qIndex] : url;
-        }
+        var m = System.Text.RegularExpressions.Regex.Match(url ?? "",
+            @"(?:spotify\.com/(?:[^?#]*/)?|spotify:(?:user:[^:]+:)?)(track|album|playlist)[/:]([A-Za-z0-9]+)");
+        return m.Success ? $"https://open.spotify.com/{m.Groups[1].Value}/{m.Groups[2].Value}" : null;
     }
 
     /// <summary>
@@ -169,8 +155,9 @@ public class SpotifyScraperInputSource
         {
             _logger.LogDebug("Attempting OEmbed extraction");
             
-            var oembedUrl = $"https://embed.spotify.com/oembed?url={Uri.EscapeDataString(url)}";
-            var response = await _httpClient.GetAsync(oembedUrl);
+            var oembedUrl = $"https://open.spotify.com/oembed?url={Uri.EscapeDataString(url)}";
+            using var client = CreateClient();
+            var response = await client.GetAsync(oembedUrl);
             
             if (!response.IsSuccessStatusCode)
                 return null;
@@ -201,21 +188,14 @@ public class SpotifyScraperInputSource
     {
         try
         {
-            // CRITICAL FIX: Convert to embed URL for reliable scraping
-            // The embed version contains simpler JSON structures that are easier to parse
-            string embedUrl = url;
-            if (!url.Contains("/embed/"))
-            {
-                // Convert "https://open.spotify.com/playlist/XYZ" 
-                // to "https://open.spotify.com/embed/playlist/XYZ"
-                embedUrl = url.Replace("open.spotify.com/", "open.spotify.com/embed/");
-                _logger.LogDebug("Converted to embed URL: {EmbedUrl}", embedUrl);
-            }
+            // The embed page carries the same songs in simpler JSON.
+            var embedUrl = url.Replace("open.spotify.com/", "open.spotify.com/embed/");
 
             // Rate limiting to avoid IP bans
             await Task.Delay(Random.Shared.Next(500, 1500));
 
-            var html = await _httpClient.GetStringAsync(embedUrl);
+            using var client = CreateClient();
+            var html = await client.GetStringAsync(embedUrl);
 
             if (string.IsNullOrWhiteSpace(html))
             {
@@ -249,7 +229,8 @@ public class SpotifyScraperInputSource
 
             return new List<SearchQuery>();
         }
-        catch (Exception ex)
+        // No answer at all is a connection problem, which the caller tells apart from a page without songs.
+        catch (Exception ex) when (ex is not HttpRequestException { StatusCode: null } and not OperationCanceledException)
         {
             _logger.LogDebug(ex, "HTML scraping failed, returning empty list");
             return new List<SearchQuery>();
@@ -366,7 +347,7 @@ public class SpotifyScraperInputSource
     /// <summary>
     /// Extracts tracks from __NEXT_DATA__ script content.
     /// </summary>
-    private List<SearchQuery> ExtractTracksFromHtml(string html, string sourceUrl)
+    internal List<SearchQuery> ExtractTracksFromHtml(string html, string sourceUrl)
     {
         try
         {
@@ -380,20 +361,212 @@ public class SpotifyScraperInputSource
             var playlistTitle = ExtractPlaylistTitle(root) ?? "Spotify Playlist";
             var tracks = new List<SearchQuery>();
 
-            // Prefer targeted extraction from entities/track lists; fall back to full recursion.
-            if (!TryExtractTracksFromEntities(root, playlistTitle, tracks))
+            // Strategy 2a (2026 embed shape): props.pageProps.state.data.entity.trackList[]
+            if (TryExtractTracksFromStateEntityTrackList(root, playlistTitle, tracks))
             {
-                ExtractTracksRecursive(root, tracks, playlistTitle);
+                _logger.LogDebug("Spotify scrape: matched __NEXT_DATA__ shape state.data.entity.trackList ({TrackCount} tracks)", tracks.Count);
+                if (tracks.Count >= 100)
+                {
+                    _logger.LogInformation("Spotify embed page returned {TrackCount} tracks (Spotify public embed pages cap at 100 tracks; additional tracks require Spotify API access)", tracks.Count);
+                }
+                return tracks;
             }
 
+            // Strategy 2b (legacy shape): props.pageProps.initialState.entities
+            if (TryExtractTracksFromEntities(root, playlistTitle, tracks))
+            {
+                _logger.LogDebug("Spotify scrape: matched __NEXT_DATA__ shape initialState.entities ({TrackCount} tracks)", tracks.Count);
+                return tracks;
+            }
+
+            // Strategy 2c: generic recursive fallback
+            ExtractTracksRecursive(root, tracks, playlistTitle);
             if (tracks.Count > 0)
-                _logger.LogDebug("Extracted {TrackCount} tracks from __NEXT_DATA__", tracks.Count);
+            {
+                _logger.LogDebug("Spotify scrape: matched __NEXT_DATA__ recursive fallback ({TrackCount} tracks)", tracks.Count);
+                return tracks;
+            }
+
+            LogUnmatchedNextDataShape(root);
             return tracks;
         }
         catch (Exception ex)
         {
             _logger.LogDebug(ex, "HTML extraction from __NEXT_DATA__ failed, returning empty list");
             return new List<SearchQuery>();
+        }
+    }
+
+    /// <summary>
+    /// Extracts tracks from Spotify's current embed __NEXT_DATA__ shape:
+    /// props.pageProps.state.data.entity.trackList[] with { uri, title, subtitle, duration }.
+    /// </summary>
+    private bool TryExtractTracksFromStateEntityTrackList(JsonElement root, string fallbackTitle, List<SearchQuery> tracks)
+    {
+        try
+        {
+            if (!root.TryGetProperty("props", out var props) ||
+                !props.TryGetProperty("pageProps", out var pageProps) ||
+                !pageProps.TryGetProperty("state", out var state) ||
+                !state.TryGetProperty("data", out var data) ||
+                !data.TryGetProperty("entity", out var entity) ||
+                entity.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+
+            var playlistTitle = entity.TryGetProperty("name", out var nameElem) && nameElem.ValueKind == JsonValueKind.String
+                ? (nameElem.GetString() ?? fallbackTitle)
+                : fallbackTitle;
+
+            if (!entity.TryGetProperty("trackList", out var trackList) || trackList.ValueKind != JsonValueKind.Array)
+                return TryExtractSingleTrack(entity, tracks);
+
+            // An album's songs share its name and cover; a playlist's cover says nothing about its songs.
+            bool isAlbum = ExtractIdFromUri(StringOf(entity, "uri"), "album") is not null;
+            var album = isAlbum ? playlistTitle : null;
+            var cover = isAlbum ? CoverOf(entity) : null;
+
+            foreach (var item in trackList.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object)
+                    continue;
+
+                var title = item.TryGetProperty("title", out var titleElem) && titleElem.ValueKind == JsonValueKind.String
+                    ? titleElem.GetString()?.Trim()
+                    : null;
+                if (string.IsNullOrEmpty(title))
+                    continue;
+
+                var rawSubtitle = item.TryGetProperty("subtitle", out var subElem) && subElem.ValueKind == JsonValueKind.String
+                    ? subElem.GetString()
+                    : null;
+                var primaryArtist = ExtractPrimaryArtistFromSubtitle(rawSubtitle);
+
+                string? uri = item.TryGetProperty("uri", out var uriElem) && uriElem.ValueKind == JsonValueKind.String
+                    ? uriElem.GetString()
+                    : null;
+                string? trackId = ExtractIdFromUri(uri, "track");
+
+                int? durationMs = null;
+                if (item.TryGetProperty("duration", out var durElem) && durElem.ValueKind == JsonValueKind.Number && durElem.TryGetInt32(out var ms) && ms > 0)
+                {
+                    durationMs = ms;
+                }
+
+                tracks.Add(new SearchQuery
+                {
+                    Artist = primaryArtist,
+                    OriginalArtist = rawSubtitle,
+                    Title = title,
+                    Album = album,
+                    AlbumArtUrl = cover,
+                    SourceTitle = playlistTitle,
+                    SpotifyUri = uri,
+                    SpotifyTrackId = trackId,
+                    CanonicalDuration = durationMs,
+                    Length = durationMs.HasValue ? durationMs.Value / 1000 : null,
+                    TrackHash = Singularity.Utils.TrackHashUtil.Compute(primaryArtist, title)
+                });
+            }
+
+            return tracks.Count > 0;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "state.data.entity.trackList extraction failed");
+            return false;
+        }
+    }
+
+    private static string ExtractPrimaryArtistFromSubtitle(string? subtitle)
+    {
+        if (string.IsNullOrWhiteSpace(subtitle))
+            return "Unknown";
+
+        // Spotify embed subtitles join multiple artists with ",\u00A0" or ", " (and occasionally "\u00A0").
+        var normalized = subtitle.Replace('\u00A0', ' ');
+        var first = normalized
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .FirstOrDefault(s => !string.IsNullOrWhiteSpace(s));
+
+        return string.IsNullOrWhiteSpace(first) ? "Unknown" : first;
+    }
+
+    /// <summary>A song's own page: the entity is the song, with { uri, title, artists[], duration }.</summary>
+    private static bool TryExtractSingleTrack(JsonElement entity, List<SearchQuery> tracks)
+    {
+        var uri = StringOf(entity, "uri");
+        var title = (StringOf(entity, "title") ?? StringOf(entity, "name"))?.Trim();
+        if (ExtractIdFromUri(uri, "track") is not { } id || string.IsNullOrEmpty(title)) return false;
+
+        string? artist = null;
+        if (entity.TryGetProperty("artists", out var artists) && artists.ValueKind == JsonValueKind.Array)
+            artist = artists.EnumerateArray().Select(a => StringOf(a, "name")).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n));
+        artist = artist?.Trim() ?? ExtractPrimaryArtistFromSubtitle(StringOf(entity, "subtitle"));
+        int? durationMs = entity.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.Number && d.TryGetInt32(out var ms) && ms > 0 ? ms : null;
+
+        tracks.Add(new SearchQuery
+        {
+            Artist = artist,
+            Title = title,
+            SourceTitle = $"{artist} - {title}",
+            AlbumArtUrl = CoverOf(entity),
+            SpotifyUri = uri,
+            SpotifyTrackId = id,
+            CanonicalDuration = durationMs,
+            Length = durationMs / 1000,
+            TrackHash = Singularity.Utils.TrackHashUtil.Compute(artist, title)
+        });
+        return true;
+    }
+
+    /// <summary>The largest cover in visualIdentity.image[] ({ url, maxWidth }) or coverArt.sources[] ({ url, width }).</summary>
+    private static string? CoverOf(JsonElement entity)
+    {
+        static string? Largest(JsonElement parent, string name, string images, string width) =>
+            parent.TryGetProperty(name, out var holder) && holder.ValueKind == JsonValueKind.Object
+            && holder.TryGetProperty(images, out var list) && list.ValueKind == JsonValueKind.Array
+                ? list.EnumerateArray()
+                    .Where(i => StringOf(i, "url") is not null)
+                    .OrderByDescending(i => i.TryGetProperty(width, out var w) && w.ValueKind == JsonValueKind.Number ? w.GetDouble() : 0)
+                    .Select(i => StringOf(i, "url")).FirstOrDefault()
+                : null;
+        return Largest(entity, "visualIdentity", "image", "maxWidth") ?? Largest(entity, "coverArt", "sources", "width");
+    }
+
+    private static string? StringOf(JsonElement obj, string name) =>
+        obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    private static string? ExtractIdFromUri(string? uri, string kind)
+    {
+        var prefix = $"spotify:{kind}:";
+        return uri is not null && uri.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && uri.Length > prefix.Length ? uri[prefix.Length..].Trim() : null;
+    }
+
+    private void LogUnmatchedNextDataShape(JsonElement root)
+    {
+        try
+        {
+            var rootKeys = root.ValueKind == JsonValueKind.Object
+                ? string.Join(", ", root.EnumerateObject().Select(p => p.Name).Take(12))
+                : root.ValueKind.ToString();
+
+            string pagePropsKeys = "(none)";
+            if (root.TryGetProperty("props", out var props) &&
+                props.TryGetProperty("pageProps", out var pageProps) &&
+                pageProps.ValueKind == JsonValueKind.Object)
+            {
+                pagePropsKeys = string.Join(", ", pageProps.EnumerateObject().Select(p => p.Name).Take(12));
+            }
+
+            _logger.LogWarning(
+                "Spotify scrape: __NEXT_DATA__ did not match any known track shape. rootKeys=[{RootKeys}] pagePropsKeys=[{PagePropsKeys}]",
+                rootKeys, pagePropsKeys);
+        }
+        catch
+        {
+            _logger.LogWarning("Spotify scrape: __NEXT_DATA__ did not match any known track shape.");
         }
     }
 
@@ -562,12 +735,23 @@ public class SpotifyScraperInputSource
         try
         {
             if (root.TryGetProperty("props", out var props) &&
-                props.TryGetProperty("pageProps", out var pageProps) &&
-                pageProps.TryGetProperty("initialState", out var state) &&
-                state.TryGetProperty("headerData", out var header) &&
-                header.TryGetProperty("title", out var titleElem))
+                props.TryGetProperty("pageProps", out var pageProps))
             {
-                return titleElem.GetString();
+                if (pageProps.TryGetProperty("state", out var stateObj) &&
+                    stateObj.TryGetProperty("data", out var dataObj) &&
+                    dataObj.TryGetProperty("entity", out var entityObj) &&
+                    entityObj.TryGetProperty("name", out var entityName) &&
+                    entityName.ValueKind == JsonValueKind.String)
+                {
+                    return entityName.GetString();
+                }
+
+                if (pageProps.TryGetProperty("initialState", out var state) &&
+                    state.TryGetProperty("headerData", out var header) &&
+                    header.TryGetProperty("title", out var titleElem))
+                {
+                    return titleElem.GetString();
+                }
             }
 
             if (root.TryGetProperty("initialState", out var initialState) &&
