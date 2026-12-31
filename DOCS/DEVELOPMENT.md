@@ -36,7 +36,6 @@ cd inference
 | `--players 1` / `--players 2` | One singer, or a second on player 1's microphone, for this run only |
 | `--edit "<song folder>"` | Opens the chart editor on a song Singularity made |
 | `--demo-singer` | The song's separated original vocals sing instead of the microphones: player 1 whole, player 2 dropping out for 2.5 s of every 7, so the scores differ. Try the stage, scoring and results without singing (no high scores are saved) |
-| `--players 2` | Adds a second singer on player 1's microphone, for this run |
 | `--stage "x,y"` | Shows the stage on the display at that desktop position, for this run |
 | `--stage window` | Shows the stage in an ordinary window that doesn't take the focus (preview the projector on one screen) |
 | `--import "<link or list>"` | Opens Add songs and adds the link, as pasting it would |
@@ -76,8 +75,10 @@ It reports per song and as medians:
 
 Stems are cached in the output folder, so a re-run after a pipeline change only redoes the cheap stages. With
 `--recheck` it doesn't run the worker at all: it compares the charts it made before, as they are and after the
-import's corrections from the singer's pitch (`ChartNoteCheck`, `ChartMelody`), to try changes to those in minutes. The
-collection is only read; the output folder must be outside it.
+import's corrections from the singer's pitch (`ChartNoteCheck`, `ChartMelody`), to try changes to those in minutes. With
+`--rebuild` it makes the charts again from the worker's saved output (`analysis.json`) with other chart-builder settings
+(`--grid <minimum grid BPM>`, several at once), also without the worker. `--cached` runs only songs whose stems are
+already in the output folder. The collection is only read; the output folder must be outside it.
 
 The sync methods were checked the same way: `VideoSync` on the collection's videos with sound against their human
 `#VIDEOGAP`, and `ChartSync` on the cached vocal stems against the songs' own charts. Results are in
