@@ -19,8 +19,8 @@ other players can open the songs it makes.
 | 2 | Ingestion | Spotify link or list → ORBIT's Soulseek search and download → USDB community chart fitted to the recording, or AI chart → music video synced by sound → song package with quality grade, built in staging and published in one step | Done, and run live. Not done: fingerprint check (fpcalc + AcoustID) |
 | 3 | Sing core | One audio clock, video drawn inside the scene, microphone capture and pitch per player, note lane, lyrics, UltraStar scoring, duets, the sing screen's look | Done |
 | 4 | UltraStar parity | The checklist below | In progress |
-| 5 | Second screen | A projector or TV as the stage, with song select for the room between songs | Done. The phone companion (mic over Wi-Fi, remote control) is not started; its protocol and clock sync exist |
-| 6 | Editor | Correction editor (piano roll, BPM/GAP tapping, golden/freestyle marking) for songs that need checking | Not started |
+| 5 | Second screen | A projector or TV as the stage, with song select for the room between songs | Done, with a party queue that guests fill from their phones' browser (not yet tried on a real phone over Wi-Fi). Singing into a phone (mic over Wi-Fi) is not started; its protocol and clock sync exist |
+| 6 | Editor | Correction editor (piano roll, BPM/GAP tapping, golden/freestyle marking) for songs that need checking | In progress. Works: each line drawn with the original singer's pitch, moving the chart or a line, changing pitches, fitting to the singer, undo. Not done: duets' second voice, moving or resizing single notes, lyrics, BPM/GAP tapping, golden/freestyle marking |
 
 ## UltraStar parity checklist
 
@@ -81,10 +81,10 @@ Done after 0.1.0-alpha:
   `%LOCALAPPDATA%\Singularity\inference` (venv, CUDA torch, models), so installed copies get AI charts.
 - [x] **Per-song chart choice**: right-click a song card for "Make an AI chart" or "Look for a community chart".
 - [x] **Results screen and top bar** in the new stage look.
+- [x] The best score on the projector's version badge.
 
 Still open:
 
-- [x] The best score on the projector's version badge.
 - [x] **Licence file**: GPL-3.0.
 - [ ] A code-signing certificate, so SmartScreen doesn't warn.
 

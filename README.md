@@ -56,6 +56,10 @@ ORBIT's search, download, library and playlist engine and builds the karaoke gam
 - Optionally every download becomes a karaoke song, and one button turns everything you've downloaded so far into
   karaoke songs. Songs already in your collection are skipped.
 - An audio file on your PC works too.
+- Watched Spotify playlists: Singularity keeps checking a playlist, and songs added to it on Spotify come in by
+  themselves.
+- A chart editor for the songs Singularity made: see the original singer's pitch over the notes, fit the whole chart
+  to it, or fix a line or a note.
 
 **Keep track**
 - Downloads: one line per song, from "Searching Soulseek" to "Ready to sing", with retry.
@@ -116,7 +120,7 @@ Optional, for the full experience:
 | Downloading songs | A Soulseek account (Settings → Accounts) |
 | Spotify links | A Spotify developer app (client id and secret) or a Spotify login |
 | Community charts | A [USDB](https://usdb.animux.de) account (Settings → Accounts) |
-| AI charts and vocal removal | The Python inference worker: Settings → System → **Set up the AI worker**, or `inference/setup.ps1` (Python 3.11, an NVIDIA GPU with 8 GB recommended); see [inference/README.md](inference/README.md) |
+| AI charts and vocal removal | The Python inference worker: Settings → System → **Set up AI worker…**, or `inference/setup.ps1` (Python 3.11, an NVIDIA GPU with 8 GB recommended); see [inference/README.md](inference/README.md) |
 | Music videos | [yt-dlp](https://github.com/yt-dlp/yt-dlp) (`winget install yt-dlp.yt-dlp`) and FFmpeg on `PATH` |
 
 Your UltraStar songs are found in `D:\KARAOKE\songs`, or wherever you point Settings → Folders. Songs Singularity
@@ -150,9 +154,11 @@ The [user guide](DOCS/USER_GUIDE.md) walks through setting up, adding songs and 
 
 Alpha. The whole path from a Spotify link to a sung song with video works and has been run on real songs. Measured
 on a sample of 50 human-charted songs, AI charts get about 70% of the notes within 100 ms of the human chart and
-about 85% of pitches within a semitone; community charts from USDB are better wherever they exist. Not built yet:
-the phone companion (singing into your phone), a chart editor and party modes. See the
-[roadmap](DOCS/ROADMAP.md) and the [to-do list](DOCS/TODO.md).
+about 85% of pitches within a semitone; community charts from USDB are better wherever they exist. New since
+0.2.2-alpha and not in a release yet: the chart editor, the party queue, picking songs from a phone (not yet tried on
+a real phone over Wi-Fi) and watched Spotify playlists (not yet run against Spotify). Not built yet: singing into your
+phone, and party modes (teams, rounds, duels). See the [roadmap](DOCS/ROADMAP.md) and the
+[to-do list](DOCS/TODO.md).
 
 ## Credits
 
