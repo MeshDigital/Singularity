@@ -207,8 +207,8 @@ public class SpotifyAuthService
     /// </summary>
     public async Task<bool> StartAuthorizationAsync(CancellationToken cancellationToken = default)
     {
-        // Nobody has to type an app ID: the built-in one is used unless Settings has another.
-        if (string.IsNullOrWhiteSpace(_config.SpotifyClientId))
+        // Nobody deals with app IDs: signing in always uses the built-in one, also over an old one left in the settings.
+        if (_config.SpotifyClientId != DefaultClientId)
         {
             _config.SpotifyClientId = DefaultClientId;
             _config.SpotifyClientSecret = "";
@@ -488,8 +488,7 @@ public class SpotifyAuthService
 
         try
         {
-            if (string.IsNullOrEmpty(_config.SpotifyClientId))
-                throw new InvalidOperationException("Spotify Client ID is not configured.");
+            if (string.IsNullOrEmpty(_config.SpotifyClientId)) _config.SpotifyClientId = DefaultClientId;
 
             var tokenRequest = new PKCETokenRefreshRequest(_config.SpotifyClientId, refreshToken);
 
@@ -632,7 +631,7 @@ public class SpotifyAuthService
             }
         }
 
-        throw new InvalidOperationException("No Spotify credentials available. Please configure Client ID and Client Secret in Settings, or sign in.");
+        throw new InvalidOperationException("Not signed in with Spotify.");
     }
 
     /// <summary>
