@@ -5,7 +5,7 @@
 <h1 align="center">Singularity</h1>
 
 <p align="center"><b>A karaoke system that finds the songs, makes the charts and puts them on the big screen.</b><br>
-Windows · .NET 9 · Avalonia · UltraStar-compatible · <code>0.2.2-alpha</code></p>
+Windows · .NET 10 · Avalonia · UltraStar-compatible · <code>0.2.2-alpha</code></p>
 
 ---
 
@@ -105,7 +105,7 @@ shows up, and a failed one leaves nothing behind. The details are in [DOCS/ARCHI
 
 ## Getting started
 
-You need Windows 10 or 11 and the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0).
+You need Windows 10 or 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```powershell
 git clone https://github.com/MeshDigital/Singularity.git
