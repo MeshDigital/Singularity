@@ -175,4 +175,8 @@ phone, and party modes (teams, rounds, duels). See the [roadmap](DOCS/ROADMAP.md
 
 ## License
 
-No license has been chosen yet; until one is added, all rights are reserved by the authors.
+Singularity is licensed under the [GNU General Public License, version 3](LICENSE) (GPL-3.0-only). You may use, study, share
+and change it; versions you share must stay under the same license, with their source.
+
+The libraries and AI models it uses keep their own licenses. The lyric alignment model (torchaudio's MMS forced aligner),
+which the AI worker setup downloads, is licensed for non-commercial use only (CC BY-NC 4.0).
