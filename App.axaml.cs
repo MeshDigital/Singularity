@@ -747,6 +747,7 @@ public partial class App : Application
         services.AddSingleton<Services.Karaoke.MicrophoneCapture>();
         services.AddSingleton<Services.Karaoke.Dance.DancerService>();
         services.AddSingleton<ViewModels.Karaoke.Dance.DancersViewModel>();
+        services.AddSingleton<ViewModels.Karaoke.Dance.KinectSetupViewModel>();
         services.AddSingleton<ViewModels.Karaoke.SingViewModel>();
         services.AddSingleton<ViewModels.Karaoke.SongSelectViewModel>();
         services.AddSingleton<Services.Karaoke.LatencyCalibrationRunner>();

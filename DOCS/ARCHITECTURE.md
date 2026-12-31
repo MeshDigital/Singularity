@@ -207,6 +207,11 @@ accuracy against the human chart is 0.77 for A, 0.70 for B and 0.61 for "needs c
     dancers plays (or the menu is open) and for 90 s after. Waking it took 7.5 s; then 29.5 frames a second.
   - *Who dances.* `DancerLineup`: a place is taken by holding both hands up for 0.8 s, so singers in view are never
     mistaken for dancers. A lost dancer keeps the place for 4 s and is recognised by where they stood.
+  - *Singers.* `SingerSpotter`: one hand still (within 10 cm) near the mouth for 1.5 s at either side, 2.5 s in the
+    middle, or 4 s for someone who has a dancer's place. The role stays, also when the sensor gives the person a new
+    number; a click in `PeopleView` or four seconds with both hands up corrects it.
+  - *Kinect check.* `KinectHardware` reads the runtime's version, the device list and the port's speed from Windows
+    (no administrator needed), `KinectCheckup` turns that and the live sensor into advice, `KinectPanel` shows it.
   - *Moves.* `BeatTracker` finds the beats in the instrumental (tempo from onset autocorrelation at 85-170 a minute, beats
     by dynamic programming), because a chart's #BPM is only a note grid. `DanceRoutine` lays eight-count moves of
     `DanceMoves` on them: seeded by artist and title, the same words get the same move, livelier where the music is

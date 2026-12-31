@@ -348,4 +348,83 @@ public class DanceTests
         Assert.True(Person(1, 0, up: true).HandsUp);
         Assert.Equal(new Vector3(0.4f, 0.25f, 2.5f), Person(1, 0.4f).Position);
     }
+
+    // ── Singers ────────────────────────────────────────────────────────────
+
+    /// <summary>Someone with a microphone in their right hand, a little under and in front of the mouth.</summary>
+    private static Body WithMic(ulong id, float x, bool lowered = false)
+    {
+        var body = Person(id, x);
+        if (lowered) return body;
+        body.Joints[(int)BodyJoint.HandRight] = body[BodyJoint.Head] + new Vector3(0.04f, -0.20f, -0.15f);
+        return body;
+    }
+
+    private static PersonRole RoleOf(DancerLineup lineup, SingerSpotter spotter, ulong id) =>
+        lineup.Slots.Any(s => s.BodyId == id) ? PersonRole.Dancer : spotter.IsSinger(id) ? PersonRole.Singer : PersonRole.None;
+
+    [Fact]
+    public void SingersAtBothSides_AreRecognised_AndArentDancers()
+    {
+        var spotter = new SingerSpotter();
+        var lineup = new DancerLineup(new[] { 1, 2 }, 1, spotter);
+        Hold(lineup, 0, 2000, WithMic(1, -1.4f), Person(2, 0), WithMic(3, 1.4f));
+        Assert.Equal((PersonRole.Singer, PersonRole.None, PersonRole.Singer), (RoleOf(lineup, spotter, 1), RoleOf(lineup, spotter, 2), RoleOf(lineup, spotter, 3)));
+        Hold(lineup, 2033, 4500, Person(1, -1.4f, up: true), Person(2, 0, up: true), WithMic(3, 1.4f, lowered: true)); // arms up in the chorus
+        Assert.Equal((PersonRole.Singer, PersonRole.Dancer, PersonRole.Singer), (RoleOf(lineup, spotter, 1), RoleOf(lineup, spotter, 2), RoleOf(lineup, spotter, 3)));
+    }
+
+    [Fact]
+    public void ASingerTheSensorLoses_IsStillASinger()
+    {
+        var spotter = new SingerSpotter();
+        Assert.False(spotter.IsSinger(1));
+        for (double t = 0; t < 3000; t += 33) spotter.Update(new[] { WithMic(1, 1) }, t);
+        for (double t = 3000; t < 12_000; t += 33) spotter.Update(Array.Empty<Body>(), t);
+        spotter.Update(new[] { Person(8, 1.2f), Person(9, -1) }, 12_000);
+        Assert.True(spotter.IsSinger(8));
+        Assert.False(spotter.IsSinger(9));
+    }
+
+    [Fact]
+    public void ADancerWhoTurnsOutToSing_LosesThePlace_AndTheOtherWayRound()
+    {
+        var spotter = new SingerSpotter();
+        var lineup = new DancerLineup(new[] { 1 }, 1, spotter);
+        Hold(lineup, 0, 1000, Person(1, 0, up: true));
+        Assert.Equal(PersonRole.Dancer, RoleOf(lineup, spotter, 1));
+        Hold(lineup, 1033, 6000, WithMic(1, 0));
+        Assert.Equal(PersonRole.Singer, RoleOf(lineup, spotter, 1));
+        Hold(lineup, 6033, 10_200, Person(1, 0, up: true));
+        Assert.Equal(PersonRole.Dancer, RoleOf(lineup, spotter, 1));
+    }
+
+    [Fact]
+    public void ARoleSetByHand_IsKept()
+    {
+        var spotter = new SingerSpotter();
+        var lineup = new DancerLineup(new[] { 1 }, 2, spotter);
+        Hold(lineup, 0, 100, Person(1, -1), Person(2, 1));
+        spotter.Set(1, true);
+        spotter.Set(2, false);
+        Hold(lineup, 133, 6000, Person(1, -1, up: true), WithMic(2, 1));
+        Assert.Equal((PersonRole.Singer, PersonRole.None), (RoleOf(lineup, spotter, 1), RoleOf(lineup, spotter, 2)));
+    }
+
+    [Fact]
+    public void NobodyIsTakenForASinger_ByDancingAnyOfTheMoves()
+    {
+        var mistaken = new List<string>();
+        foreach (var move in DanceMoves.All)
+        {
+            var spotter = new SingerSpotter();
+            for (double t = 0; t < 16_000; t += 33) // on a slow song's beat, twice as long as a move is ever repeated
+            {
+                double count = t / 700 % DanceMove.Counts;
+                spotter.Update(new[] { DemoBodySource.BodyIn(move.Hits.Last(h => h.Count <= count || h == move.Hits[0]).Pose, 1) }, t);
+            }
+            if (spotter.IsSinger(1)) mistaken.Add(move.Name);
+        }
+        Assert.Empty(mistaken);
+    }
 }

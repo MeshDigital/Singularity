@@ -120,7 +120,8 @@ Still open:
 ### Background dancers (Singularity 2.0)
 
 - [x] 1-3 dancers per singer seen by a Kinect V2, a routine made for any song, up to 1,000 extra points for the singer.
-- [ ] Tune the strictness with real dancers (so far only tested with simulated ones).
+- [x] Kinect check on the Microphone page; singers recognised by the microphone at their mouth.
+- [ ] Tune the strictness and the singer recognition with real people (so far only tested with simulated ones).
 - [x] Costumed dancers left and right over the video, behind the notes or in a panel; gold moves.
 - [x] Record your own routine for a song in front of the Kinect.
 

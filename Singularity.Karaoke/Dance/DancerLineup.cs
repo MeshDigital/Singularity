@@ -19,6 +19,8 @@ public sealed class DancerSlot(int lead, int index)
 /// there: holding both hands above the head for a moment takes a free place. With several singers the floor is divided as
 /// it looks on screen, player 1's dancers on the left; when that singer is full, the nearest singer with room. Someone
 /// the sensor loses for a moment (behind another dancer) keeps their place; after a few seconds it is free again.
+/// Singers (<see cref="SingerSpotter"/>) don't take places: one who had a place loses it, and one who raises both hands
+/// only joins after a time no singer keeps them up.
 /// </summary>
 public sealed class DancerLineup
 {
@@ -28,6 +30,9 @@ public sealed class DancerLineup
 
     /// <summary>How long both hands must be up.</summary>
     public const double JoinMs = 800;
+
+    /// <summary>The same for someone taken for a singer, who may well raise both hands in a chorus.</summary>
+    public const double SingerJoinMs = 4000;
 
     /// <summary>How long a lost dancer keeps their place, and how close to it they must reappear.</summary>
     public const double KeepMs = 4000;
@@ -39,9 +44,13 @@ public sealed class DancerLineup
     private readonly IReadOnlyList<int> _leads;
     private readonly Dictionary<ulong, double> _handsUpSince = new();
 
+    private readonly SingerSpotter _singers;
+
     /// <param name="leads">The singers by player number, in the order they are on screen.</param>
-    public DancerLineup(IReadOnlyList<int> leads, int perSinger)
+    /// <param name="singers">Who was already seen to be a singer.</param>
+    public DancerLineup(IReadOnlyList<int> leads, int perSinger, SingerSpotter? singers = null)
     {
+        _singers = singers ?? new SingerSpotter();
         _leads = leads;
         Slots = leads.SelectMany(l => Enumerable.Range(0, perSinger).Select(i => new DancerSlot(l, i))).ToList();
     }
@@ -58,26 +67,32 @@ public sealed class DancerLineup
     /// <summary>Follows everyone in view at a moment of a steady clock (not the song's, which can jump).</summary>
     public void Update(IReadOnlyList<Body> bodies, double nowMs)
     {
+        _singers.Update(bodies, nowMs, id => Slots.Any(s => s.BodyId == id));
         foreach (var slot in Slots)
+        {
+            if (slot.BodyId is { } id && _singers.IsSinger(id)) slot.BodyId = null;
             if (bodies.FirstOrDefault(b => b.Id == slot.BodyId) is { } body) Take(slot, body, nowMs);
+        }
 
         foreach (var slot in Slots.Where(s => s.IsTaken && s.LastSeenMs < nowMs))
         {
             // The sensor gives someone it lost a new number: the nearest newcomer to where they were.
-            var back = Unassigned(bodies).Select(b => (Body: b, Distance: Vector3.Distance(b.Position, slot.LastPosition)))
+            var back = Unassigned(bodies).Where(b => !_singers.IsSinger(b.Id)).Select(b => (Body: b, Distance: Vector3.Distance(b.Position, slot.LastPosition)))
                 .Where(c => c.Distance < ReturnMetres).OrderBy(c => c.Distance).Select(c => c.Body).FirstOrDefault();
             if (nowMs - slot.LastSeenMs > KeepMs) slot.BodyId = null;
             else if (back is not null) Take(slot, back, nowMs);
         }
 
         foreach (var gone in _handsUpSince.Keys.Where(id => bodies.All(b => b.Id != id || !b.HandsUp)).ToList()) _handsUpSince.Remove(gone);
-        foreach (var body in Unassigned(bodies).Where(b => b.HandsUp))
+        foreach (var body in Unassigned(bodies).Where(b => b.HandsUp && !_singers.IsSetSinger(b.Id)))
         {
             if (!_handsUpSince.TryGetValue(body.Id, out double since)) _handsUpSince[body.Id] = since = nowMs;
-            if (nowMs - since < JoinMs) continue;
+            if (nowMs - since < (_singers.IsSinger(body.Id) ? SingerJoinMs : JoinMs)) continue;
             int zone = Zone(body.Position.X);
             var free = Slots.Where(s => !s.IsTaken).OrderBy(s => Math.Abs(IndexOf(s.Lead) - zone)).ThenBy(s => s.Index).FirstOrDefault();
-            if (free is not null) Take(free, body, nowMs);
+            if (free is null) continue;
+            _singers.Release(body.Id);
+            Take(free, body, nowMs);
         }
     }
 
