@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Singularity: karaoke night from your own PC</title>
+<meta name="description" content="A free, open source karaoke game for Windows. It finds the song, makes the notes and lyrics, and puts them on the big screen, with up to three singers, phones that pick songs, and background dancers.">
+<link rel="canonical" href="https://meshdigital.github.io/Singularity/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Singularity: karaoke night from your own PC">
+<meta property="og:description" content="A free, open source karaoke game for Windows, with notes and lyrics made for you, up to three singers and background dancers.">
+<meta property="og:url" content="https://meshdigital.github.io/Singularity/">
+<meta property="og:image" content="https://meshdigital.github.io/Singularity/media/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1a0b4b">
+<link rel="icon" type="image/png" href="media/icon.png">
+<link rel="apple-touch-icon" href="media/icon.png">
+<link rel="preload" href="fonts/barlow-condensed-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header>
+  <a class="brand" href="#top"><img src="media/icon.png" width="32" height="32" alt="">Singularity</a>
+  <nav aria-label="Sections">
+    <a href="#night">The night</a><a href="#try">Try it</a><a href="#songs">Songs</a><a href="#dancers">Dancers</a><a href="#need">What you need</a>
+  </nav>
+  <a class="button small" href="#download">Download</a>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <svg class="city" viewBox="0 0 1600 760" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0b4b"/><stop offset=".55" stop-color="#7a2270"/><stop offset="1" stop-color="#ff5c7a"/></linearGradient>
+      <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#ff9a6b"/></linearGradient>
+    </defs>
+    <rect width="1600" height="760" fill="url(#sky)"/>
+    <circle cx="1130" cy="430" r="330" fill="url(#sun)"/>
+    <g id="far" fill="#8d2c68"></g><g id="near" fill="#2b0f52"></g>
+  </svg>
+  <div class="wrap opening">
+    <div class="words">
+      <h1>Karaoke night, from your own PC</h1>
+      <p class="lead">Name a song. Singularity gets it, makes the notes and lyrics, finds the music video and puts it all on the big screen.</p>
+      <div class="actions">
+        <a class="button" data-download href="https://github.com/MeshDigital/Singularity/releases">Get it on GitHub</a>
+        <a class="button ghost" href="#try">Try a line here</a>
+      </div>
+      <p class="fine">Early alpha for Windows 10 and 11. Free and open source.</p>
+    </div>
+    <figure class="tv">
+      <video data-film poster="media/dance.jpg" width="1280" height="720" muted loop playsinline preload="none" aria-label="Two singers, each with a lane of notes and lyrics over a city at night, and a cartoon dancer on either side">
+        <source src="media/dance.mp4" type="video/mp4"><source src="media/dance.webm" type="video/webm">
+      </video>
+    </figure>
+  </div>
+</section>
+
+<section class="night" id="night">
+  <div class="wrap">
+    <h2>How a night goes</h2>
+    <article class="turn">
+      <div>
+        <h3>Pick a song from the couch</h3>
+        <p>Between songs the projector shows the covers, with a preview and the music video. Arrow keys move, Enter sings. The laptop keeps the search, the filters and the queue.</p>
+        <p>Nobody can choose? <b>Party mode</b> sings about 90 seconds of one random song after another. The <b>jukebox</b> plays songs with their lyrics while people get a drink.</p>
+      </div>
+      <figure><video data-film poster="media/browse.jpg" width="1280" height="720" muted loop playsinline preload="none" aria-label="The projector between songs: a large cover, the row of covers moving along, and who sings next"><source src="media/browse.mp4" type="video/mp4"><source src="media/browse.webm" type="video/webm"></video></figure>
+    </article>
+
+    <article class="stage">
+      <h3>Sing what you see</h3>
+      <div class="labelled">
+        <img src="media/sing.jpg" width="1280" height="720" loading="lazy" alt="The singing screen: notes in a lane, the singer as a blue dot, the lyrics below, the score at the top right">
+        <span style="--x:10%;--y:18%">Sung notes fill with your colour</span>
+        <span style="--x:44.5%;--y:54%">The dot is your voice, high or low</span>
+        <span style="--x:60%;--y:28%">Gold notes score double</span>
+        <span style="--x:12%;--y:85%">The words colour in as you go</span>
+        <span style="--x:59%;--y:91%">A map of the song: where you sing, where you rest</span>
+      </div>
+      <p>Scores go up to 10,000. Singing an octave higher or lower is fine. Turn the original vocals off, down to a quiet guide, or full with one key. If a song has a video, it plays in time behind you.</p>
+    </article>
+
+    <article class="turn flip">
+      <div>
+        <h3>Bring two rivals</h3>
+        <p>Up to three singers at once, each with a microphone, a colour and a score. A two-mic karaoke adapter works too. In duets everyone gets their own part.</p>
+      </div>
+      <figure><video data-film poster="media/duel.jpg" width="1280" height="720" muted loop playsinline preload="none" aria-label="Two singers on the same song, blue on top and red below"><source src="media/duel.mp4" type="video/mp4"><source src="media/duel.webm" type="video/webm"></video></figure>
+    </article>
+
+    <article class="turn">
+      <div>
+        <h3>Settle it</h3>
+        <p>The results say who won and why: notes, gold notes, the bonus per line, how often you were on time, and what your dancers added. High scores are kept per song, difficulty and singer.</p>
+      </div>
+      <figure><img src="media/results.jpg" width="1400" height="900" loading="lazy" alt="Results for three singers: Sam wins with 8,730 points"></figure>
+    </article>
+  </div>
+</section>
+
+<section class="try" id="try">
+  <div class="wrap">
+    <div class="split">
+      <div><h2>Try a line</h2>
+      <p class="lead">Keep the dot on the notes. Use your mouse, your finger, the up and down keys, or sing into your microphone.</p></div>
+      <div class="modes">
+        <fieldset id="level"><legend>Difficulty</legend>
+          <label><input type="radio" name="level" value="1.75"><span>Easy</span></label><label><input type="radio" name="level" value="1" checked><span>Medium</span></label><label><input type="radio" name="level" value="0.667"><span>Hard</span></label>
+        </fieldset>
+        <p class="fine" id="levelNote" aria-live="polite"></p>
+      </div>
+    </div>
+    <div class="game">
+      <canvas id="lane" tabindex="0" role="application" aria-label="Practice lane. Up and down arrows move your note."></canvas>
+      <p class="line" id="line" aria-hidden="true"></p>
+      <div class="over" id="over"><p class="score" id="result" aria-live="polite" hidden></p>
+        <div class="actions"><button class="button" id="play">Play it</button><button class="button ghost" id="sing">Sing it</button></div>
+        <p class="fine" id="note">The microphone is only listened to on this page. Nothing is recorded or sent.</p></div>
+    </div>
+    <p class="fine">A small copy made for this page. The app also rewards starting notes on time, and counts a note sung the way the original singer did.</p>
+  </div>
+</section>
+
+<section class="songs" id="songs">
+  <div class="wrap">
+    <h2>From a name to a song you can sing</h2>
+    <p class="lead">Paste a Spotify or YouTube link, type a list, or use an audio file you have. About a minute of work on a good graphics card, once the song is there.</p>
+    <ol class="path">
+      <li><h3>Find the sound</h3><p>From your own file, the YouTube link, or a search on the Soulseek network with your own account.</p></li>
+      <li><h3>Take out the singer</h3><p>AI on your PC splits the voice from the music, so you can sing without the original.</p></li>
+      <li><h3>Get the notes</h3><p>If people made a good chart on USDB, that one is fitted to your recording.</p><p>If not, AI times the words and follows the singer’s melody.</p></li>
+      <li><h3>Add the video</h3><p>The music video is found and lined up by its sound. One that doesn’t match plays dimmed.</p></li>
+      <li><h3>Grade it</h3><p>Every song gets A+, A, B or “needs checking”, so you know before the party does.</p></li>
+    </ol>
+    <div class="turn">
+      <figure><img src="media/add-songs.jpg" width="1040" height="720" loading="lazy" alt="Add songs: six songs, each at another step, from Searching Soulseek to Ready"></figure>
+      <div>
+        <h3>Your songs stay yours</h3>
+        <p>Everything is saved as ordinary UltraStar folders, which UltraStar Deluxe, Vocaluxe and Performous open too. Folders you already have work as they are, and are only read.</p>
+        <p>A line sounds wrong? Open the <b>chart editor</b>, see the original singer’s pitch over the notes, and fit the line to it.</p>
+        <p class="care"><b>Singularity comes without songs.</b> Use music you have the right to use. What you may download, copy or perform depends on where you live, and Soulseek is a file sharing network, so check what you fetch.</p>
+      </div>
+    </div>
+    <div class="figures">
+      <p><b>70%</b> of AI notes start within a tenth of a second of the human chart</p>
+      <p><b>85%</b> of AI pitches are within a semitone</p>
+      <p class="fine">Measured on 50 songs that people had charted by hand. Charts made by people are still better, so they go first.</p>
+    </div>
+  </div>
+</section>
+
+<section class="phones">
+  <div class="wrap">
+    <figure class="phone"><img src="media/phone.jpg" width="780" height="1688" loading="lazy" alt="A guest’s phone: their name, who is up next, and songs with a Sing this button"></figure>
+    <div>
+      <h2>Guests queue from their phones</h2>
+      <p class="lead">They scan the code on the projector, type a name and tap <b>Sing this</b>. There is no app to install.</p>
+      <ul>
+        <li><b>Fair turns.</b> The projector shows the next three singers, and each guest can have three songs waiting.</li>
+        <li><b>Requests.</b> If a song isn’t there, a guest asks for it. Singularity makes it between songs, and the phone says when it is ready.</li>
+        <li><b>Your Wi-Fi only.</b> It is off until you turn it on, needs the code on the screen, and the code changes each time Singularity starts.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="dancers" id="dancers">
+  <div class="wrap">
+    <div class="split">
+      <h2>Friends without a mic can dance for you</h2>
+      <p class="lead">Put a Kinect V2 (the Xbox One camera) by the screen. Up to three friends per singer copy the dancers and earn that singer up to 1,000 extra points.</p>
+    </div>
+    <figure><video data-film poster="media/neon.jpg" width="1280" height="720" muted loop playsinline preload="none" aria-label="Two large neon dancers behind the notes, with the next poses at the bottom right"><source src="media/neon.mp4" type="video/mp4"><source src="media/neon.webm" type="video/webm"></video></figure>
+    <div class="three">
+      <div><h3>A routine for every song</h3><p>Moves follow the song’s own beat and are the same each time, so you can learn them. Choruses repeat. Words like “heart” and “fly” are acted out.</p></div>
+      <div><h3>Your look</h3><p>Five crews, in costume, neon or shadow. At the sides, large behind the notes, or in a panel. Or record your own dance for a song.</p></div>
+      <div><h3>It knows who sings</h3><p>Someone holding a mic to their mouth is taken for a singer, not a dancer. Only the positions of joints are read, never the camera’s picture.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="need" id="need">
+  <div class="wrap">
+    <h2>What you need</h2>
+    <p class="lead">A Windows PC and a microphone are enough to sing songs you already have. The rest adds something, and the first start offers to install most of it.</p>
+    <dl>
+      <div><dt>64-bit Windows 10 or 11</dt><dd>To run it. No administrator rights needed.</dd></div>
+      <div><dt>One to three microphones</dt><dd>To be scored. USB mics and two-mic karaoke adapters both work.</dd></div>
+      <div><dt>NVIDIA card with 8 GB</dt><dd>Recommended for making songs and removing vocals. The AI part is a download of about 8 GB with a card, 5 GB without.</dd></div>
+      <div><dt>Projector or TV</dt><dd>For the big screen, while the laptop keeps the controls.</dd></div>
+      <div><dt>Soulseek, Spotify, USDB accounts</dt><dd>For searching songs, Spotify links and charts made by people. Each is optional.</dd></div>
+      <div><dt>Kinect V2 with its PC adapter</dt><dd>Only for background dancers. Needs a USB 3 port.</dd></div>
+    </dl>
+    <div class="honest">
+      <h3>It is an early alpha</h3>
+      <p>The automatic tests pass, but these parts of 2.0 have not been tried for real yet:</p>
+      <ul>
+        <li>microphones and a projector with the new look</li><li>dancers in front of a Kinect</li><li>guests’ phones over Wi-Fi</li>
+        <li>a download with the rebuilt download code</li><li>a watched Spotify playlist</li><li>AI on an NVIDIA card set up by the new setup screen</li>
+      </ul>
+      <p>If something breaks, <a href="https://github.com/MeshDigital/Singularity/issues">tell us on GitHub</a>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="get" id="download">
+  <div class="wrap">
+    <h2>Your turn to sing</h2>
+    <p><a class="button" data-download href="https://github.com/MeshDigital/Singularity/releases">Get it on GitHub</a></p>
+    <p class="fine" id="version">The newest version is at the top of the releases page.</p>
+    <p>The installer isn’t signed yet, so Windows may warn you. Choose <b>More info</b>, then <b>Run anyway</b>.</p>
+    <p class="links"><a href="https://github.com/MeshDigital/Singularity/blob/master/DOCS/USER_GUIDE.md">User guide</a><a href="https://github.com/MeshDigital/Singularity/releases">All versions</a><a href="https://github.com/MeshDigital/Singularity">Source code</a><a href="https://github.com/MeshDigital/Singularity/blob/master/DOCS/ROADMAP.md">Roadmap</a></p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Singularity is free software under the <a href="https://github.com/MeshDigital/Singularity/blob/master/LICENSE">GPL-3.0</a>, built on <a href="https://github.com/MeshDigital/ORBIT">ORBIT</a> and the <a href="https://usdx.eu">UltraStar</a> song format. The AI lyric model it downloads is for non-commercial use only.</p>
+    <p>The films and pictures are the real app with made-up songs, singers and scores. Singularity isn’t connected to Spotify, YouTube, Soulseek, USDB or Microsoft.</p>
+  </div>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
