@@ -74,15 +74,23 @@ public class LibraryService : ILibraryService
             return cached;
         }
 
+        // On a pool thread: the query and the file checks below block, and view models start this
+        // from the UI thread.
+        return await Task.Run(LoadAllLibraryEntriesFromDatabaseAsync).ConfigureAwait(false);
+    }
+
+    private async Task<List<LibraryEntry>> LoadAllLibraryEntriesFromDatabaseAsync()
+    {
         _logger.LogDebug("Global Cache MISS (Library Index), loading from DB");
         var entities = await _databaseService.GetAllLibraryEntriesAsync().ConfigureAwait(false);
         var entries = entities.Select(EntityToLibraryEntry).ToList();
 
+        var missingLogs = new List<PlaylistActivityLogEntity>();
         foreach (var staleEntry in entries.Where(e =>
                      !string.IsNullOrWhiteSpace(e.FilePath) &&
                      !System.IO.File.Exists(e.FilePath)))
         {
-            await LogIngestionLifecycleAsync(
+            missingLogs.Add(IngestionActivityLogFactory.Create(
                 Guid.Empty,
                 "ingestion_missing_detected",
                 new
@@ -91,13 +99,23 @@ public class LibraryService : ILibraryService
                     filePath = staleEntry.FilePath,
                     detectedAtUtc = DateTime.UtcNow,
                     source = "LibraryService.LoadAllLibraryEntriesAsync"
-                });
+                }));
 
             _eventBus.Publish(new FileMissingDetectedEvent(
                 staleEntry.UniqueHash,
                 staleEntry.FilePath,
                 DateTime.UtcNow,
                 "LibraryService.LoadAllLibraryEntriesAsync"));
+        }
+
+        try
+        {
+            // One transaction: with the music drive unplugged this is an entry for every song.
+            await _databaseService.LogActivitiesAsync(missingLogs).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to log {Count} missing library files", missingLogs.Count);
         }
         
         _cache.CacheGlobalLibrary(entries);

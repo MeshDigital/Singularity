@@ -462,11 +462,16 @@ public class ProjectListViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    // Raised by every rebuild of the filtered list, so an older one still adding cards in the
+    // background stops instead of adding them twice.
+    private int _filterRebuild;
+
     private void RefreshFilteredProjects()
     {
         // Safety: Ensure filtering runs on UI thread to update ObservableCollection
         Dispatcher.UIThread.Post(async () =>
         {
+            var rebuild = ++_filterRebuild;
             var filtered = string.IsNullOrWhiteSpace(SearchText) 
                 ? AllProjects.ToList()
                 : AllProjects.Where(p => 
@@ -496,11 +501,12 @@ public class ProjectListViewModel : INotifyPropertyChanged, IDisposable
             }
             SyncSelectedProjectCard();
 
-            for (int i = initialChunk; i < filtered.Count; i += chunkSize)
+            for (int i = initialChunk; i < filtered.Count && rebuild == _filterRebuild; i += chunkSize)
             {
                 var batch = filtered.Skip(i).Take(chunkSize).ToList();
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
+                    if (rebuild != _filterRebuild) return;
                     foreach (var p in batch)
                     {
                         FilteredProjectCards.Add(new LibraryPlaylistCardViewModel(p, _artworkCacheService, _mosaicService));

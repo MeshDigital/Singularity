@@ -2745,6 +2745,14 @@ public class SchemaMigratorService
                 await command.ExecuteNonQueryAsync();
             }
 
+            // 38. Index LibraryEntries.AddedAt: the library's default order is newest first, and
+            // without this every page of it read and sorted the whole library.
+            if (TableExists("LibraryEntries"))
+            {
+                command.CommandText = @"CREATE INDEX IF NOT EXISTS ""IX_LibraryEntries_AddedAt"" ON ""LibraryEntries"" (""AddedAt"" DESC);";
+                await command.ExecuteNonQueryAsync();
+            }
+
             _logger.LogInformation("Schema patching completed.");
         }
         catch (Exception ex)
