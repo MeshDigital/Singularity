@@ -19,6 +19,7 @@ using Singularity.Models;
 using Singularity.Services.InputParsers;
 using Singularity.Services.AutoDownload;
 using Singularity.Utils;
+using Singularity.Services.Downloads;
 using Singularity.Services.Models;
 using Singularity.Data.Essentia;
 using Microsoft.EntityFrameworkCore;
@@ -63,22 +64,20 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
 
     // Phase 2: Parallel Pre-Search Cache
     private readonly ConcurrentDictionary<string, Task<DownloadDiscoveryService.DiscoveryResult>> _preSearchTasks = new();
-    private readonly ConcurrentDictionary<string, long> _lastBytesByUsername = new(StringComparer.OrdinalIgnoreCase);
 
-    // Opt-P1: O(1) progress lookup — keyed by Soulseek username, updated on transfer start/end.
-    // Eliminates the O(N) _downloads.FirstOrDefault scan inside OnDownloadProgressChanged
-    // which was holding _collectionLock on every incoming data packet.
-    private readonly ConcurrentDictionary<string, DownloadContext> _activeByUsername = new(StringComparer.OrdinalIgnoreCase);
+    // Running transfers by (peer, remote file), so progress never has to scan the queue and two songs from the
+    // same peer never share their byte counts.
+    private readonly ActiveTransferRegistry _activeTransfers = new();
 
-    // Epic 4.1: Per-peer connection gate — limits simultaneous TCP connections to any one
-    // Soulseek peer to exactly 1.  Without this, 3 concurrent downloads from the same user
-    // can trigger a remote-queue rejection chain and eventually a soft-ban.
+    // Files requested from one peer at a time. Was 1: a second song from a peer whose queue we were in waited here,
+    // holding an active place, until the first one finished. Many more would get us refused or banned.
     // Semaphores are created lazily and are never removed (peers are finite in number).
+    internal const int MostRequestsPerPeer = 3;
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _perPeerGates =
         new(StringComparer.OrdinalIgnoreCase);
 
     private SemaphoreSlim GetOrCreatePeerGate(string username) =>
-        _perPeerGates.GetOrAdd(username, _ => new SemaphoreSlim(1, 1));
+        _perPeerGates.GetOrAdd(username, _ => new SemaphoreSlim(MostRequestsPerPeer, MostRequestsPerPeer));
 
     // Opt-P3: Thread-safe RNG for retry jitter (avoids Random allocation per call)
     private static readonly Random _jitterRandom = new();
@@ -97,6 +96,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
     // Phase 2.5: Concurrency control with SemaphoreSlim throttling
     private CancellationTokenSource _globalCts = new();
     private readonly SemaphoreSlim _downloadSemaphore; // Initialized in optimization
+    private readonly ActivePlacePool _places; // the semaphore's places, given back while waiting at a peer
     private readonly SemaphoreSlim _searchSemaphore;
     private const int DEFAULT_DOWNLOAD_LANES = 3;
     private const int DEFAULT_SEARCH_LANES = 5;
@@ -168,9 +168,21 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
     public string? DownloadDirectory => _config.DownloadDirectory;
 
     /// <summary>Whether a transfer is currently in flight against this peer — used to gate features that should only react to peers we're actively downloading from (e.g. auto-solving their "reply to unlock" gate-bot challenges).</summary>
-    public bool HasActiveTransferWithPeer(string username) => _activeByUsername.ContainsKey(username);
+    public bool HasActiveTransferWithPeer(string username) => _activeTransfers.HasAnyForUser(username);
 
-    public int ActiveWorkerSlots => _maxActiveDownloads - _downloadSemaphore.CurrentCount;
+    public int ActiveWorkerSlots => _maxActiveDownloads - _downloadSemaphore.CurrentCount + _places.Extra;
+
+    /// <summary>Tracks waiting in a peer's queue without holding an active place.</summary>
+    public int WaitingForPeerCount
+    {
+        get { lock (_collectionLock) return _downloads.Count(d => d.IsWaitingForPeer); }
+    }
+
+    /// <summary>A queued track gives its active place back after this long without the peer starting.</summary>
+    internal TimeSpan GivePlaceBackAfter { get; set; } = TimeSpan.FromSeconds(20);
+
+    /// <summary>The pause before asking the same peer again after a failed transfer; tests set it to zero.</summary>
+    internal TimeSpan SamePeerRetryDelay { get; set; } = TimeSpan.FromSeconds(2);
     public int TotalWorkerSlots => _maxActiveDownloads;
     public bool SoulseekConnected => _soulseek.IsLoggedIn;
 
@@ -256,6 +268,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         
         _maxActiveDownloads = initialLimit; 
         _downloadSemaphore = new SemaphoreSlim(initialLimit, 50); // Hard cap at 50 to prevent DOS
+        _places = new ActivePlacePool(_downloadSemaphore);
         _searchSemaphore = new SemaphoreSlim(initialSearchLanes, _config.MaxAdaptiveSearchLanes);
         _currentSearchLanes = initialSearchLanes;
         
@@ -1769,34 +1782,35 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         // Delete the final file + its .part sibling (handles the case where ResolvedFilePath is set)
         DeleteLocalFiles(ctx.Model.ResolvedFilePath);
 
-        // Also delete the .part file at the download staging path, which is where the
-        // download loop writes bytes BEFORE the atomic rename to the final path.
-        // This path may be set even when ResolvedFilePath is still null (mid-download cancellation).
-        try
-        {
-            var stagingPartPath = _pathProvider.GetTrackPath(
-                ctx.Model.Artist,
-                ctx.Model.Album ?? "Unknown",
-                ctx.Model.Title,
-                ctx.Model.Format ?? "mp3") + ".part";
-
-            if (File.Exists(stagingPartPath))
-            {
-                File.Delete(stagingPartPath);
-                _logger.LogInformation("Deleted staging .part file on cancel: {Path}", stagingPartPath);
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to delete staging .part file for cancelled track {Title}", ctx.Model.Title);
-        }
+        // The transfer may still be letting go of its .part, so that one is deleted once it has.
+        _ = DeletePartFilesAsync(ctx);
     }
 
+
+    /// <summary>Deletes the track's real .part file, after the transfer writing it (if any) has ended.</summary>
+    private async Task DeletePartFilesAsync(DownloadContext ctx)
+    {
+        foreach (var path in PartFileGuard.CandidatePartPaths(ctx.PartFilePath, ctx.Model.ResolvedFilePath))
+        {
+            try
+            {
+                using var turn = await PartFileGuard.OpenAsync(path, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(30));
+                // Started again in the meantime: the file belongs to the new run.
+                if (ctx.IsActive || !File.Exists(path)) continue;
+                File.Delete(path);
+                _logger.LogInformation("Deleted partial file: {Path}", path);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to delete the partial file for {Title}: {Path}", ctx.Model.Title, path);
+            }
+        }
+    }
 
     /// <summary>
     /// Phase 3B: Health Monitor Intervention
     /// Cancels a stalled download, blacklists the peer, and re-queues it for discovery.
-    /// Non-destructive: Does NOT delete the .part file (optimistic resume if new peer has same file).
+    /// Keeps the .part file; it is only continued if the same peer's same file is picked again (PartFileGuard).
     /// </summary>
     public async Task AutoRetryStalledDownloadAsync(string globalId)
     {
@@ -1808,7 +1822,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         var stalledUser = ctx.CurrentUsername;
         if (!string.IsNullOrEmpty(stalledUser))
         {
-            ctx.BlacklistedUsers.Add(stalledUser);
+            lock (ctx.BlacklistedUsers) ctx.BlacklistedUsers.Add(stalledUser);
             _logger.LogWarning("⚠️ Health Monitor: Blacklisting peer {User} for {Track}", stalledUser, ctx.Model.Title);
             
             // Record failure/stall status to deprioritize bad peers in future searches
@@ -1822,14 +1836,8 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         }
 
         // 1. Cancel active transfer (stops Soulseek)
+        ctx.RequeueRequested = true;
         ctx.CancellationTokenSource?.Cancel();
-        
-        // 2. IMPORTANT: Don't delete files! We want to try to resume from another peer if possible.
-        // Wait, Soulseek resume requires same file hash. DiscoveryService might find a different file hash.
-        // If different file hash, Resume logic (based on file size match?) might be risky.
-        // DownloadFileAsync logic checks .part file size.
-        // If new file is different size, it might think it's truncated or ghost.
-        // Safe bet: For now, we trust the resume logic to handle mismatches (it checks sizes).
 
         // 3. Reset state to Pending so ProcessQueueLoop picks it up
         await UpdateStateAsync(ctx, PlaylistTrackState.Pending, "Auto-retrying after stall");
@@ -2039,6 +2047,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         var now = DateTime.UtcNow;
         foreach (var ctx in affected)
         {
+            ctx.RequeueRequested = true;
             ctx.CancellationTokenSource?.Cancel();
             ctx.CancellationTokenSource = new CancellationTokenSource();
             ctx.RetryCount = 0;
@@ -2056,11 +2065,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
 
             try
             {
-                var partPath = _pathProvider.GetTrackPath(ctx.Model.Artist, ctx.Model.Album, ctx.Model.Title, ctx.Model.Format ?? "mp3") + ".part";
-                if (File.Exists(partPath))
-                {
-                    File.Delete(partPath);
-                }
+                ctx.DiscardPartFile = true; // by the next run, once this one has let go of it
                 if (!string.IsNullOrEmpty(ctx.Model.ResolvedFilePath) && File.Exists(ctx.Model.ResolvedFilePath))
                 {
                     File.Delete(ctx.Model.ResolvedFilePath);
@@ -2130,15 +2135,10 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         ctx.ErrorMessage = null;
         ctx.SearchAttempts.Clear();
 
+        ctx.RequeueRequested = true;
         ctx.CancellationTokenSource?.Cancel();
         ctx.CancellationTokenSource?.Dispose();
         ctx.CancellationTokenSource = new CancellationTokenSource();
-
-        if (!string.IsNullOrWhiteSpace(ctx.CurrentUsername))
-        {
-            _activeByUsername.TryRemove(ctx.CurrentUsername, out _);
-            _lastBytesByUsername.TryRemove(ctx.CurrentUsername, out _);
-        }
 
         var resolvedFormat = !string.IsNullOrWhiteSpace(format)
             ? format.Trim().TrimStart('.').ToLowerInvariant()
@@ -2292,57 +2292,40 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         
         await InitAsync();
 
-        // Phase 13: Non-blocking Journal Recovery
-        // We run this in background to avoid blocking the UI/Splash Screen
-        // while it reconciles potentially thousands of checks.
-        // Run recovery in background
-        _ = Task.Run(async () => 
+        // In the background, so the window doesn't wait for it. The queue does: recovery used to run beside it,
+        // took a download that had just started for a leftover of a crash, cut its file and queued the track again.
+        var recovery = Task.Run(RecoverInterruptedDownloadsAsync, ct);
+        _ = Task.Run(async () =>
         {
-            try 
+            try
             {
-                await HydrateFromCrashAsync();
+                await recovery;
 
-                // Phase 2.5: Zombie Cleanup - Delete orphaned .part files older than 24 hours
-                // Moved from InitAsync to prevent blocking Engine startup over slow directories
+                // Delete orphaned .part files older than 24 hours. Not waited for by the queue: the folder can be slow.
                 var activePartPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 lock (_collectionLock)
                 {
-                    foreach (var ctx in _downloads.Where(t => t.State == PlaylistTrackState.Pending || t.State == PlaylistTrackState.Downloading))
-                    {
-                        var partPath = _pathProvider.GetTrackPath(ctx.Model.Artist, ctx.Model.Album ?? "Unknown", ctx.Model.Title, "mp3") + ".part";
-                        activePartPaths.Add(partPath);
-                    }
+                    foreach (var ctx in _downloads.Where(t => t.State is not (PlaylistTrackState.Completed or PlaylistTrackState.Cancelled)))
+                        activePartPaths.UnionWith(PartFileGuard.CandidatePartPaths(ctx.PartFilePath, ctx.Model.ResolvedFilePath));
                 }
                 await _pathProvider.CleanupOrphanedPartFilesAsync(activePartPaths);
-
-                // Startup Orphan Sweep: catch tracks the crash journal didn't handle
-                // (e.g., tracks stuck in Searching/Downloading without journal entries)
-                List<DownloadContext> orphans;
-                lock (_collectionLock)
-                {
-                    orphans = _downloads.Where(d =>
-                        d.State == PlaylistTrackState.Searching ||
-                        d.State == PlaylistTrackState.Downloading ||
-                        d.State == PlaylistTrackState.Stalled).ToList();
-                }
-
-                if (orphans.Any())
-                {
-                    _logger.LogWarning("🧹 Orphan Sweep: Found {Count} tracks stuck in active states from previous session.", orphans.Count);
-                    foreach (var orphan in orphans)
-                    {
-                        await UpdateStateAsync(orphan, PlaylistTrackState.Failed,
-                            DownloadFailureReason.Interrupted);
-                    }
-                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                // The app is closing before recovery ran.
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to recover journaled downloads or cleanup orphaned files");
+                _logger.LogError(ex, "Failed to clean up orphaned part files");
             }
         }, ct);
 
-        _processingTask = Task.Run(() => ProcessQueueLoop(_globalCts.Token), _globalCts.Token);
+        var engineToken = _globalCts.Token;
+        _processingTask = Task.Run(async () =>
+        {
+            await recovery;
+            await ProcessQueueLoop(engineToken);
+        }, engineToken);
         if (_laneAutotuneTask == null || _laneAutotuneTask.IsCompleted)
         {
             _laneAutotuneTask = Task.Run(() => LaneAutotuneLoop(_globalCts.Token), _globalCts.Token);
@@ -2350,6 +2333,34 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         OnPropertyChanged(nameof(IsRunning));
 
         await Task.CompletedTask;
+    }
+
+    /// <summary>Puts right what a crash left behind. Tracks a worker has in hand are not touched.</summary>
+    internal async Task RecoverInterruptedDownloadsAsync()
+    {
+        try
+        {
+            await HydrateFromCrashAsync();
+
+            // Tracks the crash journal didn't handle (stuck in an active state without a journal entry)
+            List<DownloadContext> orphans;
+            lock (_collectionLock)
+            {
+                orphans = _downloads.Where(d => !d.IsInProgress && d.State is
+                    PlaylistTrackState.Searching or PlaylistTrackState.Downloading or PlaylistTrackState.Stalled).ToList();
+            }
+
+            if (orphans.Count > 0)
+            {
+                _logger.LogWarning("🧹 Orphan Sweep: Found {Count} tracks stuck in active states from previous session.", orphans.Count);
+                foreach (var orphan in orphans)
+                    await UpdateStateAsync(orphan, PlaylistTrackState.Failed, DownloadFailureReason.Interrupted);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to recover journaled downloads");
+        }
     }
 
     private async Task LaneAutotuneLoop(CancellationToken token)
@@ -2543,6 +2554,10 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                     }
                     continue;
                 }
+
+                // A download of right now, not a leftover: its file is being written.
+                if (ctx.IsInProgress)
+                    continue;
 
                 // 3. TRUNCATION GUARD (The "Industrial" Fix)
                 if (File.Exists(state.PartFilePath))
@@ -2758,7 +2773,8 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                         {
                             activeByPriority[ctx.Model.Priority] = activeByPriority.GetValueOrDefault(ctx.Model.Priority) + 1;
                         }
-                        else if (ctx.State == PlaylistTrackState.Pending &&
+                        // Not while an earlier run of the track is still ending: two runs wrote to one file.
+                        else if (ctx.State == PlaylistTrackState.Pending && !ctx.IsInProgress &&
                             (!ctx.NextRetryTime.HasValue || ctx.NextRetryTime.Value <= DateTime.UtcNow) &&
                             (!ctx.RetryAfterSlot.HasValue || ctx.RetryAfterSlot.Value <= _schedulerSlot))
                         {
@@ -2814,7 +2830,6 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 _logger.LogDebug("Spinning up search/download for {Title} (Priority: {Prio}, VIP: {Vip})", 
                     nextContext.Model.Title, nextContext.Model.Priority, nextContext.IsVip);
 
-                bool tookSemaphoreSlot = false;
                 // STRICT CONCURRENCY: every track lifecycle (search -> match -> download) consumes exactly one worker slot.
                 // No VIP bypass here; slider value is authoritative for "no more, no less" active tracks.
                 if (!_downloadSemaphore.Wait(0))
@@ -2822,7 +2837,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                     await Task.Delay(200, token);
                     continue;
                 }
-                tookSemaphoreSlot = true;
+                var place = _places.AlreadyTaken();
 
                 OnPropertyChanged(nameof(ActiveWorkerSlots));
 
@@ -2838,7 +2853,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                     // Check if our pre-selected 'nextContext' is still valid and optimal
                     // Or simply re-run selection to be safe
                     var eligibleTracks = _downloads.Where(t =>
-                        t.State == PlaylistTrackState.Pending &&
+                        t.State == PlaylistTrackState.Pending && !t.IsInProgress &&
                         (!t.NextRetryTime.HasValue || t.NextRetryTime.Value <= DateTime.UtcNow) &&
                         (!t.RetryAfterSlot.HasValue || t.RetryAfterSlot.Value <= _schedulerSlot))
                         .ToList();
@@ -2850,7 +2865,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 {
                     // False alarm or lane filled up while waiting
                     _logger.LogDebug("Race Condition: Slot acquired but no eligible track found after wait. Releasing.");
-                    if (tookSemaphoreSlot) _downloadSemaphore.Release();
+                    place.GiveBack();
                     await Task.Delay(100, token); // Backoff
                     continue;
                 }
@@ -2866,7 +2881,8 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 Interlocked.Increment(ref _schedulerSlot);
 
                 // Fire-and-forget pattern with guaranteed semaphore release
-                bool finalTookSlot = tookSemaphoreSlot; // Capture for lambda
+                nextContext.Place = place;
+                nextContext.EnterRun();
                 _ = Task.Run(async () =>
                 {
                     try
@@ -2875,16 +2891,15 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                     }
                     finally
                     {
-                        // ALWAYS release the semaphore, but ONLY if we actually took a slot (not VIP)
-                        if (finalTookSlot)
-                        {
-                            _downloadSemaphore.Release();
-                            _logger.LogDebug("Released semaphore slot. Available slots: {Available}/{Total}", 
+                        nextContext.LeaveRun();
+                        // Exactly once: a track waiting at a peer may have given it back already.
+                        if (place.GiveBack())
+                            _logger.LogDebug("Released semaphore slot. Available slots: {Available}/{Total}",
                                 _downloadSemaphore.CurrentCount, _maxActiveDownloads);
-                        }
                         OnPropertyChanged(nameof(ActiveWorkerSlots));
+                        OnPropertyChanged(nameof(WaitingForPeerCount));
                     }
-                }, token);
+                }, CancellationToken.None);
             }
             catch (OperationCanceledException)
             {
@@ -2935,6 +2950,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
 
     private async Task ProcessTrackAsync(DownloadContext ctx, CancellationToken ct)
     {
+        ctx.RequeueRequested = false;
         ctx.CancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var trackCt = ctx.CancellationTokenSource.Token;
 
@@ -3208,6 +3224,13 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 // Enhanced cancellation diagnostics
                 var cancellationReason = "Unknown";
                 
+                // Started over (retry, another source): the new state stands, and the queue picks the track up again.
+                if (ctx.RequeueRequested || ctx.State == PlaylistTrackState.Pending)
+                {
+                    _logger.LogInformation("Transfer of {Title} ended; the track was queued again.", ctx.Model.Title);
+                    return;
+                }
+
                 // Fix #3: Preemption-aware cancellation handling
                 if (ctx.Model.Priority >= 10 && ctx.State == PlaylistTrackState.Downloading)
                 {
@@ -3354,6 +3377,18 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
 
                 var transferDisposition = ClassifyTransferFailure(ex);
 
+                // A file-read error on a resumed transfer is usually our stale offset (the peer's file changed or is
+                // shorter than our .part), not the peer's fault: start over from 0 and don't avoid the peer.
+                var resetPartForRetry = transferDisposition.ResetPartAndRetry && ctx.IsResuming;
+                if (resetPartForRetry)
+                {
+                    _logger.LogWarning("File-read error on the resumed transfer of {Title}; starting it over. detail={Detail}",
+                        ctx.Model.Title, ex.Message);
+                    ctx.DiscardPartFile = true;
+                    ctx.IsResuming = false;
+                    ctx.BytesReceived = 0;
+                }
+
                 if (transferDisposition.AllowHedgeFailover)
                 {
                     _logger.LogWarning(
@@ -3378,7 +3413,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 }
 
                 // FIX: Blacklist the failing peer so we don't pick them again instantly
-                if (!string.IsNullOrEmpty(ctx.CurrentUsername))
+                if (!resetPartForRetry && !string.IsNullOrEmpty(ctx.CurrentUsername))
                 {
                     lock (ctx.BlacklistedUsers) // HashSet isn't thread-safe
                     {
@@ -3433,7 +3468,9 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         /// Fixed retry delay.  Null means use exponential seconds backoff (1s → 2s → 4s → 8s …).
         /// </summary>
         TimeSpan? Delay,
-        string OperatorMessage);
+        string OperatorMessage,
+        /// <summary>The partial file doesn't fit the peer's file: discard it before trying again.</summary>
+        bool ResetPartAndRetry = false);
 
     internal static async Task<DownloadDiscoveryService.DiscoveryResult> ResolveDiscoveryWithStrictGateAsync(
         bool strictModeEnabled,
@@ -3467,17 +3504,40 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
 
     internal static TransferFailureDisposition ClassifyTransferFailure(Exception ex)
     {
+        // Some async paths wrap the real failure.
+        ex = ex.GetBaseException();
         var message = ex.Message ?? string.Empty;
 
         if (message.Contains("banned", StringComparison.OrdinalIgnoreCase) ||
             message.Contains("not authorized", StringComparison.OrdinalIgnoreCase) ||
             message.Contains("access denied", StringComparison.OrdinalIgnoreCase))
         {
+            // Only this peer refuses us, so another one can still have the file.
             return new TransferFailureDisposition(
                 DownloadFailureReason.RemoteAccessDenied,
-                AllowHedgeFailover: false,
+                AllowHedgeFailover: true,
                 Delay: null,
                 OperatorMessage: "peer denied transfer access");
+        }
+
+        if (message.Contains("read error", StringComparison.OrdinalIgnoreCase) ||
+            message.Contains("file read", StringComparison.OrdinalIgnoreCase))
+        {
+            return new TransferFailureDisposition(
+                DownloadFailureReason.TransferFailed,
+                AllowHedgeFailover: false,
+                Delay: null,
+                OperatorMessage: "file read error",
+                ResetPartAndRetry: true);
+        }
+
+        if (message.Contains("not shared", StringComparison.OrdinalIgnoreCase))
+        {
+            return new TransferFailureDisposition(
+                DownloadFailureReason.PeerRejected,
+                AllowHedgeFailover: true,
+                Delay: null,
+                OperatorMessage: "peer no longer shares this file");
         }
 
         if (ex.GetType().Name.Contains("TransferRejectedException", StringComparison.OrdinalIgnoreCase) ||
@@ -3578,14 +3638,13 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         // Phase 3B: Track current peer for Health Monitor blacklisting
         ctx.CurrentUsername = bestMatch.Username;
 
-        // Opt-P1: Register in O(1) active-username index so OnDownloadProgressChanged
-        // doesn't have to scan all downloads on every progress packet.
-        if (!string.IsNullOrEmpty(bestMatch.Username))
-            _activeByUsername[bestMatch.Username] = ctx;
-        
         // Phase 0.3: Reset Health Metrics for new attempt
         ctx.StallCount = 0;
         ctx.CurrentSpeed = 0;
+        ctx.LastSpeedUpdate = null;
+        ctx.StallStartTime = null;
+        ctx.IsStalled = false;
+        ctx.CurrentQueuePosition = -1;
 
         // Phase 2.5: Use PathProviderService for consistent folder structure
         // Create a temporary track object to combine DB (enriched) metadata with search result (technical) info
@@ -3605,14 +3664,28 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         var finalPath = _pathProvider.GetTrackPath(namingTrack);
         ctx.Model.ResolvedFilePath = finalPath; // Set early so UI can probe the path (will look for .part)
 
-        var partPath = finalPath + ".part";
+        var partPath = finalPath + PartFileGuard.PartSuffix;
+        ctx.PartFilePath = partPath;
         long startPosition = 0;
+
+        // One transfer at a time writes to a .part. Waiting for another one doesn't need an active place.
+        var partTurn = PartFileGuard.OpenAsync(partPath, ct);
+        var waitedForOther = !partTurn.IsCompleted;
+        if (waitedForOther)
+        {
+            _logger.LogInformation("{Title}: another transfer is writing {Path}; waiting for it to end.", ctx.Model.Title, partPath);
+            ctx.Place?.GiveBack();
+        }
+        using var writing = await partTurn;
+        if (waitedForOther)
+            ctx.Place?.TakeBackEvenIfFull();
 
         // STEP 1: Check if final file already exists and is complete
         if (File.Exists(finalPath))
         {
             var existingFileInfo = new FileInfo(finalPath);
-            if (existingFileInfo.Length == bestMatch.Size)
+            // The transfer we waited for has just finished this same song: use it, whatever source we had.
+            if (waitedForOther || existingFileInfo.Length == bestMatch.Size)
             {
                 _logger.LogInformation("File already exists and is complete: {Path}", finalPath);
                 ctx.Model.ResolvedFilePath = finalPath;
@@ -3630,12 +3703,30 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         }
 
         // STEP 2: Check for existing .part file to resume
+        // Only from the same source: the bytes of another peer's file must never be continued with this one's.
+        PartResumeDecision resume = default;
         if (File.Exists(partPath))
+        {
+            var journal = await _crashJournal.GetDownloadStateAsync(ctx.GlobalId);
+            resume = ctx.DiscardPartFile
+                ? new PartResumeDecision(false, 0, "starting over was asked for")
+                : PartFileGuard.DecideResume(
+                    journal?.SoulseekUsername, journal?.SoulseekFilename, journal?.ExpectedSize ?? 0, journal?.BytesDownloaded ?? 0,
+                    bestMatch.Username, bestMatch.Filename, bestMatch.Size ?? 0);
+            if (!resume.Resume)
+            {
+                _logger.LogInformation("Discarding the partial file of {Track}: {Reason}", ctx.Model.Title, resume.Reason);
+                File.Delete(partPath);
+            }
+        }
+        ctx.DiscardPartFile = false;
+
+        if (resume.Resume)
         {
             var diskBytes = new FileInfo(partPath).Length;
             
             // Phase 3A: Atomic Handshake - Trust Journal, Truncate Disk
-            var confirmedBytes = await _crashJournal.GetConfirmedBytesAsync(ctx.GlobalId);
+            var confirmedBytes = resume.ConfirmedBytes;
             long expectedSize = bestMatch.Size ?? 0;
 
             // Fix: Ghost File Race Condition Check
@@ -3663,7 +3754,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
             }
             else
             {
-                // Case 2: Disk <= Journal, or no Journal entry (clean shutdown/new)
+                // Case 2: Disk <= Journal, or the journal never got a count
                 // Resume from what we physically have
                 startPosition = diskBytes;
             }
@@ -3716,6 +3807,11 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         _logger.LogDebug("âœ… Download checkpoint logged: {Id} - {Artist} - {Title}", 
             checkpointId, ctx.Model.Artist, ctx.Model.Title);
 
+        var transferKey = new ActiveTransferRegistry.TransferKey(bestMatch.Username!, bestMatch.Filename!);
+        ctx.ActiveTransferKey = transferKey;
+        _activeTransfers.Seed(transferKey, startPosition);
+        _activeTransfers.Register(transferKey, ctx);
+
         // Phase 2A: PERIODIC HEARTBEAT with stall detection
         var heartbeatIntervalSeconds = Math.Max(1, Math.Min(5, _config.StallTimeoutSeconds));
         var stallThresholdTicks = Math.Max(1, (int)Math.Ceiling(_config.StallTimeoutSeconds / (double)heartbeatIntervalSeconds));
@@ -3729,7 +3825,17 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         long lastHeartbeatBytes = startPosition;
         long lastThroughputBytes = startPosition;
         bool stalledByMonitor = false;
-        
+        DateTime? queuedSince = null;
+
+        void DropPeer(string reason)
+        {
+            ctx.Model.StalledReason = reason;
+            stalledByMonitor = true;
+            try { stallMonitorCts.Cancel(); }
+            catch (ObjectDisposedException) { /* the transfer has just ended by itself */ }
+        }
+        ctx.DropCurrentPeer = DropPeer;
+
         var heartbeatTask = Task.Run(async () =>
         {
             try
@@ -3744,17 +3850,28 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                     // STALL DETECTION: throughput below floor for configured timeout window.
                     // CRITICAL: Skip stall detection entirely when the download is QUEUED.
                     // Queued = we are waiting in the peer's upload queue. Zero throughput is
-                    // 100% expected and correct. The SoulseekAdapter handles zombie queue detection
-                    // via Queue Velocity (stagnation window). Do NOT abort here.
+                    // 100% expected and correct. The SoulseekAdapter decides when to leave the queue
+                    // (RemoteQueueWatch). Do NOT abort here.
                     if (ctx.State == PlaylistTrackState.Queued)
                     {
                         // Reset stall counter so there is no accumulated stall debt when
                         // the peer eventually starts transferring.
                         stallCount = 0;
                         lastThroughputBytes = currentBytes;
+
+                        // Waiting needs no active place, so the next track gets it.
+                        queuedSince ??= DateTime.UtcNow;
+                        if (DateTime.UtcNow - queuedSince.Value >= GivePlaceBackAfter && ctx.Place?.GiveBack() == true)
+                        {
+                            _logger.LogInformation("Waiting at {Peer} for {Title}: gave the active place to the next track.",
+                                bestMatch.Username, ctx.Model.Title);
+                            OnPropertyChanged(nameof(ActiveWorkerSlots));
+                            OnPropertyChanged(nameof(WaitingForPeerCount));
+                        }
                     }
                     else
                     {
+                        queuedSince = null;
                         var bytesDelta = currentBytes - lastThroughputBytes;
                         var minimumBytesExpected = throughputFloorBytesPerSecond * heartbeatIntervalSeconds;
 
@@ -3771,9 +3888,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                                     _config.StallTimeoutSeconds,
                                     ctx.Model.Artist, ctx.Model.Title, currentBytes, checkpointState.ExpectedSize, currentKbps);
                                 
-                                ctx.Model.StalledReason = $"Throughput below {_config.MinThroughputFloorKbps} KB/s for {_config.StallTimeoutSeconds}s";
-                                stalledByMonitor = true;
-                                stallMonitorCts.Cancel();
+                                DropPeer($"Throughput below {_config.MinThroughputFloorKbps} KB/s for {_config.StallTimeoutSeconds}s");
                                 return;
                             }
                         }
@@ -3897,13 +4012,6 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                             switch (update.Phase)
                             {
                                 case TransferLifecyclePhase.RemoteQueued:
-                                    // Track when we entered the peer's queue for Queue Velocity monitoring.
-                                    // Only set once — QueueEnteredAt should not reset on repeated Queued events.
-                                    if (!ctx.QueueEnteredAt.HasValue)
-                                    {
-                                        ctx.QueueEnteredAt = DateTime.UtcNow;
-                                        ctx.QueuePositionLastUpdated = DateTime.UtcNow;
-                                    }
                                     _ = UpdateStateAsync(ctx, PlaylistTrackState.Queued, update.Detail ?? "Queued remotely by peer");
                                     _eventBus.Publish(new Events.TrackDetailedStatusEvent(
                                         ctx.GlobalId,
@@ -3912,9 +4020,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                                         ctx.CorrelationId));
                                     break;
                                 case TransferLifecyclePhase.QueuePositionUpdate:
-                                    // Position improved — update the velocity clock and push to UI.
                                     ctx.CurrentQueuePosition = update.QueuePosition ?? ctx.CurrentQueuePosition;
-                                    ctx.QueuePositionLastUpdated = DateTime.UtcNow;
                                     _logger.LogDebug("📋 Queue position update: {Artist} - {Title} → #{Position} (peer: {Peer})",
                                         ctx.Model.Artist, ctx.Model.Title, ctx.CurrentQueuePosition, bestMatch.Username);
                                     _eventBus.Publish(new TrackQueuePositionUpdatedEvent(
@@ -3922,6 +4028,12 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                                     break;
                                 case TransferLifecyclePhase.Transferring:
                                     ctx.CurrentQueuePosition = 0; // We're no longer in queue
+                                    // Never turn a peer away that starts: take a place, an extra one if all are busy.
+                                    if (ctx.Place?.TakeBackEvenIfFull() == true)
+                                    {
+                                        OnPropertyChanged(nameof(ActiveWorkerSlots));
+                                        OnPropertyChanged(nameof(WaitingForPeerCount));
+                                    }
                                     _ = UpdateStateAsync(ctx, PlaylistTrackState.Downloading, update.Detail);
                                     break;
                             }
@@ -3948,7 +4060,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 }
 
                 _auditLogger.Log(ctx.GlobalId, $"⚠️ Transfer attempt {attempt}/{maxSameUserAttempts} failed from {bestMatch.Username} — retrying the same peer immediately.", isError: true);
-                await Task.Delay(TimeSpan.FromSeconds(2), ct);
+                await Task.Delay(SamePeerRetryDelay, ct);
             }
         }
         finally
@@ -4154,12 +4266,9 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
 
     finally
     {
-        // Opt-P1: Ensure username index is cleaned up even on failures / cancellation.
-        if (!string.IsNullOrEmpty(bestMatch.Username))
-        {
-            _activeByUsername.TryRemove(bestMatch.Username, out _);
-            _lastBytesByUsername.TryRemove(bestMatch.Username, out _);
-        }
+        ctx.DropCurrentPeer = null;
+        ctx.ActiveTransferKey = null;
+        _activeTransfers.Remove(transferKey);
 
         // Phase 2A: CRITICAL CLEANUP - Stop heartbeat timer
         heartbeatCts.Cancel(); // Signal heartbeat to stop
@@ -4583,21 +4692,10 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
 
     private void OnDownloadProgressChanged(object? sender, DownloadProgressEventArgs e)
     {
-        // Find context by username via the O(1) active-transfer index (kept in sync alongside
-        // DownloadFileAsync's own username tracking — see the "Opt-P1" comments where it's
-        // populated/cleared) instead of a locked linear scan of every download on every progress
-        // packet. Guard the State check since the index and _downloads can theoretically be
-        // observed a moment out of sync across threads (e.g. entry not yet removed post-completion).
-        DownloadContext? ctx;
-        if (!_activeByUsername.TryGetValue(e.Username, out var found) ||
-            found.State != PlaylistTrackState.Downloading)
-        {
-            ctx = null;
-        }
-        else
-        {
-            ctx = found;
-        }
+        var key = new ActiveTransferRegistry.TransferKey(e.Username, e.Filename);
+        DownloadContext? ctx = _activeTransfers.TryGet(key, out var found) && found!.State == PlaylistTrackState.Downloading
+            ? found
+            : null;
 
         if (ctx != null)
         {
@@ -4605,8 +4703,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
             ctx.BytesReceived = e.BytesReceived;
             ctx.TotalBytes = e.TotalBytes;
 
-            var previous = _lastBytesByUsername.AddOrUpdate(e.Username, e.BytesReceived, (_, old) => e.BytesReceived);
-            var delta = e.BytesReceived - previous;
+            var delta = _activeTransfers.RecordBytes(key, e.BytesReceived);
             if (delta > 0)
             {
                 _peerReliability.RecordProgress(e.Username, delta);
@@ -4631,14 +4728,11 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                         {
                             ctx.IsStalled = true;
                             _eventBus.Publish(new TrackStalledEvent(ctx.GlobalId, e.Username));
-                            _logger.LogWarning("🚧 Track stalled: {Title} from {User}, triggering hedge", ctx.Model.Title, e.Username);
-                            // Trigger hedge failover
-                            _ = Task.Run(async () =>
-                            {
-                                try { await TryRunHedgeFailoverAsync(ctx, _globalCts.Token, "stalled"); }
-                                catch (OperationCanceledException) { }
-                                catch (Exception ex) { _logger.LogError(ex, "Hedge failover failed for track {Title}", ctx.Model.Title); }
-                            });
+                            _logger.LogWarning("🚧 Slow transfer: {Title} from {User} (under 15 KB/s)", ctx.Model.Title, e.Username);
+                            // With a second source at hand, end this transfer; the track then goes on with that one
+                            // (ProcessTrackAsync's stall path). It used to start beside this one, on the same file.
+                            if (_config.EnableHedgedDownloadFailover && ctx is { HedgeAttempted: false, HedgeMatch: not null })
+                                ctx.DropCurrentPeer?.Invoke("Under 15 KB/s with another source available");
                         }
                     }
                     else
@@ -4656,7 +4750,6 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
     private void OnDownloadCompleted(object? sender, DownloadCompletedEventArgs e)
     {
         _logger.LogDebug("Adapter download completed event: {File} ({Success})", e.Filename, e.Success);
-        _lastBytesByUsername.TryRemove(e.Username, out _);
 
         if (e.Success)
         {
@@ -4679,7 +4772,11 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged -= OnNetworkAvailabilityChanged;
         _globalCts.Cancel();
         _globalCts.Dispose();
-        _processingTask?.Wait(1000);
+        try { _processingTask?.Wait(1000); }
+        catch (AggregateException ex) when (ex.InnerExceptions.All(e => e is OperationCanceledException))
+        {
+            // The loop was cancelled, as asked.
+        }
         _downloadSemaphore.Dispose();
         _networkAvailabilitySignal.Dispose();
     }
@@ -4735,6 +4832,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         _logger.LogInformation("🔄 Hard Retry triggered for {Title}", ctx.Model.Title);
 
         // 1. Reset State
+        ctx.RequeueRequested = true;
         ctx.CancellationTokenSource?.Cancel();
         ctx.CancellationTokenSource = new CancellationTokenSource();
         ctx.RetryCount = 0;
@@ -4757,15 +4855,8 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
         // Actually "Hard Retry" implies "Delete everything and start over".
         try 
         {
-            // Fix: Use the component-based overload of GetTrackPath as Models.PlaylistTrack is not Models.Track
-            var partPath = _pathProvider.GetTrackPath(ctx.Model.Artist, ctx.Model.Album, ctx.Model.Title, ctx.Model.Format ?? "mp3") + ".part";
-            
-            if (File.Exists(partPath)) 
-            {
-                 File.Delete(partPath);
-                 _logger.LogInformation("Deleted stale .part file for retry: {Path}", partPath);
-            }
-            
+            ctx.DiscardPartFile = true; // by the next run, once this one has let go of it
+
             // If we have a resolved file path that is invalid, nuke it
             if (!string.IsNullOrEmpty(ctx.Model.ResolvedFilePath) && File.Exists(ctx.Model.ResolvedFilePath))
             {

@@ -356,6 +356,40 @@ public class CrashRecoveryJournal : IDisposable, IAsyncDisposable
     }
 
     /// <summary>
+    /// The full download state recorded for <paramref name="checkpointId"/> (which peer, file and size wrote the
+    /// .part, and how many bytes are confirmed), or null when there is no readable record.
+    /// </summary>
+    public async Task<DownloadCheckpointState?> GetDownloadStateAsync(string checkpointId)
+    {
+        if (_disposed || _journalConnection == null)
+            return null;
+
+        await _journalLock.WaitAsync();
+        try
+        {
+            using var cmd = _journalConnection.CreateCommand();
+            cmd.CommandText = "SELECT StateJson FROM RecoveryCheckpoints WHERE Id = @id";
+            cmd.Parameters.AddWithValue("@id", checkpointId);
+            var json = await cmd.ExecuteScalarAsync() as string;
+            if (string.IsNullOrEmpty(json))
+                return null;
+            try
+            {
+                return JsonSerializer.Deserialize<DownloadCheckpointState>(json);
+            }
+            catch (JsonException ex)
+            {
+                _logger.LogWarning(ex, "Unreadable download checkpoint {Id}; treating the partial file as unknown", checkpointId);
+                return null;
+            }
+        }
+        finally
+        {
+            _journalLock.Release();
+        }
+    }
+
+    /// <summary>
     /// Phase 3A: Atomic Resume - Gets confirmed bytes from journal.
     /// Acts as the "Source of Truth" to validate partial files on disk.
     /// Uses JsonDocument to avoid dependency on specific state types.
@@ -580,7 +614,7 @@ public class CrashRecoveryJournal : IDisposable, IAsyncDisposable
             _markDeadLetterCmd?.Dispose();
             _getSystemHealthCmd?.Dispose();
             _journalConnection?.Dispose();
-            _journalLock.Dispose();
+            // The lock is static, shared by every instance: one instance never disposes it.
         }
 
 
@@ -605,7 +639,7 @@ public class CrashRecoveryJournal : IDisposable, IAsyncDisposable
             await _journalConnection.DisposeAsync();
         }
         
-        _journalLock.Dispose();
+        // The lock is static, shared by every instance: one instance never disposes it.
 
         _disposed = true;
         _logger.LogInformation("Crash recovery journal disposed asynchronously");

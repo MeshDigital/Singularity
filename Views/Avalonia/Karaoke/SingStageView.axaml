@@ -104,7 +104,7 @@
                                                         <TextBlock Classes="gold" Text="Winner" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </Grid>
-                                                <TextBlock Classes="poster" Text="{Binding Score, StringFormat={}{0:N0}}" FontSize="184" LineHeight="176"/>
+                                                <TextBlock Classes="poster" Text="{Binding Score, StringFormat={}{0:N0}}" FontSize="184" LineHeight="176" Padding="0,0,0,34" Margin="0,0,0,-10"/>
                                                 <TextBlock Classes="poster" Text="{Binding Title}" FontSize="48" LineHeight="60" Foreground="{Binding Accent}"/>
                                                 <Border Width="480" Height="12" CornerRadius="6" Background="#26FFFFFF" HorizontalAlignment="Left" Margin="0,14,0,16">
                                                     <Border Classes="meter" Width="{Binding MeterWidth}" CornerRadius="6" Background="{Binding Accent}"

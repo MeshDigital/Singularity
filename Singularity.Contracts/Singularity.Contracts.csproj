@@ -4,7 +4,7 @@
        inference worker's JSONL protocol. Deliberately has no package dependencies so every layer
        (app, tests, future tools) can reference it. -->
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>Singularity.Contracts</RootNamespace>

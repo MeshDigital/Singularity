@@ -11,6 +11,9 @@ public class ConfigManager
 {
     private readonly string _configPath;
     private AppConfig _config = null!;
+    // Many callers fire-and-forget SaveAsync; two saves at once collided on config.ini
+    // ("being used by another process") and one was lost.
+    private readonly object _saveLock = new();
 
     public ConfigManager(string? configPath = null)
     {
@@ -265,6 +268,11 @@ public class ConfigManager
     /// </summary>
     public void Save(AppConfig config)
     {
+        lock (_saveLock) SaveLocked(config);
+    }
+
+    private void SaveLocked(AppConfig config)
+    {
         var directory = Path.GetDirectoryName(_configPath);
         if (directory != null)
             Directory.CreateDirectory(directory);
@@ -468,15 +476,48 @@ public class ConfigManager
         iniContent.AppendLine("[Advanced]");
         iniContent.AppendLine($"EnableNetworkActivityMonitor = {config.EnableNetworkActivityMonitor}");
 
-        File.WriteAllText(_configPath, iniContent.ToString());
+        WriteAtomically(_configPath, iniContent.ToString());
         _config = config;
+    }
+
+    /// <summary>
+    /// Writes to a temporary file and swaps it in, so a crash halfway can't leave a cut-off config.ini. Tries again
+    /// for a moment when another program (a sync client, a virus scanner) holds the file.
+    /// </summary>
+    private static void WriteAtomically(string path, string contents)
+    {
+        var tempPath = path + ".tmp";
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.WriteAllText(tempPath, contents);
+                File.Move(tempPath, path, overwrite: true);
+                return;
+            }
+            catch (IOException) when (attempt < 5)
+            {
+                Thread.Sleep(50 * attempt);
+            }
+        }
     }
 
     public AppConfig GetCurrent() => _config;
 
+    /// <summary>
+    /// Saves on a background thread. Doesn't throw when the file can't be written: most callers don't wait for it.
+    /// The change stays in memory and goes out with the next save.
+    /// </summary>
     public async Task SaveAsync(AppConfig config)
     {
-        await Task.Run(() => Save(config));
+        try
+        {
+            await Task.Run(() => Save(config));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Serilog.Log.Warning(ex, "[ConfigManager] Saving {Path} failed; the change is written with the next save", _configPath);
+        }
     }
 
     private static List<string> ParseImportWebShortcuts(string? json)

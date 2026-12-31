@@ -169,7 +169,18 @@ public class TrackRepository : ITrackRepository
     public async Task<List<PlaylistTrackEntity>> GetAllPlaylistTracksAsync()
     {
         using var context = new AppDbContext();
-        return await context.PlaylistTracks.ToListAsync();
+        return await context.PlaylistTracks.AsNoTracking().ToListAsync();
+    }
+
+    public async Task<List<PlaylistTrackEntity>> GetDownloadedTracksMissingFromLibraryAsync()
+    {
+        using var context = new AppDbContext();
+        return await context.PlaylistTracks
+            .AsNoTracking()
+            .Where(t => t.Status == TrackStatus.Downloaded
+                && !string.IsNullOrEmpty(t.ResolvedFilePath)
+                && !context.LibraryEntries.Any(e => e.UniqueHash == t.TrackUniqueHash))
+            .ToListAsync();
     }
 
     public async Task<int> GetPlaylistTrackCountAsync(Guid playlistId, string? filter = null, bool? downloadedOnly = null, IEnumerable<string>? hashFilter = null, string? camelotKeyFilter = null, string? qualityTier = null)

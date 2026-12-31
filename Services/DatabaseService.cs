@@ -494,7 +494,11 @@ public class DatabaseService
 
     // ===== PlaylistJob Methods =====
 
-    public async Task<List<PlaylistJobEntity>> LoadAllPlaylistJobsAsync()
+    /// <remarks>
+    /// Runs on a pool thread: SQLite's async calls block their caller, and pages ask for every
+    /// playlist with all its songs from the UI thread (0.7 s for 20,000 songs).
+    /// </remarks>
+    public Task<List<PlaylistJobEntity>> LoadAllPlaylistJobsAsync() => Task.Run(async () =>
     {
         using var context = new AppDbContext();
         return await context.Projects
@@ -502,8 +506,9 @@ public class DatabaseService
             .Where(j => !j.IsDeleted)
             .Include(j => j.Tracks)
             .OrderByDescending(j => j.CreatedAt)
-            .ToListAsync();
-    }
+            .ToListAsync()
+            .ConfigureAwait(false);
+    });
 
     public async Task<PlaylistJobEntity?> LoadPlaylistJobAsync(Guid jobId)
     {
@@ -1247,6 +1252,9 @@ public class DatabaseService
         }
     }
 
+    public Task<List<PlaylistTrackEntity>> GetDownloadedTracksMissingFromLibraryAsync()
+        => _trackRepository.GetDownloadedTracksMissingFromLibraryAsync();
+
     public async Task<List<PlaylistTrackEntity>> GetAllPlaylistTracksAsync()
     {
         using var context = new AppDbContext();
@@ -1522,6 +1530,15 @@ public class DatabaseService
         using var context = new AppDbContext();
         context.ActivityLogs.Add(log);
         await context.SaveChangesAsync();
+    }
+
+    /// <summary>Writes several log entries in one transaction.</summary>
+    public async Task LogActivitiesAsync(IReadOnlyCollection<PlaylistActivityLogEntity> logs)
+    {
+        if (logs.Count == 0) return;
+        using var context = new AppDbContext();
+        context.ActivityLogs.AddRange(logs);
+        await context.SaveChangesAsync().ConfigureAwait(false);
     }
 
     public async Task<PlaylistActivityLogEntity?> GetLastPlaylistActivityAsync(Guid playlistId, string action)
@@ -1800,31 +1817,6 @@ public class DatabaseService
         context.QueueItems.RemoveRange(existingQueue);
         await context.SaveChangesAsync();
         _logger.LogInformation("Cleared saved queue");
-    }
-
-    /// <summary>
-    /// Phase 8: Maintenance - Vacuum database to reclaim space and optimize performance.
-    /// Should be called periodically (e.g., during daily maintenance).
-    /// </summary>
-    public async Task VacuumDatabaseAsync()
-    {
-        try
-        {
-            using var context = new AppDbContext();
-            var connection = context.Database.GetDbConnection();
-            await connection.OpenAsync();
-            
-            using var cmd = connection.CreateCommand();
-            cmd.CommandText = "VACUUM";
-            await cmd.ExecuteNonQueryAsync();
-            
-            _logger.LogInformation("Database VACUUM completed successfully");
-            await connection.CloseAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Database VACUUM failed (this is non-critical)");
-        }
     }
 
     /// <summary>
@@ -2285,29 +2277,6 @@ public class DatabaseService
         }
 
         return null;
-    }
-
-    // ===== Backup Methods =====
-
-    public async Task BackupDatabaseAsync(string backupPath)
-    {
-        var dbPath = Singularity.Data.SingularityPaths.LibraryDbPath;
-        
-        if (!File.Exists(dbPath))
-        {
-            _logger.LogWarning("Database file not found at {Path}, skipping backup", dbPath);
-            return;
-        }
-
-        try
-        {
-            await _fileWriteService.CopyFileAtomicAsync(dbPath, backupPath, preserveTimestamps: true);
-            _logger.LogInformation("✅ Database backup created successfully at {Path}", backupPath);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to create database backup at {Path}", backupPath);
-        }
     }
 
     public async Task<List<PlaylistTrackEntity>> SearchPlaylistTracksAsync(string query, int limit = 50)

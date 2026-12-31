@@ -27,7 +27,7 @@ concurrency:
 jobs:
   test:
     name: Build and test
-    # The app targets Windows (NAudio, DPAPI, DirectML), and some tests only check anything there.
+    # The app targets Windows (NAudio, DPAPI), and some tests only check anything there.
     runs-on: windows-latest
     timeout-minutes: 30
     env:
@@ -40,13 +40,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 9.0.x
-
-      # The runner also has newer SDKs, and dotnet picks the newest unless told otherwise.
-      - name: Use the .NET 9 SDK
-        run: |
-          dotnet new globaljson --sdk-version 9.0.100 --roll-forward latestFeature
-          dotnet --version
+          global-json-file: global.json
 
       - uses: actions/setup-python@v6
         with:

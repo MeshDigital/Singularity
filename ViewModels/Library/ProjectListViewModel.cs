@@ -423,7 +423,28 @@ public class ProjectListViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public async Task LoadProjectsAsync()
+    private readonly object _loadGate = new();
+    private Task? _latestLoad;
+
+    /// <summary>
+    /// Loads the playlists unless they are there already or on their way. Startup and the Library
+    /// page both ask for them, and every full load rebuilds all playlist cards in the window.
+    /// </summary>
+    public Task EnsureProjectsLoadedAsync()
+    {
+        lock (_loadGate)
+        {
+            if (_latestLoad is { IsCompleted: false } running) return running;
+            return AllProjects is { Count: > 0 } ? Task.CompletedTask : LoadProjectsAsync();
+        }
+    }
+
+    public Task LoadProjectsAsync()
+    {
+        lock (_loadGate) return _latestLoad = LoadProjectsCoreAsync();
+    }
+
+    private async Task LoadProjectsCoreAsync()
     {
         try
         {
@@ -462,11 +483,16 @@ public class ProjectListViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    // Raised by every rebuild of the filtered list, so an older one still adding cards in the
+    // background stops instead of adding them twice.
+    private int _filterRebuild;
+
     private void RefreshFilteredProjects()
     {
         // Safety: Ensure filtering runs on UI thread to update ObservableCollection
         Dispatcher.UIThread.Post(async () =>
         {
+            var rebuild = ++_filterRebuild;
             var filtered = string.IsNullOrWhiteSpace(SearchText) 
                 ? AllProjects.ToList()
                 : AllProjects.Where(p => 
@@ -496,11 +522,12 @@ public class ProjectListViewModel : INotifyPropertyChanged, IDisposable
             }
             SyncSelectedProjectCard();
 
-            for (int i = initialChunk; i < filtered.Count; i += chunkSize)
+            for (int i = initialChunk; i < filtered.Count && rebuild == _filterRebuild; i += chunkSize)
             {
                 var batch = filtered.Skip(i).Take(chunkSize).ToList();
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
+                    if (rebuild != _filterRebuild) return;
                     foreach (var p in batch)
                     {
                         FilteredProjectCards.Add(new LibraryPlaylistCardViewModel(p, _artworkCacheService, _mosaicService));

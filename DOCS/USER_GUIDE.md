@@ -36,9 +36,10 @@ account and is never shown again; to change it, type the new one and press **Sav
 
 Open **Microphone** (or Settings → *Microphones and latency…*):
 
-1. Pick player 1's microphone. With a two-mic karaoke adapter (one stereo device), pick it for both players and set
-   player 1 to **Left** and player 2 to **Right**. Two separate microphones each use **Mix**.
-2. Sing or hum: the level bar should pass the gate line clearly, and a steady note should draw a flat line, not jump
+1. Tick each singer who joins (up to three) and pick their microphone. With a two-mic karaoke adapter (one stereo
+   device), pick it for player 1 and press **Two-mic adapter**: player 1 becomes **Left** and player 2 **Right**.
+   Separate microphones each use **Both**. Every singer has a level bar, so sing into a microphone to see whose it is.
+2. Choose **Test** beside a singer, then sing or hum: the level bar should pass the gate line clearly, and a steady note should draw a flat line, not jump
    between octaves.
 3. Run the **click test** with speakers (not headphones) to measure the microphone's delay, so scoring is fair.
 
@@ -115,6 +116,10 @@ Follow it on *Add songs*.
 original vocals, no singing or scores: music between singers. When a song ends a random one from the list follows;
 **N** skips to the next.
 
+**Party mode.** *Party, 90 s each*, under the difficulty, plays about 90 seconds of each random song from the list,
+starting just before the lyrics, and moves on by itself. A line being sung is finished first. You are scored while you
+sing, but there are no results in between and nothing counts for the high scores. **N** skips ahead.
+
 The settings for singing:
 
 - **Difficulty**, under the Sing button: how far off still earns points: Easy up to 1¾ semitones, Medium up to 1, Hard up to ⅔. Within 20
@@ -173,8 +178,12 @@ singer's score, notes, golden notes and line bonus, and the song's best scores a
 top 10 shows as "New high score!" or "3rd best on this song". Singer names come from Settings → Singing. **R** sings
 again, **Enter** returns to song select.
 
-**Two singers.** Turn on *Two singers* on the Microphone page. Duet songs give each singer their own part; any other
-song becomes a sing-off on the same notes. The lanes go top and bottom, player 1 blue and player 2 red.
+**Two or three singers.** Tick them on the Microphone page. Duet songs give each singer their own part (a third singer
+joins part 1); any other song becomes a sing-off on the same notes. Two singers each get a lane, top and bottom, player
+1 blue and player 2 red. Three singers, the third one green, share a lane: each note fills with a stripe per singer.
+
+**Hearing the microphones.** The *Mic* button at the top while singing, or **M**, plays the microphones through the
+speakers over the song: off, low, mid or loud. It is off at first, because a laptop's own microphone howls.
 
 **Removing vocals.** Songs Singularity makes come with their vocals already separated. For your own collection,
 choose **Remove the original vocals** in a song's menu, or **Remove the vocals from every song** behind the screen button: about 30 seconds a
