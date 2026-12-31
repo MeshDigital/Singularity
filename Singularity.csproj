@@ -10,6 +10,7 @@
     <RootNamespace>Singularity</RootNamespace>
     <Version>0.2.2-alpha</Version>
     <Authors>MeshDigital</Authors>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <Description>Singularity: an all-in-one karaoke system built on Soulseek music acquisition and library management.</Description>
     <!-- Embeds the icon into the compiled exe itself (Explorer, Alt-Tab, and the taskbar's
          fallback before Avalonia's own runtime Window.Icon takes over) — previously unset, so
@@ -158,6 +159,10 @@
          AvaloniaResource glob, confirmed by a startup FileNotFoundException without these. -->
     <AvaloniaResource Include="app_icon.png" />
     <AvaloniaResource Include="tray_icon.png" />
+    <Content Include="LICENSE">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
     <Content Include="appsettings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
