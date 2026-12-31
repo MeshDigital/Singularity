@@ -23,8 +23,8 @@ function Install([string]$setup) {
     if ($p.ExitCode -ne 0) { throw "$setup ended with $($p.ExitCode)" }
 }
 
-function Run([string]$name, [int]$seconds) {
-    $p = Start-Process $exe "--offline" -PassThru
+function Run([string]$name, [int]$seconds, [string]$expect = "", [switch]$online) {
+    $p = if ($online) { Start-Process $exe -PassThru } else { Start-Process $exe "--offline" -PassThru }
     Start-Sleep $seconds
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $size = [System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -41,8 +41,9 @@ function Run([string]$name, [int]$seconds) {
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
     $window = [System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
     $texts = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
-        ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique -First 60
+        ForEach-Object { $_.Current.Name } | Where-Object { $_ } | Select-Object -Unique
     Write-Host "On screen, $name`: $($p.MainWindowTitle) | $($texts -join ' | ')"
+    if ($expect -and -not ($texts -match [regex]::Escape($expect))) { throw "$name`: '$expect' isn't on screen" }
     Stop-Process $p -Force
     $p.WaitForExit()
 }
@@ -91,6 +92,7 @@ print("The library is intact")
 '@
 
 Remove-Item $roaming, $local -Recurse -Force -ErrorAction SilentlyContinue
-Run "3-new-pc" 60
+# Not offline: that leaves the first-start setup out.
+Run "3-new-pc" 60 -online -expect "Get ready to sing"
 if (-not (Test-Path $db)) { throw "No library was made on a new PC" }
 Write-Host "Updating and starting fresh both work: $installed"
