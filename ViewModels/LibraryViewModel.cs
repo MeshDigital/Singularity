@@ -358,7 +358,6 @@ public partial class LibraryViewModel : INotifyPropertyChanged, IDisposable
             Dispatcher.UIThread.InvokeAsync(() => BatchTagEditCommand.Execute(null))));
         
         // Startup background tasks
-        Task.Run(() => _libraryService.SyncLibraryEntriesFromTracksAsync()).ConfigureAwait(false);
         _ = RefreshLifecycleMetricsAsync();
 
     }

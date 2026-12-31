@@ -1252,6 +1252,9 @@ public class DatabaseService
         }
     }
 
+    public Task<List<PlaylistTrackEntity>> GetDownloadedTracksMissingFromLibraryAsync()
+        => _trackRepository.GetDownloadedTracksMissingFromLibraryAsync();
+
     public async Task<List<PlaylistTrackEntity>> GetAllPlaylistTracksAsync()
     {
         using var context = new AppDbContext();

@@ -21,6 +21,8 @@ public interface ITrackRepository
     Task<PlaylistTrackEntity?> GetPlaylistTrackByHashAsync(Guid playlistId, string hash);
     Task SavePlaylistTrackAsync(PlaylistTrackEntity track);
     Task<List<PlaylistTrackEntity>> GetAllPlaylistTracksAsync();
+    /// <summary>Downloaded playlist tracks whose song is not in the library index yet.</summary>
+    Task<List<PlaylistTrackEntity>> GetDownloadedTracksMissingFromLibraryAsync();
     Task<int> GetPlaylistTrackCountAsync(Guid playlistId, string? filter = null, bool? downloadedOnly = null, IEnumerable<string>? hashFilter = null, string? camelotKeyFilter = null, string? qualityTier = null);
     Task<List<PlaylistTrackEntity>> GetPagedPlaylistTracksAsync(Guid playlistId, int skip, int take, string? filter = null, bool? downloadedOnly = null, IEnumerable<string>? hashFilter = null, string? camelotKeyFilter = null, TrackSortColumn sortColumn = TrackSortColumn.Default, bool sortDescending = false, string? qualityTier = null);
     Task<List<LibraryEntryEntity>> GetLibraryEntriesNeedingEnrichmentAsync(int limit);
