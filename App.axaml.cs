@@ -378,10 +378,10 @@ public partial class App : Application
                             Serilog.Log.Warning(watchEx, "Library folder watch service failed to start (non-critical)");
                         }
 
-                        // Load projects into the LibraryViewModel
+                        // Load the playlists, unless the Library page was opened first and already did.
                         if (mainVm?.LibraryViewModel != null)
                         {
-                            await mainVm.LibraryViewModel.LoadProjectsAsync();
+                            await mainVm.LibraryViewModel.Projects.EnsureProjectsLoadedAsync();
                         }
 
                         // Mission Control's 500ms heartbeat (CPU load, zombie-process count,

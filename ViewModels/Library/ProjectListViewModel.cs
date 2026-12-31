@@ -423,7 +423,28 @@ public class ProjectListViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public async Task LoadProjectsAsync()
+    private readonly object _loadGate = new();
+    private Task? _latestLoad;
+
+    /// <summary>
+    /// Loads the playlists unless they are there already or on their way. Startup and the Library
+    /// page both ask for them, and every full load rebuilds all playlist cards in the window.
+    /// </summary>
+    public Task EnsureProjectsLoadedAsync()
+    {
+        lock (_loadGate)
+        {
+            if (_latestLoad is { IsCompleted: false } running) return running;
+            return AllProjects is { Count: > 0 } ? Task.CompletedTask : LoadProjectsAsync();
+        }
+    }
+
+    public Task LoadProjectsAsync()
+    {
+        lock (_loadGate) return _latestLoad = LoadProjectsCoreAsync();
+    }
+
+    private async Task LoadProjectsCoreAsync()
     {
         try
         {
