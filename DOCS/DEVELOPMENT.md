@@ -102,6 +102,17 @@ The sync methods were checked the same way: `VideoSync` on the collection's vide
 `#VIDEOGAP`, and `ChartSync` on the cached vocal stems against the songs' own charts. Results are in
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Releasing
+
+1. Set `<Version>` in `Singularity.csproj` (such as `2.0.0-alpha.2`) and write `DOCS/releases/v<version>.md`.
+2. The *Release* workflow (`.github/workflows/release.yml`) builds the zip and the installer with
+   `Tools/release-alpha.ps1`, installs it over an earlier release with a library and settings in it, and starts it, also as
+   on a new PC. Its *screenshots* artifact shows what came up.
+3. Once that and the tests pass on master, run the workflow by hand there with *publish* ticked. It makes the tag and a
+   pre-release with those files, the notes and their checksums.
+
+To build the installer yourself, run `Tools/release-alpha.ps1` on Windows with Inno Setup 6 installed.
+
 ## Conventions
 
 - Song folders the user collected are read only. Anything Singularity makes goes to its own folders, built in staging

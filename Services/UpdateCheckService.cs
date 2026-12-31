@@ -22,15 +22,16 @@ public interface IUpdateCheckService
 }
 
 /// <summary>
-/// Single unauthenticated GET to the public GitHub Releases API, comparing the latest tag against
-/// this build's own version. No telemetry, no account, no PII — just "is there a newer tag".
+/// Single unauthenticated GET to the public GitHub Releases API, comparing the newest tag against
+/// this build's own version. An alpha hears about newer alphas too; a finished version only about finished ones.
+/// (GitHub's "latest release" leaves pre-releases out, and every Singularity release so far is one.) No telemetry, no account, no PII — just "is there a newer tag".
 /// Opt-out via AppConfig.EnableUpdateCheck for consistency with this app's other network-touching
 /// features (see AutoSearchService's own privacy-first framing).
 /// </summary>
 public sealed class UpdateCheckService : IUpdateCheckService
 {
-    private const string ApiUrl = "https://api.github.com/repos/MeshDigital/Singularity/releases/latest";
-    private const string UserAgent = "Singularity/0.1.0 ( https://github.com/MeshDigital/Singularity )";
+    private const string ApiUrl = "https://api.github.com/repos/MeshDigital/Singularity/releases?per_page=30";
+    private const string UserAgent = "Singularity/2.0 ( https://github.com/MeshDigital/Singularity )";
     private static readonly TimeSpan CheckInterval = TimeSpan.FromHours(12);
 
     private readonly AppConfig _config;
@@ -81,23 +82,11 @@ public sealed class UpdateCheckService : IUpdateCheckService
             var json = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             using var doc = JsonDocument.Parse(json);
 
-            if (!doc.RootElement.TryGetProperty("tag_name", out var tagProp))
-                return;
-
-            var tagName = tagProp.GetString();
-            if (string.IsNullOrWhiteSpace(tagName))
-                return;
-
-            var releaseUrl = doc.RootElement.TryGetProperty("html_url", out var urlProp)
-                ? urlProp.GetString() ?? ApiUrl
-                : "https://github.com/MeshDigital/Singularity/releases/latest";
-
             var currentVersionText = GetCurrentVersionText();
-            var latestVersion = NormalizeToVersion(tagName);
-            var currentVersion = NormalizeToVersion(currentVersionText);
-
-            if (latestVersion == null || currentVersion == null || latestVersion <= currentVersion)
+            if (FindNewer(doc.RootElement, currentVersionText) is not { } newer)
                 return;
+
+            var (tagName, releaseUrl) = newer;
 
             // Already told the user about this exact tag — don't repeat it every launch.
             if (string.Equals(_config.LastSeenUpdateVersion, tagName, StringComparison.OrdinalIgnoreCase))
@@ -125,22 +114,62 @@ public sealed class UpdateCheckService : IUpdateCheckService
     private static string GetCurrentVersionText()
     {
         return Assembly.GetExecutingAssembly()
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
             ?? "0.0.0";
     }
 
-    /// <summary>Strips a leading "v", any "-prerelease" tag, and any "+build" metadata, keeping
-    /// just the Major.Minor.Patch numeric core for ordering comparison.</summary>
-    private static Version? NormalizeToVersion(string raw)
+    /// <summary>The newest release in GitHub's list that is newer than this build, or null.</summary>
+    internal static (string Tag, string Url)? FindNewer(JsonElement releases, string currentVersion)
     {
-        var trimmed = raw.Trim().TrimStart('v', 'V');
+        if (releases.ValueKind != JsonValueKind.Array || ReleaseVersion.Parse(currentVersion) is not { } current) return null;
+        (string Tag, string Url)? newest = null;
+        var best = current;
+        foreach (var release in releases.EnumerateArray())
+        {
+            if (release.TryGetProperty("draft", out var draft) && draft.ValueKind == JsonValueKind.True) continue;
+            if (!release.TryGetProperty("tag_name", out var tagProp) || tagProp.GetString() is not { } tag) continue;
+            if (ReleaseVersion.Parse(tag) is not { } version || version.CompareTo(best) <= 0) continue;
+            bool isPre = version.IsPreRelease || (release.TryGetProperty("prerelease", out var pre) && pre.ValueKind == JsonValueKind.True);
+            if (isPre && !current.IsPreRelease) continue;
+            best = version;
+            newest = (tag, release.TryGetProperty("html_url", out var url) && url.GetString() is { } u ? u : "https://github.com/MeshDigital/Singularity/releases");
+        }
+        return newest;
+    }
+}
 
-        var plusIndex = trimmed.IndexOf('+');
-        if (plusIndex >= 0) trimmed = trimmed[..plusIndex];
+/// <summary>
+/// A release's version, "2.0.0-alpha.1", ordered as semantic versions are: 0.2.5-alpha, 2.0.0-alpha.1, 2.0.0-alpha.2,
+/// 2.0.0-beta.1, 2.0.0.
+/// </summary>
+internal sealed record ReleaseVersion(Version Core, string[] Pre) : IComparable<ReleaseVersion>
+{
+    public bool IsPreRelease => Pre.Length > 0;
 
-        var dashIndex = trimmed.IndexOf('-');
-        if (dashIndex >= 0) trimmed = trimmed[..dashIndex];
+    /// <summary>Reads a tag or version; a leading "v" and "+build" are left out. Null when it isn't one.</summary>
+    public static ReleaseVersion? Parse(string text)
+    {
+        var trimmed = text.Trim().TrimStart('v', 'V').Split('+')[0];
+        int dash = trimmed.IndexOf('-');
+        var core = dash >= 0 ? trimmed[..dash] : trimmed;
+        var pre = dash >= 0 ? trimmed[(dash + 1)..].Split('.', StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
+        return Version.TryParse(core, out var version) ? new ReleaseVersion(version, pre) : null;
+    }
 
-        return Version.TryParse(trimmed, out var version) ? version : null;
+    public int CompareTo(ReleaseVersion? other)
+    {
+        if (other is null) return 1;
+        int c = Core.CompareTo(other.Core);
+        if (c != 0) return c;
+        if (!IsPreRelease || !other.IsPreRelease) return other.IsPreRelease.CompareTo(IsPreRelease);
+        for (int i = 0; i < Math.Min(Pre.Length, other.Pre.Length); i++)
+        {
+            bool isNumber = int.TryParse(Pre[i], out int a), otherIsNumber = int.TryParse(other.Pre[i], out int b);
+            c = isNumber && otherIsNumber ? a.CompareTo(b)
+                : isNumber != otherIsNumber ? (isNumber ? -1 : 1)
+                : string.CompareOrdinal(Pre[i], other.Pre[i]);
+            if (c != 0) return c;
+        }
+        return Pre.Length.CompareTo(other.Pre.Length);
     }
 }
