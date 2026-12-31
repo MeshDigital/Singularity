@@ -107,9 +107,28 @@ import's corrections from the singer's pitch (`ChartNoteCheck`, `ChartMelody`), 
 (`--grid <minimum grid BPM>`, several at once), also without the worker. `--cached` runs only songs whose stems are
 already in the output folder. The collection is only read; the output folder must be outside it.
 
+`--rebuild` makes the charts again from each song's saved `analysis.json`, also without the worker, for every
+combination of `--grid <minimum grid BPM>` and `--shift <ms, negative = earlier>` (both can be repeated). The first
+setting is the baseline; pick a setting on the odd songs and confirm it on the even ones:
+
+```powershell
+dotnet run --project Tools/ChartBench -c Release -- "D:\KARAOKE\songs" "<output folder>" --rebuild --grid 200 --grid 400 --shift 0 --shift -20
+```
+
 The sync methods were checked the same way: `VideoSync` on the collection's videos with sound against their human
 `#VIDEOGAP`, and `ChartSync` on the cached vocal stems against the songs' own charts. Results are in
 [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Releasing
+
+1. Set `<Version>` in `Singularity.csproj` (such as `2.0.0-alpha.2`) and write `DOCS/releases/v<version>.md`.
+2. The *Release* workflow (`.github/workflows/release.yml`) builds the zip and the installer with
+   `Tools/release-alpha.ps1`, installs it over an earlier release with a library and settings in it, and starts it, also as
+   on a new PC. Its *screenshots* artifact shows what came up.
+3. Once that and the tests pass on master, run the workflow by hand there with *publish* ticked. It makes the tag and a
+   pre-release with those files, the notes and their checksums.
+
+To build the installer yourself, run `Tools/release-alpha.ps1` on Windows with Inno Setup 6 installed.
 
 ## Conventions
 

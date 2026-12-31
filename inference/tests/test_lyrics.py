@@ -61,6 +61,19 @@ def test_syllables_use_language_dictionary():
     assert syllables("the", "en") == ["the"]
 
 
+def test_split_word_timing_uses_the_letter_times_when_the_aligner_gives_them():
+    # fan-ta-sy with a long first syllable: by letter count "ta" would start at 1300.
+    letters = (1000, 1050, 1400, 1500, 1520, 1600, 1650)
+    parts = split_word_timing(AlignedWord("fantasy", 1000, 1700, 0.9, letters), "en")
+    assert parts == [("fan", 1000, 1500), ("ta", 1500, 1600), ("sy", 1600, 1700)]
+
+
+def test_split_word_timing_ignores_letter_times_that_do_not_fit():
+    even = split_word_timing(AlignedWord("fantasy", 1000, 1700, 0.9), "en")
+    for letters in ((1000, 1100), (1000, 1000, 1000, 1000, 1000, 1000, 1000)):
+        assert split_word_timing(AlignedWord("fantasy", 1000, 1700, 0.9, letters), "en") == even
+
+
 def test_split_word_timing_is_proportional_and_contiguous():
     parts = split_word_timing(AlignedWord("fantasy", 1000, 1700, 0.9), "en")
     assert [p[0] for p in parts] == ["fan", "ta", "sy"]

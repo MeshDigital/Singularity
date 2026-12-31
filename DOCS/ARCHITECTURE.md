@@ -199,6 +199,14 @@ accuracy against the human chart is 0.77 for A, 0.70 for B and 0.61 for "needs c
   singer's pitch over the middle 60% of each note, in the note's octave; a reading between two semitones (over 0.35
   from the nearer) takes the in-key one, the key estimated from the notes (Krumhansl-Kessler). ChartBench, 89 songs:
   exact pitch class 65.1% -> 70.2%, within a semitone 84.9% -> 85.4%.
+- **Syllable starts.** Inside a word, each syllable of an AI chart starts where the forced aligner heard its first
+  letter (`split_word_timing`; shares the word's time by letter count when there are no letter times). ChartBench,
+  49 songs, 46 of them with the same word starts before and after: notes within 100 ms, mean 69.0% -> 70.2%, median
+  72.7% -> 74.1%; 28 songs better, 16 worse, 2 equal; the gain shows on both halves of the songs.
+  Tried without a clear gain: a finer grid (300-800 BPM), shifting the whole chart by up to 60 ms either way, and
+  moving starts to where the voice sets in or changes pitch. A quarter of the missed notes have no AI note within a
+  second, and lyrics from another edit do worse (median 68% against 74% for synced ones), so lyrics and alignment are
+  where to look next.
 - **Chart editor.** `ChartEdit` (Singularity.Karaoke/Editing) holds the corrections as pure operations on a chart:
   move all (the gap), move a line (clamped between its neighbours, line breaks kept between lines), transpose a
   line, set a note, take the singer's pitch for a line (`ChartNoteCheck.CorrectionFor`), and fit the whole chart to

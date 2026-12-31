@@ -36,11 +36,13 @@ if (args.Contains("--recheck"))
 }
 
 // --rebuild: no worker. Rebuilds each song's chart from the saved analysis.json with other builder settings
-// (--grid <minimum grid BPM>, several allowed) and compares with the human chart.
+// (--grid <minimum grid BPM> and --shift <ms, negative = earlier>, several of each) and compares with the human chart.
 if (args.Contains("--rebuild"))
 {
     var grids = args.Select((a, i) => (a, i)).Where(x => x.a == "--grid").Select(x => double.Parse(args[x.i + 1], CultureInfo.InvariantCulture)).ToList();
-    Rebuild.Run(songsDir, outDir, grids.Count > 0 ? grids : new List<double> { UltraStarChartBuilder.MinimumGridBpm });
+    var shifts = args.Select((a, i) => (a, i)).Where(x => x.a == "--shift").Select(x => int.Parse(args[x.i + 1], CultureInfo.InvariantCulture)).ToList();
+    Rebuild.Run(songsDir, outDir, grids.Count > 0 ? grids : new List<double> { UltraStarChartBuilder.MinimumGridBpm },
+        shifts.Count > 0 ? shifts : new List<int> { 0 });
     return 0;
 }
 

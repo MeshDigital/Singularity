@@ -5,7 +5,7 @@
 <h1 align="center">Singularity</h1>
 
 <p align="center"><b>A karaoke system that finds the songs, makes the charts and puts them on the big screen.</b><br>
-<a href="https://meshdigital.github.io/Singularity/">Website</a> · Windows · .NET 10 · Avalonia · UltraStar-compatible · <code>0.2.2-alpha</code></p>
+<a href="https://meshdigital.github.io/Singularity/">Website</a> · Windows · .NET 10 · Avalonia · UltraStar-compatible · <code>2.0.0-alpha.1</code></p>
 
 ---
 
@@ -159,9 +159,9 @@ The [user guide](DOCS/USER_GUIDE.md) walks through setting up, adding songs and 
 
 Alpha. The whole path from a Spotify link to a sung song with video works and has been run on real songs. Measured
 on a sample of 50 human-charted songs, AI charts get about 70% of the notes within 100 ms of the human chart and
-about 85% of pitches within a semitone; community charts from USDB are better wherever they exist. New since
-0.2.2-alpha and not in a release yet: the chart editor, the party queue, picking songs from a phone (not yet tried on
-a real phone over Wi-Fi) and watched Spotify playlists (not yet run against Spotify). Not built yet: singing into your
+about 85% of pitches within a semitone; community charts from USDB are better wherever they exist. New in
+2.0 and hardly tried on real hardware yet: the new look with real microphones and a projector, the dancers, guests'
+phones over Wi-Fi, and watched Spotify playlists. Not built yet: singing into your
 phone, and party modes (teams, rounds, duels). See the [roadmap](DOCS/ROADMAP.md) and the
 [to-do list](DOCS/TODO.md).
 
