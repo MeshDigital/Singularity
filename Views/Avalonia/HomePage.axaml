@@ -242,19 +242,19 @@
                             <TextBlock Text="FORMAT SPLIT" FontSize="9" FontWeight="Black" Foreground="#505050" LetterSpacing="1.5"/>
                             <StackPanel Spacing="8" Margin="0,12,0,0">
                                 <Grid ColumnDefinitions="*,Auto">
-                                    <ProgressBar Value="{Binding IntelligenceFlacPercent}" Maximum="100" Height="6"
+                                    <ProgressBar Value="{Binding IntelligenceFlacPercent}" Maximum="100" Height="6" MinWidth="0"
                                                  Foreground="{DynamicResource BrushAccent}" Background="#1A2E2E" BorderThickness="0" CornerRadius="3"/>
                                     <TextBlock Grid.Column="1" FontSize="10" Foreground="{DynamicResource BrushAccent}" Margin="10,0,0,0"
                                                Text="{Binding IntelligenceFlacCount, StringFormat='{}{0} Lossless'}"/>
                                 </Grid>
                                 <Grid ColumnDefinitions="*,Auto">
-                                    <ProgressBar Value="{Binding IntelligenceMp3Percent}" Maximum="100" Height="6"
+                                    <ProgressBar Value="{Binding IntelligenceMp3Percent}" Maximum="100" Height="6" MinWidth="0"
                                                  Foreground="#27AE60" Background="#1A2A1E" BorderThickness="0" CornerRadius="3"/>
                                     <TextBlock Grid.Column="1" FontSize="10" Foreground="#27AE60" Margin="10,0,0,0"
                                                Text="{Binding IntelligenceMp3HqCount, StringFormat='{}{0} HQ MP3'}"/>
                                 </Grid>
                                 <Grid ColumnDefinitions="*,Auto">
-                                    <ProgressBar Value="{Binding IntelligenceLowPercent}" Maximum="100" Height="6"
+                                    <ProgressBar Value="{Binding IntelligenceLowPercent}" Maximum="100" Height="6" MinWidth="0"
                                                  Foreground="#E67E22" Background="#2A1E0A" BorderThickness="0" CornerRadius="3"/>
                                     <TextBlock Grid.Column="1" FontSize="10" Foreground="#E67E22" Margin="10,0,0,0"
                                                Text="{Binding IntelligenceLowQualityCount, StringFormat='{}{0} Other'}"/>

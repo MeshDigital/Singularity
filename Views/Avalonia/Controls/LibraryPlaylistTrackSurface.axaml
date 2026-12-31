@@ -159,7 +159,7 @@
                                             Margin="0,0,10,0">
                                         <StackPanel Orientation="Horizontal" Spacing="4">
                                             <TextBlock Text="{Binding Format}" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource BrushAccent}" Opacity="0.8"/>
-                                            <TextBlock Text="{Binding Bitrate, StringFormat='{}{0}k'}" FontSize="9" Foreground="{DynamicResource BrushAccent}"/>
+                                            <TextBlock Text="{Binding BitrateFormatted}" FontSize="9" Foreground="{DynamicResource BrushAccent}"/>
                                         </StackPanel>
                                     </Border>
 
