@@ -847,17 +847,6 @@ public partial class App : Application
         services.AddSingleton<Services.AudioAnalysis.KeyDetectionService>();
         services.AddSingleton<Services.IWaveformCacheService, Services.WaveformCacheService>();
 
-        // ── Stem separation (Demucs ONNX) — the karaoke vocal remover ─────
-        services.AddSingleton<Services.Audio.StemCacheService>();
-        services.AddSingleton<Services.Audio.Separation.DemucsModelManager>();
-        services.AddSingleton<Services.Audio.Separation.DemucsOnnxSeparator>();
-        services.AddSingleton<Services.Audio.Separation.CachedStemSeparator>(sp =>
-            new Services.Audio.Separation.CachedStemSeparator(
-                sp.GetRequiredService<Services.Audio.Separation.DemucsOnnxSeparator>(),
-                sp.GetRequiredService<Services.Audio.StemCacheService>(),
-                sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<Services.Audio.Separation.CachedStemSeparator>>()));
-        services.AddSingleton<Services.IStemSeparationService, Services.StemSeparationServiceAdapter>();
-
         // ── Background Job Queue (Channel<T>) ─────────────────────────────
         services.AddSingleton<Services.Jobs.BackgroundJobQueue>();
         services.AddSingleton<Services.Jobs.IBackgroundJobQueue>(sp =>

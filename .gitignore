@@ -95,8 +95,7 @@ Singularity_LEARNINGS.md
 SPOTIFY_PKCE_FLOW_ANALYSIS.md
 
 
-# The Demucs stem model (demucs-4s.onnx) is NOT committed. Populate with:
-#   pwsh ./Tools/fetch-models.ps1
+# Old local model files, not used or shipped
 Tools/Essentia/models/
 
 # Test fixtures are data, not local state
