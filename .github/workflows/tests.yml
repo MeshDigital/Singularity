@@ -68,7 +68,12 @@ jobs:
       - name: Build
         run: dotnet build Singularity.sln
 
+      # The test project isn't in Singularity.sln.
+      - name: Build the tests
+        run: dotnet build Tests/Singularity.Tests/Singularity.Tests.csproj
+
       - name: Test
+        id: test
         run: >
           dotnet test Tests/Singularity.Tests/Singularity.Tests.csproj --no-build
           --filter "FullyQualifiedName!~Flac_SeeksExactly_WhereCurrentTimeFails"
@@ -76,13 +81,16 @@ jobs:
           --results-directory TestResults
 
       - name: Summarize
-        if: ${{ !cancelled() && hashFiles('TestResults/tests.trx') != '' }}
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
         run: |
+          # dotnet test can exit with 0 without running anything, so no results is a failure.
+          if (-not (Test-Path TestResults/tests.trx)) { throw 'No test results: the tests did not run.' }
           [xml]$trx = Get-Content TestResults/tests.trx -Raw
           $results = @($trx.TestRun.Results.UnitTestResult)
           $failed = @($results | Where-Object outcome -eq 'Failed')
           $skipped = @($results | Where-Object outcome -eq 'NotExecuted')
           $passed = @($results | Where-Object outcome -eq 'Passed')
+          if (-not $passed) { throw 'No test passed: the tests did not run.' }
           $lines = @("**$($passed.Count) passed, $($failed.Count) failed, $($skipped.Count) skipped**")
           if ($failed) { $lines += '', '### Failed'; $lines += $failed | ForEach-Object { "- ``$($_.testName)``" } }
           if ($skipped) { $lines += '', '### Skipped'; $lines += $skipped | ForEach-Object { "- ``$($_.testName)``: $($_.Output.ErrorInfo.Message)" } }
