@@ -154,20 +154,10 @@ public class SiteMediaTests
     });
 
     [Fact]
-    public void Photos() => HeadlessUi.Run(ui =>
+    public void Results() => HeadlessUi.Run(ui =>
     {
         if (Folder is null) return;
         var vm = ui.OpenSongSelect();
-        vm.SelectedSong = vm.Songs[10];
-        foreach (var (song, singer) in new[] { (2, "Sam"), (13, "Robin"), (9, "Alex") })
-        {
-            vm.QueueName = singer;
-            vm.AddToQueueCommand.Execute(vm.Songs[song]);
-        }
-        ui.Until(() => vm.Browse.LargeCover is not null, "the large cover");
-        Shoot(ui, ui.Window, "song-select");
-        foreach (var queued in vm.UpNext.ToList()) vm.RemoveQueuedCommand.Execute(queued);
-
         var sing = ui.Services.GetRequiredService<SingViewModel>();
         sing.Start(vm.Songs[9].Entry);
         ui.Open("Sing");

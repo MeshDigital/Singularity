@@ -15,7 +15,7 @@ film() {
 }
 photo() { ffmpeg -v error -y -i "$shots/$1.png" -q:v 3 "$out/$1.jpg"; }
 film sing 0170 & film duel 0170 & film dance 0040 & film neon 0040 & film browse 0015 &
-photo add-songs; photo song-select; photo results
+photo add-songs; photo results
 wait
 # The picture shown when someone shares a link to the site.
 ffmpeg -v error -y -i "$shots/dance/0040.png" -vf "crop=1280:672:0:30,scale=1200:630" -q:v 3 "$out/share.jpg"
