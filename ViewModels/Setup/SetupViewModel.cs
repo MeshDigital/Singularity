@@ -21,7 +21,7 @@ public delegate Task SetupInstall(SetupPart part, SetupFacts facts, IProgress<Se
 /// The setup page: what this PC has of everything Singularity can use, and an install for what it lacks. Shown once at the
 /// first start when something is missing, and from Settings afterwards. Installs go on when the page is left.
 /// </summary>
-public sealed class SetupViewModel : ReactiveObject
+public sealed class SetupViewModel : ReactiveObject, IDisposable
 {
     public const string Page = "Setup";
 
@@ -114,6 +114,8 @@ public sealed class SetupViewModel : ReactiveObject
     }
 
     public void Deactivate() => _refresh?.Stop();
+
+    public void Dispose() => Deactivate();
 
     internal async Task ReadAsync()
     {
