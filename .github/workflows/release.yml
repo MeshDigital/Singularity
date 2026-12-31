@@ -11,6 +11,7 @@ on:
       - 'Tools/Singularity.iss'
       - 'Tools/release-alpha.ps1'
       - 'Tools/test-installer.ps1'
+      - 'Tools/test-installer-library.py'
       - 'DOCS/releases/**'
   workflow_dispatch:
     inputs:

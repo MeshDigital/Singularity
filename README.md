@@ -5,7 +5,7 @@
 <h1 align="center">Singularity</h1>
 
 <p align="center"><b>A karaoke system that finds the songs, makes the charts and puts them on the big screen.</b><br>
-<a href="https://meshdigital.github.io/Singularity/">Website</a> · Windows · .NET 10 · Avalonia · UltraStar-compatible · <code>2.0.0-alpha.2</code></p>
+<a href="https://meshdigital.github.io/Singularity/">Website</a> · Windows · .NET 10 · Avalonia · UltraStar-compatible · <code>2.0.0-alpha.3</code></p>
 
 ---
 
