@@ -62,40 +62,14 @@ public class SoulseekSearchHelper
     }
 
     /// <summary>
-    /// Builds a filtered search query with Soulseek filter tokens appended.
-    /// 
-    /// Rules:
-    /// 1. Start with base query
-    /// 2. Remove server-excluded phrases
-    /// 3. Append format/bitrate/size filters based on config
-    /// 4. Respect per-track preferred formats if provided
+    /// The query for a strict-mode search: the base query without server-banned phrases. It adds no filter
+    /// words (plan S14): Soulseek has no filter syntax, so "minbitrate:320", "mfs:" and "ext:" were sent as
+    /// ordinary words that every file name had to contain. Format and bitrate are checked on the replies
+    /// (<see cref="SearchCandidatesAsync"/> and <see cref="FilterCandidates"/>).
     /// </summary>
-    public string BuildFilteredQuery(
-        PlaylistTrack track,
-        string baseQuery,
-        bool enforceFormatFilters = true)
+    public string BuildFilteredQuery(string baseQuery)
     {
-        var queryParts = new List<string> { baseQuery };
-
-        // Strip server-excluded phrases
-        var cleanedQuery = StripExcludedPhrases(baseQuery);
-        queryParts.Clear();
-        queryParts.Add(cleanedQuery);
-
-        if (!enforceFormatFilters)
-        {
-            return string.Join(" ", queryParts).Trim();
-        }
-
-        // Keep query-time filters aligned with candidate-time strict gate resolution.
-        var allowedFormats = AutoDownloadStrictFilterPolicy.ResolveAllowedExtensions(track, _config);
-        var minBitrate = AutoDownloadStrictFilterPolicy.ResolveMinBitrateKbps(track, _config);
-
-        // Append Soulseek filter tokens
-        var filterTokens = BuildFilterTokens(allowedFormats, minBitrate);
-        queryParts.AddRange(filterTokens);
-
-        var finalQuery = string.Join(" ", queryParts).Trim();
+        var finalQuery = StripExcludedPhrases(baseQuery);
         _logger.LogDebug("[SoulseekSearchHelper] Filtered query: {Query}", finalQuery);
         return finalQuery;
     }
@@ -138,54 +112,16 @@ public class SoulseekSearchHelper
     }
 
     /// <summary>
-    /// Builds Soulseek filter tokens based on format and bitrate requirements.
+    /// Removes ONLY server-banned phrases from an outgoing Soulseek query (so the server doesn't
+    /// drop the search). User-configured <see cref="AppConfig.AutoDownloadExcludedPhrases"/> are
+    /// applied as a candidate filter via <see cref="FindExcludedPhraseInCandidate"/> instead of
+    /// mutating the query (Epic #543 / #545 SQ1).
     /// </summary>
-    private List<string> BuildFilterTokens(List<string> formats, int minBitrate)
-    {
-        var tokens = new List<string>();
-
-        // Bitrate filter (apply to all searches)
-        if (minBitrate > 0)
-        {
-            tokens.Add($"minbitrate:{minBitrate}");
-        }
-
-        // File size filter (anti-stub)
-        if (_config.AutoDownloadMinFileSizeBytes > 0)
-        {
-            tokens.Add($"mfs:{_config.AutoDownloadMinFileSizeBytes}");
-        }
-
-        // Format filter hygiene: only emit ext token when exactly one format is allowed.
-        // Multi-format OR chains are not reliably interpreted by Soulseek queries.
-        var normalizedFormats = formats
-            .Where(fmt => !string.IsNullOrWhiteSpace(fmt))
-            .Select(NormalizeFormat)
-            .Where(IsLikelyFormatToken)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        if (normalizedFormats.Count == 1)
-        {
-            tokens.Add($"ext:{normalizedFormats[0]}");
-        }
-
-        _logger.LogDebug(
-            "[SoulseekSearchHelper] BuildFilterTokens strategy: formats={FormatCount}, extTokenEmitted={ExtTokenEmitted}",
-            normalizedFormats.Count,
-            normalizedFormats.Count == 1);
-
-        return tokens;
-    }
-
-    /// <summary>
-    /// Removes server-excluded and custom-excluded phrases from a query.
-    /// </summary>
-    private string StripExcludedPhrases(string query)
+    internal string StripExcludedPhrases(string query)
     {
         var result = query;
 
-        // Strip server-excluded phrases
+        // Strip server-excluded phrases only
         foreach (var phrase in _serverExcludedPhrases)
         {
             if (string.IsNullOrWhiteSpace(phrase)) continue;
@@ -196,26 +132,37 @@ public class SoulseekSearchHelper
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         }
 
-        // Strip custom excluded phrases (from config)
-        if (!string.IsNullOrEmpty(_config.AutoDownloadExcludedPhrases))
-        {
-            var customExcluded = _config.AutoDownloadExcludedPhrases
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Where(p => !string.IsNullOrWhiteSpace(p));
-
-            foreach (var phrase in customExcluded)
-            {
-                result = System.Text.RegularExpressions.Regex.Replace(
-                    result,
-                    System.Text.RegularExpressions.Regex.Escape(phrase.Trim()),
-                    "",
-                    System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            }
-        }
-
         // Clean up extra whitespace
         result = System.Text.RegularExpressions.Regex.Replace(result, @"\s+", " ").Trim();
         return result;
+    }
+
+    /// <summary>
+    /// Returns the first user-excluded phrase that appears in <paramref name="candidateFilename"/>
+    /// but NOT in the requested <paramref name="requestedText"/> (so explicitly asking for a remix
+    /// still allows remix candidates).
+    /// </summary>
+    public static string? FindExcludedPhraseInCandidate(string? candidateFilename, string? requestedText, string? excludedPhrasesCsv)
+    {
+        if (string.IsNullOrWhiteSpace(candidateFilename) || string.IsNullOrWhiteSpace(excludedPhrasesCsv))
+            return null;
+
+        var requested = requestedText ?? string.Empty;
+        var phrases = excludedPhrasesCsv
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(p => !string.IsNullOrWhiteSpace(p));
+
+        foreach (var phrase in phrases)
+        {
+            var pattern = $@"\b{System.Text.RegularExpressions.Regex.Escape(phrase)}\b";
+            if (System.Text.RegularExpressions.Regex.IsMatch(requested, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                continue;
+
+            if (System.Text.RegularExpressions.Regex.IsMatch(candidateFilename, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                return phrase;
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -276,6 +223,22 @@ public class SoulseekSearchHelper
             if (candidate.Size.HasValue && candidate.Size.Value > 0)
             {
                 if (candidate.Size.Value < minFileSize)
+                {
+                    continue;
+                }
+
+                // Implied-bitrate plausibility (issue #234): reject previews/truncated files that
+                // pass a flat floor, including when the peer lies about Length.
+                var plausibility = CandidateSizePlausibility.Evaluate(
+                    candidate.Size,
+                    candidate.Bitrate,
+                    candidate.Length,
+                    expectedDurationSeconds,
+                    format,
+                    _config.AutoDownloadLosslessMinImpliedKbps,
+                    _config.AutoDownloadLossyMinImpliedKbps,
+                    _config.AutoDownloadLossyDeclaredBitrateRatio);
+                if (!plausibility.IsPlausible)
                 {
                     continue;
                 }

@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using System.IO;
 using Singularity.Configuration;
 using Singularity.Models;
+using Singularity.Utils;
 
 namespace Singularity.Services;
 
@@ -38,6 +39,12 @@ public class SearchResultMatcher
 
     private readonly ILogger<SearchResultMatcher> _logger;
     private readonly AppConfig _config;
+
+    /// <summary>Score taken off a remix/VIP/bootleg/edit candidate for a request that names no version (#333).</summary>
+    public const int VersionMismatchPenalty = Matching.VersionTag.DerivativeMismatchPenalty;
+
+    /// <summary>Delegates to the shared <see cref="Matching.VersionTag.DerivativeVersionTag"/> helper.</summary>
+    internal static string? DerivativeVersionTag(string? text) => Matching.VersionTag.DerivativeVersionTag(text);
 
     public SearchResultMatcher(ILogger<SearchResultMatcher> logger, AppConfig config)
     {
@@ -90,7 +97,7 @@ public class SearchResultMatcher
             else
             {
                 rejections.Add((candidate, result));
-                
+
                 if (result.ShortReason?.StartsWith("Duration") == true) log.RejectedByQuality++;
                 else if (result.ShortReason?.Contains("Mismatch") == true) log.RejectedByQuality++;
                 else if (result.ShortReason?.Contains("Format") == true) log.RejectedByFormat++;
@@ -121,7 +128,7 @@ public class SearchResultMatcher
 
         if (!matches.Any())
         {
-            _logger.LogWarning("No acceptable matches for {Artist} - {Title}. {Summary}", 
+            _logger.LogWarning("No acceptable matches for {Artist} - {Title}. {Summary}",
                 model.Artist, model.Title, log.GetSummary());
             return (null, log);
         }
@@ -265,10 +272,20 @@ public class SearchResultMatcher
             breakdown.Add("Title: Mismatch (0)");
         }
 
+        // 3b. Shared Version & Edit-Length Gate (#333 / #386 / #547):
+        var versionVerdict = Matching.VersionTag.Evaluate(model.Title, Path.GetFileNameWithoutExtension(candidate.Filename ?? string.Empty));
+        if (versionVerdict.ScoreDelta != 0)
+        {
+            score += versionVerdict.ScoreDelta;
+            if (!string.IsNullOrEmpty(versionVerdict.Reason))
+                breakdown.Add(versionVerdict.Reason);
+        }
+
         // 4. Purist Format Priority (AIFF=100, FLAC=90, WAV=80 baseline profile)
         // We apply this as a bounded bonus so metadata fit still matters, but format preference is explicit.
         double formatBonus = 0;
-        if (ext is ".aif" or ".aiff" || format is "aif" or "aiff")
+        if (Singularity.Services.Audio.AudioFormats.Find(ext)?.Family == Singularity.Services.Audio.AudioContainerFamily.Aiff ||
+            Singularity.Services.Audio.AudioFormats.Find(format)?.Family == Singularity.Services.Audio.AudioContainerFamily.Aiff)
         {
             formatBonus = 10;
             breakdown.Add("Format: AIFF priority (+10)");
@@ -318,19 +335,30 @@ public class SearchResultMatcher
         // but never overpower a bad artist/title/duration fit.
         score += CalculateContextScore(candidate, breakdown);
 
+        // 7. Another song is never acceptable, however well the artist, length and format fit.
+        // The title in a folder name isn't enough: every track of a single or EP sits in that folder.
+        bool wrongSong = !Matching.TitleGate.NamesTheSong(model.Title, candidate.Filename);
+        if (wrongSong && score > WrongSongMaxScore)
+        {
+            score = WrongSongMaxScore;
+            breakdown.Add($"Title: the file name is another song (at most {WrongSongMaxScore})");
+        }
+
         string breakdownStr = string.Join(", ", breakdown);
         string? rejection = null;
-        if (score < 40) rejection = $"Low match score ({score:F1}). Breakdown: {breakdownStr}";
+        if (score < 40) rejection = NumFormat.Ui($"Low match score ({score:F1}). Breakdown: {breakdownStr}");
 
         return new MatchResult(score, breakdownStr, rejection, score < 40 ? "Low Score" : null);
     }
+
+    /// <summary>Below the 70 that lets a file be downloaded automatically; it can still be picked by hand.</summary>
+    internal const int WrongSongMaxScore = 60;
 
     private int GetDurationToleranceSeconds()
         => Math.Max(0, _config.SearchLengthToleranceSeconds);
 
     private static bool IsLossyCandidate(string ext, string format)
-        => ext is ".mp3" or ".m4a" or ".mp4" or ".ogg" or ".wma" ||
-           format is "mp3" or "m4a" or "mp4" or "ogg" or "wma";
+        => Singularity.Services.Audio.AudioFormats.IsLossy(ext) || Singularity.Services.Audio.AudioFormats.IsLossy(format);
 
     private static double CalculateContextScore(Track candidate, List<string> breakdown)
     {
@@ -446,7 +474,7 @@ public class SearchResultMatcher
     private double CalculateTokenMatchRatio(List<string> searchTokens, List<string> haystack)
     {
         if (!searchTokens.Any()) return 1.0;
-        
+
         var haystackNormalized = NormalizeFuzzy(string.Join(" ", haystack));
         var haystackTokens = Regex.Split(haystackNormalized, @"[\s\-_]+")
                                   .Where(s => s.Length > 1)
@@ -492,7 +520,7 @@ public class SearchResultMatcher
     private int? ParseBpm(string? filename)
     {
         if (string.IsNullOrEmpty(filename)) return null;
-        try 
+        try
         {
             // Simple regex for "128bpm" or "128 bpm"
             var match = System.Text.RegularExpressions.Regex.Match(filename, @"\b(\d{2,3})\s*bpm\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
@@ -513,7 +541,7 @@ public class SearchResultMatcher
     {
         var difference = Math.Abs(expectedSeconds - actualSeconds);
         var acceptable = difference <= toleranceSeconds;
-        
+
         if (!acceptable)
         {
             _logger.LogDebug(
@@ -533,7 +561,7 @@ public class SearchResultMatcher
     private double GetDurationBonus(int expectedSeconds, int actualSeconds)
     {
         var difference = Math.Abs(expectedSeconds - actualSeconds);
-        
+
         // No bonus if difference > 5 seconds
         if (difference > 5)
             return 0.0;
@@ -546,7 +574,7 @@ public class SearchResultMatcher
     /// Calculates string similarity using Levenshtein Distance.
     /// Returns a score from 0 (completely different) to 1 (identical).
     /// </summary>
-    private double CalculateSimilarity(string expected, string actual)
+    internal double CalculateSimilarity(string expected, string actual)
     {
         if (string.IsNullOrEmpty(expected) && string.IsNullOrEmpty(actual))
             return 1.0;
@@ -554,15 +582,13 @@ public class SearchResultMatcher
         if (string.IsNullOrEmpty(expected) || string.IsNullOrEmpty(actual))
             return 0.0;
 
-        // Normalize for case-insensitive comparison
-        var exp = expected.ToLowerInvariant().Trim();
-        var act = actual.ToLowerInvariant().Trim();
+        // Normalize for case-insensitive comparison (always on — Epic #543 / #546)
+        var exp = NormalizeFuzzy(expected.ToLowerInvariant().Trim());
+        var act = NormalizeFuzzy(actual.ToLowerInvariant().Trim());
 
-        if (_config.EnableFuzzyNormalization)
-        {
-            exp = NormalizeFuzzy(exp);
-            act = NormalizeFuzzy(act);
-        }
+        // Epic #543 / #545: After normalising, an empty string on either side must score 0, never 1.
+        if (string.IsNullOrEmpty(exp) || string.IsNullOrEmpty(act))
+            return 0.0;
 
         // Exact match
         if (exp == act)
@@ -626,7 +652,7 @@ public class SearchResultMatcher
 
         // Get filename without extension and path
         var filenameOnly = System.IO.Path.GetFileNameWithoutExtension(filename);
-        
+
         // Normalize both strings
         var normalizedFilename = NormalizeFuzzy(filenameOnly);
         var normalizedTitle = NormalizeFuzzy(expectedTitle);
@@ -737,7 +763,7 @@ public class SearchResultMatcher
         if (string.IsNullOrEmpty(haystack)) return false;
 
         var comparison = ignoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        
+
         // Find all occurrences
         int index = 0;
         while ((index = haystack.IndexOf(needle, index, comparison)) != -1)
@@ -756,34 +782,48 @@ public class SearchResultMatcher
     }
 
     /// <summary>
-    /// Normalizes a string for fuzzy matching by removing special characters,
-    /// smart quotes, en-dashes, and normalizing "feat." variants.
+    /// Normalizes a string for fuzzy comparison only (never touches stored tags or filenames).
+    /// Preserves letters and digits in every Unicode script, folds diacritics ("Tiësto" == "Tiesto"),
+    /// collapses dotted initialisms ("A.M.C" == "amc"), and normalizes "feat." variants.
     /// </summary>
-    private string NormalizeFuzzy(string input)
+    internal static string NormalizeFuzzy(string input)
     {
         if (string.IsNullOrEmpty(input)) return input;
-        
-        // 0. Lowercase immediately to ensure regex [a-z] works and we don't strip uppercase chars
-        input = input.ToLowerInvariant();
 
-        // 1. Normalize "feat." variants
-        var featNormal = System.Text.RegularExpressions.Regex.Replace(input, @"\b(feat\.?|ft\.?|featuring)\b", "feat", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        // 0. Fold diacritics (FormD -> drop NonSpacingMark -> FormC) and lowercase.
+        var decomposed = input.Normalize(System.Text.NormalizationForm.FormD);
+        var sb = new System.Text.StringBuilder(decomposed.Length);
+        foreach (var ch in decomposed)
+        {
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch) != System.Globalization.UnicodeCategory.NonSpacingMark)
+                sb.Append(ch);
+        }
+        var folded = sb.ToString().Normalize(System.Text.NormalizationForm.FormC).ToLowerInvariant();
 
-        // 2. Normalize dashes (smart quotes, long dashes)
+        // 1. Collapse dotted initialisms like "A.M.C" -> "amc" before punctuation stripping
+        folded = System.Text.RegularExpressions.Regex.Replace(
+            folded,
+            @"(?<=\b[\p{L}\p{N}])\.(?=[\p{L}\p{N}]\b)",
+            string.Empty);
+
+        // 2. Normalize "feat." variants
+        var featNormal = System.Text.RegularExpressions.Regex.Replace(folded, @"\b(feat\.?|ft\.?|featuring)\b", "feat", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        // 3. Normalize dashes and smart quotes
         var dashNormal = featNormal
-            .Replace('—', '-') // Em-dash
-            .Replace('–', '-') // En-dash
-            .Replace('′', '\'') // Smart single quote
-            .Replace('‘', '\'') // Smart single quote
-            .Replace('’', '\'') // Smart single quote
-            .Replace('″', '\"') // Smart double quote
-            .Replace('“', '\"') // Smart double quote
-            .Replace('”', '\"'); // Smart double quote
+            .Replace('—', '-')
+            .Replace('–', '-')
+            .Replace('′', '\'')
+            .Replace('‘', '\'')
+            .Replace('’', '\'')
+            .Replace('″', '\"')
+            .Replace('“', '\"')
+            .Replace('”', '\"');
 
-        // 3. Remove other non-alphanumeric frictional characters (except space, quote)
-        var frictionalNormal = System.Text.RegularExpressions.Regex.Replace(dashNormal, @"[^a-z0-9\s\']", " ");
+        // 4. Keep letters and digits in EVERY Unicode script (\p{L}, \p{N}), whitespace, and apostrophe
+        var frictionalNormal = System.Text.RegularExpressions.Regex.Replace(dashNormal, @"[^\p{L}\p{N}\s']", " ");
 
-        // 4. Collapse whitespace
+        // 5. Collapse whitespace
         return System.Text.RegularExpressions.Regex.Replace(frictionalNormal, @"\s+", " ").Trim();
     }
 }

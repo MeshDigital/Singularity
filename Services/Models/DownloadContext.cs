@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System;
 using System.Threading;
 using Singularity.Models;
@@ -25,8 +27,25 @@ public class DownloadContext
     public string ArtistName => Model.Artist;
     public string TrackTitle => Model.Title;
 
-    // Phase 3B: Peer Blacklisting for Health Monitor
-    public HashSet<string> BlacklistedUsers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    // Phase 3B / #316: Lock-free per-track peer blacklist (ConcurrentDictionary eliminates the
+    // secondary lock(ctx.BlacklistedUsers) that previously created dual-lock ordering risk with
+    // DownloadManager._collectionLock).
+    private readonly ConcurrentDictionary<string, byte> _blacklistedUsers = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Adds a peer to this track's blacklist. Returns true if newly blacklisted.</summary>
+    public bool BlacklistUser(string? username) =>
+        !string.IsNullOrEmpty(username) && _blacklistedUsers.TryAdd(username, 0);
+
+    /// <summary>Checks whether a peer is currently blacklisted for this track.</summary>
+    public bool IsUserBlacklisted(string? username) =>
+        !string.IsNullOrEmpty(username) && _blacklistedUsers.ContainsKey(username);
+
+    /// <summary>Clears all blacklisted peers for this track (e.g. on hard retry).</summary>
+    public void ClearBlacklistedUsers() => _blacklistedUsers.Clear();
+
+    /// <summary>Returns a frozen case-insensitive snapshot of blacklisted peers for discovery.</summary>
+    public HashSet<string> SnapshotBlacklistedUsers() =>
+        new(_blacklistedUsers.Keys, StringComparer.OrdinalIgnoreCase);
     public string? CurrentUsername { get; set; } // Track active peer for Health Monitor
     public ActiveTransferRegistry.TransferKey? ActiveTransferKey { get; set; }
 
@@ -45,6 +64,12 @@ public class DownloadContext
     /// <summary>Ends the running transfer as stalled, so the track can go on with another peer.</summary>
     internal Action<string>? DropCurrentPeer { get; set; }
 
+    // Set by the health monitor just before it cancels a stalled transfer, so the download loop
+    // treats that cancellation as "retry" and not as an unexpected cancellation.
+    private int _stallRetryRequested;
+    public void RequestStallRetry() => Interlocked.Exchange(ref _stallRetryRequested, 1);
+    public bool ConsumeStallRetryRequest() => Interlocked.Exchange(ref _stallRetryRequested, 0) == 1;
+
     /// <summary>A worker is searching or downloading this track right now: nothing else may start or repair it.</summary>
     public bool IsInProgress => Volatile.Read(ref _runs) > 0;
     private int _runs;
@@ -58,8 +83,51 @@ public class DownloadContext
     public bool RequeueRequested { get => _requeueRequested; set => _requeueRequested = value; }
     private volatile bool _requeueRequested;
 
+    /// <summary>The user asked to leave the peer's queue for another source (plan S12).</summary>
+    public bool SwitchSourceRequested { get => Volatile.Read(ref _switchSourceRequested); set => Volatile.Write(ref _switchSourceRequested, value); }
+    private bool _switchSourceRequested;
+
+    /// <summary>When the peer put this track in its queue, for "Waiting · place N · M min".</summary>
+    public DateTime? QueuedAtPeerSince { get; set; }
     public Track? HedgeMatch { get; set; }
     public Track? OverrideCandidate { get; set; }
+
+    /// <summary>Other right files from the last search, best first, each from another peer (plan S6).</summary>
+    public List<Track> Alternatives { get; set; } = new();
+
+    /// <summary>When <see cref="Alternatives"/> were found; after an hour they are searched for again.</summary>
+    public DateTime? AlternativesFoundAt { get; set; }
+
+    /// <summary>
+    /// The next saved source that may still work: found within the last hour, from a peer that hasn't
+    /// failed this track. Removed from the list. Null when there is none.
+    /// </summary>
+    public Track? TakeAlternative(DateTime utcNow)
+    {
+        if (AlternativesFoundAt is not { } foundAt || utcNow - foundAt > TimeSpan.FromHours(1))
+        {
+            Alternatives.Clear();
+            return null;
+        }
+
+        while (Alternatives.Count > 0)
+        {
+            var next = Alternatives[0];
+            Alternatives.RemoveAt(0);
+            if (!IsUserBlacklisted(next.Username)) return next;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// True when <see cref="OverrideCandidate"/> is a file the owner picked by hand (Search, a
+    /// user's shared files, or a manual force from row details). The owner saw its format and
+    /// bitrate when choosing, so the automatic quality filters don't overrule it (#842).
+    /// Automatic picks (e.g. the Ghost orchestrator) leave this false and are still checked.
+    /// </summary>
+    public bool OverrideIsHandPicked { get; set; }
+
+    public bool IsChosenSourceAttempt { get; set; }
     public bool HedgeAttempted { get; set; }
 
     // Phase 2.5: Resumable Download Tracking

@@ -9,10 +9,41 @@ public class SearchAttemptLog
     public string? CorrelationId { get; set; }
     public string QueryString { get; set; } = "";
     public int ResultsCount { get; set; }
+
+    /// <summary>What peers answered before Singularity's filters, over every search of this attempt.</summary>
+    public Singularity.Services.SearchReplySummary Replies { get; set; } = Singularity.Services.SearchReplySummary.Empty;
+
     public int RejectedByQuality { get; set; }
     public int RejectedByFormat { get; set; }
     public int RejectedByBlacklist { get; set; }
     public int RejectedByForensics { get; set; } // Phase 14: Operation Forensic Core
+
+    /// <summary>Why this attempt found nothing to download.</summary>
+    /// <summary>No search was sent: Soulseek seems to block this artist's name (BlockedNameMonitor).</summary>
+    public bool SeemsBlocked { get; set; }
+
+    public DownloadFailureReason ToFailureReason()
+    {
+        if (SeemsBlocked) return DownloadFailureReason.SeemsBlocked;
+        if (TimedOut) return DownloadFailureReason.DiscoveryTimeout;
+        if (ResultsCount > 0)
+        {
+            // Files got through the search filters but none was accepted for this track.
+            if (RejectedByQuality > 0) return DownloadFailureReason.AllResultsRejectedQuality;
+            if (RejectedByFormat > 0) return DownloadFailureReason.AllResultsRejectedFormat;
+            if (RejectedByBlacklist > 0) return DownloadFailureReason.AllResultsBlacklisted;
+            return DownloadFailureReason.NoSearchResults;
+        }
+
+        return Replies.Outcome switch
+        {
+            Singularity.Services.SearchReplyOutcome.OnlyBusyPeers => DownloadFailureReason.OnlyBusyPeers,
+            Singularity.Services.SearchReplyOutcome.OnlyLockedFiles => DownloadFailureReason.OnlyLockedFiles,
+            Singularity.Services.SearchReplyOutcome.WrongFormat => DownloadFailureReason.AllResultsRejectedFormat,
+            Singularity.Services.SearchReplyOutcome.QualityTooLow => DownloadFailureReason.AllResultsRejectedQuality,
+            _ => DownloadFailureReason.NoSearchResults
+        };
+    }
     
     
     // Fix: Added SearchScore to resolve build error in DownloadDiscoveryService
@@ -39,7 +70,7 @@ public class SearchAttemptLog
     public string GetSummary()
     {
         if (ResultsCount == 0)
-            return "No results found";
+            return Replies.Searches > 0 ? Replies.Describe() : "No results found";
             
         if (!Top3RejectedResults.Any())
             return $"Found {ResultsCount} results (no quality candidates)";
@@ -80,7 +111,7 @@ public class RejectedResult
     
     public override string ToString()
     {
-        return $"#{Rank}: {Bitrate}kbps {Format} from @{Username} (Score: {SearchScore:F1}) - {RejectionReason}";
+        return Singularity.Utils.NumFormat.Ui($"#{Rank}: {Bitrate}kbps {Format} from @{Username} (Score: {SearchScore:F1}) - {RejectionReason}");
     }
     
     public Avalonia.Media.IBrush ReasonColor

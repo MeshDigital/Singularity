@@ -112,9 +112,9 @@ public class AppConfig
     public int ListenPort { get; set; } = 49998;
     public bool UseUPnP { get; set; } = false;
     public int ConnectTimeout { get; set; } = 60000; // ms
-    public int SearchTimeout { get; set; } = 20000; // ms; longer idle window improves late peer discovery for lossless searches — not every peer is nearby, give distant/slower ones real time to answer
+    public int SearchTimeout { get; set; } = 6000; // ms of quiet before a search ends. Measured in ORBIT: 20 s found no extra tracks and doubled the time per list.
     public int SearchAccumulatorWindowSeconds { get; set; } = 15; // was 30 — cap desperate-lane accumulation; accumulatorShortCircuit handles early exits for normal lanes
-    public int MaxConcurrentSearches { get; set; } = 5; // Throttling to prevent bans
+    public int MaxConcurrentSearches { get; set; } = 3; // Throttling to prevent bans and running out of sockets
     public int MaxDiscoveryLanes { get; set; } = 5; // Concurrent discovery jobs for seeker pipeline
     public int MaxSearchVariations { get; set; } = 3; // Cap cascade fan-out to avoid flooding (3 = Strict/Standard/Desperate)
     public int StrictSearchSufficientResultCount { get; set; } = 5; // Strict-first: skip relaxed variations when enough strict hits were found
@@ -140,8 +140,8 @@ public class AppConfig
     // rate inside that safe band even under Normal pressure, escalating further as
     // pressure rises.
     public int SearchTokenBucketRefillMs { get; set; } = 9000;
-    public int ElevatedSearchTokenBucketRefillMs { get; set; } = 10000;
-    public int CriticalSearchTokenBucketRefillMs { get; set; } = 12000;
+    /// <summary>The pace while Soulseek seems to hold our searches back (see SearchLoadSheddingPolicy.PaceMs).</summary>
+    public int ThrottledSearchTokenBucketRefillMs { get; set; } = 12000;
     // Outgoing private/room chat messages had no rate limiting at all (unlike search above),
     // despite Soulseek's own ban notice explicitly naming "flood chat rooms or private chat with
     // many messages" as a ban trigger. Capacity allows a small natural burst (e.g. the gate-bot
@@ -158,7 +158,10 @@ public class AppConfig
     public int SearchHardResultCap { get; set; } = 10000; // Absolute per-search circuit breaker for accepted candidates
     public int SearchHardFileCap { get; set; } = 50000; // Absolute per-search circuit breaker for inbound files (0 disables)
     public int MaxPeerQueueLength { get; set; } = 50; // Ignore peers with very long queue lengths
-    public int MinSearchDurationSeconds { get; set; } = 16; // Brain buffer floor (halved in DownloadDiscoveryService, clamped 6-15s): gives distant/slower peers real time to answer before a speculative silver-match accept short-circuits the wait
+    public int MinSearchDurationSeconds { get; set; } = 5; // matches ConfigManager's fallback; Brain buffer floor (halved in DownloadDiscoveryService, clamped 6-15s): gives distant/slower peers real time to answer before a speculative silver-match accept short-circuits the wait
+    /// <summary>A peer with a free upload slot is accepted whatever its queue length. Temporary off switch
+    /// for one release (ini only), in case the measured gain doesn't hold for everyone.</summary>
+    public bool FreeSlotIgnoresQueueLimit { get; set; } = true;
     public int MinLosslessSearchDurationSeconds { get; set; } = 10; // was 20 — accumulator short-circuit handles fast exits; 10s is the fallback for scarce tracks
     public bool EnableSpeculativeEarlyAccept { get; set; } = true; // Accept silver match after minSearchDuration window; avoids waiting full buffer for good-enough results
     public bool EnableAutoAcquireOnImport { get; set; } = false; // Auto-acquire imported Spotify Ghost tracks
@@ -171,8 +174,6 @@ public class AppConfig
     public bool EnableFastLaneEarlyExit { get; set; } = true; // Idle peer winner cancels the lane immediately; avoids waiting for the rest of the stream
     public bool EnableQuickStrikeEarlyExit { get; set; } = true; // Score>95 exits the tier immediately without waiting for full buffer
     public bool EnableAccumulatorPerfectMatchShortCircuit { get; set; } = true; // Breaks collection loop when a perfect candidate arrives; most impactful speed-up
-    public bool EnableHedgedSearch { get; set; } = false; // Disabled — causes delays and complexity
-    public int HedgedSearchDelaySeconds { get; set; } = 8; // Delay MP3 hedge so FLAC lanes get first chance to settle
     public bool EnableMp3Fallback { get; set; } = true; // Allow MP3 download when lossless is unavailable; set false for strict lossless-only
     public bool EnableHedgedDownloadFailover { get; set; } = false; // Disabled — use single best match only
     public bool IsSoulseekSupporter { get; set; } = false;
@@ -180,7 +181,25 @@ public class AppConfig
     public string? DownloadDirectory { get; set; }
     public string? SharedFolderPath { get; set; }
     public bool EnableLibrarySharing { get; set; } = true; // Reciprocal sharing improves reputation
-    public int MaxConcurrentDownloads { get; set; } = 5; // Optimized: was 2, increased for better throughput
+    /// <summary>How many people Singularity uploads to at once (1–20). Each person gets one upload at a time.</summary>
+    public int UploadSlots { get; set; } = 10;
+    /// <summary>How many files one person may have waiting or uploading; past it Singularity answers "Too many files".</summary>
+    public int UploadFilesPerPerson { get; set; } = 100;
+    /// <summary>Total upload speed limit in KB/s (kibibytes); 0 is no limit.</summary>
+    public int UploadSpeedLimitKiBps { get; set; } = 0;
+    /// <summary>
+    /// Ask for a word in chat before someone downloads: their files wait until they reply, and a reply
+    /// lets them through for 7 days. Off by default. Saved as [Library] DownloadGate.
+    /// </summary>
+    public bool DownloadGateEnabled { get; set; } = false;
+    /// <summary>
+    /// The user's own chat message with the word; empty for the standard one. {word} becomes the word,
+    /// {days} the days an unlock lasts. Saved as [Library] DownloadGateMessage.
+    /// </summary>
+    public string DownloadGateMessage { get; set; } = string.Empty;
+    /// <summary>People who skip the download word check. Saved as [Library] TrustedUsers.</summary>
+    public List<string> TrustedUsers { get; set; } = new();
+    public int MaxConcurrentDownloads { get; set; } = 3; // Fewer connections at once keeps Windows from running out of sockets
     public string? NameFormat { get; set; } = "{artist|filename} - {title}";
     public bool CheckForDuplicates { get; set; } = true;
     public bool AutoSolveDownloadVerificationChallenges { get; set; } = true; // Auto-reply to peer "reply with this word to unlock downloads" gate-bots, only when there's a recent download attempt with that peer
@@ -208,7 +227,11 @@ public class AppConfig
     // Soulseek Network Settings (matches Soulseek.NET library defaults)
     public string SoulseekServer { get; set; } = "server.slsknet.org"; 
     public int SoulseekPort { get; set; } = 2242;
-    public int SoulseekMinorVersion { get; set; } = 2026;
+    /// <summary>
+    /// The number Singularity signs in to Soulseek with. Soulseek.NET 10's extra terms ask every program for one of
+    /// its own; 760 to 7,699,999 belong to slskd and 7702026 is ORBIT's. A constant, so no saved setting changes it.
+    /// </summary>
+    public const int SoulseekMinorVersion = 7702027;
     
     // File preference conditions
     public List<string>? PreferredFormats { get; set; } = new() { "aiff", "aif", "flac", "wav" };
@@ -237,7 +260,12 @@ public class AppConfig
     public int MaxDownloadRetries { get; set; } = 2;
     public int PeerConnectFailFastSeconds { get; set; } = 10;
     public int TransferStallTimeoutSeconds { get; set; } = 60;
-    public int MaxQueueWaitTimeMinutes { get; set; } = 30; // was 60 — re-discover sooner when a peer's queue stalls
+    /// <summary>
+    /// The longest a track waits in a peer's queue (plan decision 2). Six hours: a waiting track no longer
+    /// holds an active place (plan S9), and the longest successful wait in the 2026-12-21 test was 113 minutes.
+    /// Replaces MaxQueueWaitTimeMinutes (30), set when waiting blocked a place.
+    /// </summary>
+    public int LongestPeerWaitMinutes { get; set; } = 360;
     // Brain 2.0 & Quality Guard
     public SearchPolicy SearchPolicy { get; set; } = SearchPolicy.QualityFirst(); // [NEW] The "Biggers App" Search Policy
 
@@ -278,7 +306,20 @@ public class AppConfig
     public double FuzzyMatchThreshold { get; set; } = 0.70; // Minimum similarity score (0.0-1.0) for fuzzy matching
     
     // Gatekeeper
-    public List<string> BlacklistedUsers { get; set; } = new(); // Users to strictly ignore (e.g. ad-bots, fakes)
+    /// <summary>
+    /// Blocked people: Singularity doesn't download from them, and they get no search replies, no browsing and
+    /// no downloads from this library. Saved as [Library] BlockedUsers.
+    /// </summary>
+    public List<string> BlacklistedUsers { get; set; } = new();
+    /// <summary>Whether a Soulseek name is on the trusted list, which skips the download word check.</summary>
+    public bool IsUserTrusted(string? username)
+        => !string.IsNullOrWhiteSpace(username)
+           && TrustedUsers.Any(t => string.Equals(t?.Trim(), username.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether a Soulseek name is on the block list (names compare without case).</summary>
+    public bool IsUserBlocked(string? username)
+        => !string.IsNullOrWhiteSpace(username)
+           && BlacklistedUsers.Any(b => string.Equals(b?.Trim(), username.Trim(), StringComparison.OrdinalIgnoreCase));
     
     // Library UI - Column Order Persistence
     public string LibraryColumnOrder { get; set; } = ""; // Comma-separated column IDs (empty = use default)
@@ -311,11 +352,10 @@ public class AppConfig
 
     // Automatic Downloads Strict Mode (Investigation & Hardening)
     // Opt-in, local-only hardening layer for exact-first, filtered-fallback automatic downloads
-    public bool EnableAutoDownloadStrictMode { get; set; } = false; // Disabled by default
-    public int AutoDownloadInitialWaitMs { get; set; } = 4000; // Fast window: wait for fast peers (default 3-5s)
-    public int AutoDownloadExtendedWaitMs { get; set; } = 20000; // Extended window: fallback search (default 20-30s)
-    public List<string>? AutoDownloadAllowedExtensions { get; set; } = new() { "flac", "wav", "aiff", "aif", "ape", "alac" }; // Conservative defaults
-    public long AutoDownloadMinFileSizeBytes { get; set; } = 1024 * 500; // 500 KB minimum (anti-stub)
+    // Implied-bitrate plausibility (issue #234): catches previews/truncated files that pass a flat floor.
+    public int AutoDownloadLosslessMinImpliedKbps { get; set; } = 400;
+    public int AutoDownloadLossyMinImpliedKbps { get; set; } = 96;
+    public double AutoDownloadLossyDeclaredBitrateRatio { get; set; } = 0.6;
     public int AutoDownloadMinBitrateKbps { get; set; } = 320; // Conservative for fallback tier
     public int AutoDownloadMinMatchScore { get; set; } = 75; // Minimum score required to accept a candidate
     public bool AutoDownloadExactFirstOnly { get; set; } = false; // When true, reject all fuzzy/template matches
@@ -324,6 +364,11 @@ public class AppConfig
     public int AutoDownloadMaxCandidatesToScore { get; set; } = 50; // Cap scoring to top 50 for determinism
     public string? AutoDownloadExcludedPhrases { get; set; } = "remix,cover,live,acoustic"; // Comma-separated phrases to exclude
     public bool AutoDownloadDiagnosticsEnabled { get; set; } = false; // Local-only diagnostic logging to PlaylistActivityLogEntity
+    public bool EnableAutoDownloadStrictMode { get; set; } = false; // Disabled by default
+    public int AutoDownloadInitialWaitMs { get; set; } = 4000; // Fast window: wait for fast peers (default 3-5s)
+    public int AutoDownloadExtendedWaitMs { get; set; } = 20000; // Extended window: fallback search (default 20-30s)
+    public List<string>? AutoDownloadAllowedExtensions { get; set; } = new() { "flac", "wav", "aiff", "aif", "ape", "alac" }; // Conservative defaults
+    public long AutoDownloadMinFileSizeBytes { get; set; } = 1024 * 500; // 500 KB minimum (anti-stub)
 
     // Update check — a single unauthenticated GET to the public GitHub Releases API at most once
     // per CheckInterval, comparing tag_name against this build's own version. No telemetry, no

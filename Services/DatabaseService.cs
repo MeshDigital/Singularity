@@ -361,11 +361,13 @@ public class DatabaseService
         string? state = null,
         string? error = null,
         DateTime? completedAt = null,
-        string? stalledReason = null)
+        string? stalledReason = null,
+        bool setNextSearchAt = false,
+        DateTime? nextSearchAt = null)
     {
         return await _trackRepository.UpdatePlaylistTrackStatusAndRecalculateJobsAsync(
             trackUniqueHash, newStatus, resolvedPath, searchRetryCount, notFoundRestartCount,
-            state, error, completedAt, stalledReason);
+            state, error, completedAt, stalledReason, setNextSearchAt, nextSearchAt);
     }
 
     public async Task<List<Guid>> BulkUpdatePlaylistTrackStatusAsync(
@@ -1284,11 +1286,15 @@ public class DatabaseService
             .Where(j => !j.IsDeleted)
             .Select(j => j.Id);
             
-        // 2. Query Pending (Status=0) tracks
+        // 2. Query Pending (Status=0) tracks, and tracks not found earlier whose next search is due
+        // (SearchRetrySchedule): those are Failed with a next search time.
         // Rule: Priority ASC (0, 1, 10...), then AddedAt ASC (FIFO)
+        var now = DateTime.UtcNow;
         var query = context.PlaylistTracks
             .AsNoTracking()
-            .Where(t => validJobIds.Contains(t.PlaylistId) && t.Status == TrackStatus.Missing);
+            .Where(t => validJobIds.Contains(t.PlaylistId) && (
+                        (t.Status == TrackStatus.Missing && (t.NextSearchAt == null || t.NextSearchAt <= now))
+                        || (t.Status == TrackStatus.Failed && t.NextSearchAt != null && t.NextSearchAt <= now)));
 
         if (excludeIds.Any())
         {
@@ -1509,9 +1515,12 @@ public class DatabaseService
     {
         using var context = new AppDbContext();
 
+        var now = DateTime.UtcNow;
         var query = context.PlaylistTracks
             .AsNoTracking()
-            .Where(t => t.PlaylistId == projectId && t.Status == TrackStatus.Missing);
+            .Where(t => t.PlaylistId == projectId && (
+                        (t.Status == TrackStatus.Missing && (t.NextSearchAt == null || t.NextSearchAt <= now))
+                        || (t.Status == TrackStatus.Failed && t.NextSearchAt != null && t.NextSearchAt <= now)));
 
         if (excludeIds.Any())
         {
@@ -2500,6 +2509,51 @@ public class DatabaseService
             .ConfigureAwait(false);
     }
 
+    // ── Sharing: what people got from this library ──────────────────────────────
+
+    public async Task RecordUploadAsync(Data.Entities.UploadHistoryEntity entity)
+    {
+        await _writeSemaphore.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            using var context = new AppDbContext();
+            context.UploadHistory.Add(entity);
+            await context.SaveChangesAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            _writeSemaphore.Release();
+        }
+    }
+
+    /// <summary>What one person asked for from this library, newest first.</summary>
+    public async Task<List<Data.Entities.UploadHistoryEntity>> GetUploadHistoryForUserAsync(string username, int limit = 200)
+    {
+        using var context = new AppDbContext();
+        return await context.UploadHistory
+            .Where(x => x.PeerUsername == username)
+            .OrderByDescending(x => x.FinishedAtUtc)
+            .Take(limit)
+            .ToListAsync()
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>Everyone who asked for files from this library, with counts.</summary>
+    public async Task<List<UserUploadSummary>> GetUploadedUsersSummaryAsync()
+    {
+        using var context = new AppDbContext();
+        return await context.UploadHistory
+            .GroupBy(x => x.PeerUsername)
+            .Select(g => new UserUploadSummary(
+                g.Key,
+                g.Count(),
+                g.Count(x => x.Outcome == Data.Entities.UploadHistoryEntity.Completed),
+                g.Where(x => x.Outcome == Data.Entities.UploadHistoryEntity.Completed).Sum(x => x.SizeBytes),
+                g.Max(x => x.FinishedAtUtc)))
+            .ToListAsync()
+            .ConfigureAwait(false);
+    }
+
     // ── Social: 1:1 private messages ─────────────────────────────────────────────
 
     /// <summary>
@@ -2716,6 +2770,14 @@ public readonly record struct UserDownloadSummary(
     int TotalDownloads,
     int CompletedDownloads,
     DateTime LastDownloadedAtUtc);
+
+/// <summary>Per-person upload counts, grouped from UploadHistory: everything asked for, what was sent, and when last.</summary>
+public readonly record struct UserUploadSummary(
+    string Username,
+    int TotalFiles,
+    int CompletedFiles,
+    long CompletedBytes,
+    DateTime LastAtUtc);
 
 /// <summary>A 1:1 conversation's most recent message — powers the Users page's Conversations list.</summary>
 public readonly record struct ConversationSummary(

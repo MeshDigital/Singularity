@@ -284,6 +284,41 @@ public class PlaylistTrack
     public int SearchRetryCount { get; set; } = 0;
     public int NotFoundRestartCount { get; set; } = 0;
 
+    /// <summary>UTC time before which no automatic search runs for this track (SearchRetrySchedule).</summary>
+    public DateTime? NextSearchAt { get; set; }
+
+    /// <summary>Set by a manual retry: search once even if the name seems blocked (BlockedNameMonitor). Not saved.</summary>
+    public bool SearchEvenIfBlocked { get; set; }
+
+    /// <summary>
+    /// The user asked for an MP3 of this track, on a profile that doesn't allow MP3 (plan S13, decision 3:
+    /// offered per track, never automatic). Not saved: after a restart the track looks for lossless again.
+    /// </summary>
+    public bool Mp3AskedFor { get; set; }
+
+    /// <summary>What the last automatic search heard, for "Why is this missing?" (plan S13). Not saved.</summary>
+    public string? LastSearchSummary { get; set; }
+
+    /// <summary>
+    /// Transient chosen search/share source (<see cref="Track"/> with peer username, remote file
+    /// path, and size) carried from Search or Users into DownloadManager so Singularity asks that peer
+    /// directly before falling back to a network search (#842). Not persisted to SQLite.
+    /// </summary>
+    public Track? ChosenSource { get; set; }
+
+    /// <summary>
+    /// Transient notice shown on a Download Center row when <see cref="ChosenSource"/> failed and
+    /// Singularity fell back to searching other peers (#842).
+    /// </summary>
+    public string? ChosenPeerFallbackMessage { get; set; }
+
+    /// <summary>
+    /// Artist and title were read from a search result's remote path, not from a playlist, so the
+    /// downloaded file's own tags name it better and it is filed under those (#861). Not persisted.
+    /// </summary>
+    public bool NamesFromFilePath { get; set; }
+
+
     public WaveformAnalysisData WaveformDataObj => new WaveformAnalysisData
     {
         PeakData = WaveformData ?? Array.Empty<byte>(),

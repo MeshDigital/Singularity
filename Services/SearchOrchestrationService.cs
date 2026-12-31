@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Avalonia.Threading;
 using Microsoft.Extensions.Logging;
 using Singularity.Configuration;
+using Singularity.Events;
 using Singularity.Models;
 using Singularity.Services.InputParsers;
 using Singularity.Services.Ranking;
@@ -23,10 +24,7 @@ namespace Singularity.Services;
 /// </summary>
 public class SearchOrchestrationService
 {
-    private static readonly HashSet<string> LosslessFormats = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "flac", "wav", "aif", "aiff", "ape", "alac"
-    };
+    private static IReadOnlySet<string> LosslessFormats => Singularity.Services.Audio.AudioFormats.LosslessTokenSet;
 
     private static readonly string[] StrictLosslessNegativeTokens =
     {
@@ -136,9 +134,14 @@ public class SearchOrchestrationService
         bool isAlbumSearch,
         bool fastClearance = false,
         int maxResultsPerLane = 5,
+        SearchTimeBudget? timeBudget = null,
+        Action<SearchReplySummary>? onReplies = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var searchPlan = _searchNormalization.BuildSearchPlan(target, query);
+        // Automatic track searches send exactly the query they are given: DownloadDiscoveryService
+        // plans the whole list (SearchNormalizationService.PlanTrackQueries), so adding relaxed and
+        // artist-only variations here only repeated words it had sent or chose not to send.
+        var searchPlan = new SearchPlan(_searchNormalization.ExtractTargetMetadata(target), query, null, null);
         await foreach (var track in SearchAsyncCore(
             query,
             searchPlan,
@@ -149,7 +152,11 @@ public class SearchOrchestrationService
             fastClearance,
             maxResultsPerLane,
             progressiveYield: false,
-            cancellationToken))
+            cancellationToken,
+            timeBudget,
+            onReplies,
+            onSent: () => _eventBus.Publish(new TrackSearchSentEvent(target.TrackUniqueHash)),
+            oneCopyPerSong: false))
         {
             yield return track;
         }
@@ -165,10 +172,16 @@ public class SearchOrchestrationService
         bool fastClearance,
         int maxResultsPerLane,
         bool progressiveYield,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        [EnumeratorCancellation] CancellationToken cancellationToken,
+        SearchTimeBudget? timeBudget = null,
+        Action<SearchReplySummary>? onReplies = null,
+        Action? onSent = null,
+        bool oneCopyPerSong = true)
     {
         var banRemaining = _searchBanUntilUtc - DateTime.UtcNow;
-        if (banRemaining > TimeSpan.Zero)
+        // Automatic searches wait in the adapter until the ban is over. Ending them here reported every
+        // waiting track as "not found".
+        if (progressiveYield && banRemaining > TimeSpan.Zero)
         {
             _logger.LogWarning(
                 "[SearchOrchestration] Search blocked for '{Query}' — server ban active for {Remaining:F0}s more.",
@@ -177,7 +190,7 @@ public class SearchOrchestrationService
         }
 
         var activeNow = Math.Max(1, Volatile.Read(ref _activeSearchCount) + 1);
-        var executionProfile = SearchLoadSheddingPolicy.Compute(_config, activeNow);
+        var executionProfile = SearchLoadSheddingPolicy.Compute(_config, activeNow) with { Interactive = progressiveYield, Replied = onReplies, Dispatched = onSent };
 
         var generatedLanes = searchPlan.EnumerateLanes().ToList();
 
@@ -271,9 +284,12 @@ public class SearchOrchestrationService
                     executionProfile,
                     maxResultsPerLane,
                     progressiveYield,
+                    timeBudget,
                     cancellationToken))
                 {
-                    if (seenHashes.Add(track.UniqueHash))
+                    // The Search page shows one row per song; an automatic track search keeps every
+                    // peer's copy, so a failed source has a spare (plan S6).
+                    if (seenHashes.Add(oneCopyPerSong ? track.UniqueHash : $"{track.Username}\n{track.Filename}"))
                     {
                         yield return track;
                         totalFound++;
@@ -358,10 +374,7 @@ public class SearchOrchestrationService
         if (track.CurrentRank < minimumScore)
             return false;
 
-        if (track.QueueLength > ScoringConstants.Availability.FastLaneMaxQueue)
-            return false;
-
-        if (!track.HasFreeUploadSlot && track.QueueLength != 0)
+        if (!PeerAvailability.CanStartNow(track))
             return false;
 
         var ext = track.GetExtension().ToLowerInvariant();
@@ -373,8 +386,7 @@ public class SearchOrchestrationService
             return false;
         }
 
-        var isLossless = ext is "flac" or "wav" or "aif" or "aiff" or "ape" or "alac" ||
-                         format is "flac" or "wav" or "aif" or "aiff" or "ape" or "alac";
+        var isLossless = Singularity.Services.Audio.AudioFormats.IsLossless(ext) || Singularity.Services.Audio.AudioFormats.IsLossless(format);
 
         var effectiveMinBitrate = Math.Max(minBitrate, ScoringConstants.Availability.FastLaneMinBitrate);
         return isLossless || track.Bitrate >= effectiveMinBitrate;
@@ -398,6 +410,7 @@ public class SearchOrchestrationService
         SearchExecutionProfile executionProfile,
         int maxResultsToYield,
         bool progressiveYield,
+        SearchTimeBudget? timeBudget,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         // Brain buffer: desperate lanes get the full accumulator window.
@@ -460,7 +473,7 @@ public class SearchOrchestrationService
                 progressiveCandidateCount++;
                 yield return track;
 
-                if (_config.EnableAccumulatorPerfectMatchShortCircuit && IsPerfectAccumulatorWinner(track, target, formatFilter, minBitrate))
+                if (_config!.EnableAccumulatorPerfectMatchShortCircuit && IsPerfectAccumulatorWinner(track, target, formatFilter, minBitrate))
                 {
                     _logger.LogInformation(
                         "Search accumulator short-circuit: found ideal candidate for '{Query}' from {User}.",
@@ -470,7 +483,7 @@ public class SearchOrchestrationService
                         "[SEARCH_AUDIT] Query='{Query}' NetworkQuery='{NetworkQuery}' Lane={Lane} Progressive=true Candidates={Count} Outcome=ShortCircuit",
                         normalizedQuery, networkQuery, lane, progressiveCandidateCount);
                     var fireAndForgetShortCircuit = _diagnostics.LogSearchResolvedAsync(
-                        trackHash: null, normalizedQuery, $"{progressiveCandidateCount} candidate(s) — short-circuit match",
+                        trackHash: null, normalizedQuery, $"{Singularity.Utils.CountFormat.Of(progressiveCandidateCount, "candidate")} — short-circuit match",
                         details: new { networkQuery, lane = lane.ToString(), progressive = true, progressiveCandidateCount, outcome = "ShortCircuit" });
                     yield break;
                 }
@@ -480,14 +493,25 @@ public class SearchOrchestrationService
                 "[SEARCH_AUDIT] Query='{Query}' NetworkQuery='{NetworkQuery}' Lane={Lane} Progressive=true Candidates={Count} Outcome=Exhausted",
                 normalizedQuery, networkQuery, lane, progressiveCandidateCount);
             var fireAndForgetExhausted = _diagnostics.LogSearchResolvedAsync(
-                trackHash: null, normalizedQuery, $"{progressiveCandidateCount} candidate(s) — {(progressiveCandidateCount == 0 ? "no results" : "exhausted, no short-circuit")}",
+                trackHash: null, normalizedQuery, $"{Singularity.Utils.CountFormat.Of(progressiveCandidateCount, "candidate")} — {(progressiveCandidateCount == 0 ? "no results" : "exhausted, no short-circuit")}",
                 details: new { networkQuery, lane = lane.ToString(), progressive = true, progressiveCandidateCount, outcome = "Exhausted" });
             yield break;
         }
 
         var bufferedTracks = new List<Track>();
-        using var brainBufferCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        brainBufferCts.CancelAfter(TimeSpan.FromSeconds(brainBufferSeconds));
+        using var brainBuffer = new SearchTimeBudget(TimeSpan.FromSeconds(brainBufferSeconds), cancellationToken);
+        var sent = 0;
+        var onSent = executionProfile.Dispatched;
+        executionProfile = executionProfile with
+        {
+            Dispatched = () =>
+            {
+                Interlocked.Exchange(ref sent, 1);
+                brainBuffer.Resume();
+                timeBudget?.Resume();
+                onSent?.Invoke();
+            }
+        };
 
         try
         {
@@ -501,7 +525,7 @@ public class SearchOrchestrationService
                     minBitrate,
                     maxBitrate,
                     executionProfile,
-                    brainBufferCts.Token);
+                    brainBuffer.Token);
             }
             else
             {
@@ -512,12 +536,12 @@ public class SearchOrchestrationService
                     (minBitrate, maxBitrate),
                     DownloadMode.Normal,
                     executionProfile,
-                    brainBufferCts.Token))
+                    brainBuffer.Token))
                 {
                     _safetyFilter.EvaluateSafety(track, normalizedQuery, allowLossy, _config?.SearchPolicy);
                     bufferedTracks.Add(track);
 
-                    if (_config.EnableAccumulatorPerfectMatchShortCircuit && IsPerfectAccumulatorWinner(track, target, formatFilter, minBitrate))
+                    if (_config!.EnableAccumulatorPerfectMatchShortCircuit && IsPerfectAccumulatorWinner(track, target, formatFilter, minBitrate))
                     {
                         _logger.LogInformation(
                             "Search accumulator short-circuit: found ideal candidate for '{Query}' from {User}.",
@@ -528,12 +552,16 @@ public class SearchOrchestrationService
                 }
             }
         }
-        catch (OperationCanceledException) when (brainBufferCts.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (brainBuffer.Token.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
         {
             _logger.LogDebug("Brain buffer window elapsed for {Lane} query '{Query}'. Ranking {Count} buffered candidates.",
                 lane,
                 normalizedQuery,
                 bufferedTracks.Count);
+        }
+        finally
+        {
+            if (Interlocked.Exchange(ref sent, 0) == 1) timeBudget?.Pause();
         }
 
         if (bufferedTracks.Count == 0)
@@ -599,6 +627,7 @@ public class SearchOrchestrationService
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
+                // intentional: caller cancelled the federated search stream.
             }
             catch (Exception ex)
             {
@@ -617,7 +646,7 @@ public class SearchOrchestrationService
             {
                 bufferedTracks.Add(track);
 
-                if (_config.EnableAccumulatorPerfectMatchShortCircuit && IsPerfectAccumulatorWinner(track, target, formatFilter, minBitrate))
+                if (_config!.EnableAccumulatorPerfectMatchShortCircuit && IsPerfectAccumulatorWinner(track, target, formatFilter, minBitrate))
                 {
                     _logger.LogInformation(
                         "Desperate lane short-circuit: found ideal candidate for '{Query}' from {User}.",
@@ -635,6 +664,7 @@ public class SearchOrchestrationService
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
+                // intentional: caller cancelled the federated search stream.
             }
         }
 
@@ -657,7 +687,7 @@ public class SearchOrchestrationService
         if (fitScore < 85)
             return false;
 
-        return track.QueueLength == 0 || track.HasFreeUploadSlot;
+        return PeerAvailability.CanStartNow(track);
     }
 
     private double CalculateAccumulatorFitScore(
@@ -743,7 +773,7 @@ public class SearchOrchestrationService
         var policy  = _config?.SearchPolicy ?? SearchPolicy.QualityFirst();
         var tieredComparer = new TieredTrackComparer(policy, searchTrack);
 
-        var rankedResults = ResultSorter.OrderResults(results, searchTrack, evaluator)
+        var rankedResults = ResultSorter.OrderResults(results, searchTrack, evaluator, RankingWeights)
             .Select(track =>
             {
                 var fitScore = CalculateAccumulatorFitScore(track, target, formatFilter, minBitrate);
@@ -756,7 +786,7 @@ public class SearchOrchestrationService
                     hasFreeUploadSlot: track.HasFreeUploadSlot);
                 EnsureBlendTelemetryMetadata(track, baseMatchScore, fitScore, 0.5, finalScore);
                 var existingBreakdown = track.ScoreBreakdown;
-                var blendBreakdown = $"Blend: Match={baseMatchScore:F1}, Fit={fitScore:F1}, Rel=0.50, Queue={track.QueueLength}, FreeSlot={track.HasFreeUploadSlot}, Final={finalScore:F1}";
+                var blendBreakdown = NumFormat.Ui($"Blend: Match={baseMatchScore:F1}, Fit={fitScore:F1}, Rel=0.50, Queue={track.QueueLength}, FreeSlot={track.HasFreeUploadSlot}, Final={finalScore:F1}");
                 track.ScoreBreakdown = string.IsNullOrWhiteSpace(existingBreakdown)
                     ? blendBreakdown
                     : $"{existingBreakdown}; {blendBreakdown}";
@@ -777,6 +807,24 @@ public class SearchOrchestrationService
         return rankedResults;
     }
 
+#pragma warning disable CS0618 // CustomWeights holds the Search page's Ranking sliders (#884).
+    private ScoringWeights? RankingWeights => _config?.CustomWeights;
+#pragma warning restore CS0618
+
+    /// <summary>
+    /// Scores results a search already returned again, on the same 0–100 scale the search gave
+    /// them. The Search page calls this when a format chip, a weight or "Clear" changes. It used
+    /// to call <see cref="ResultSorter.CalculateRank"/> directly, which scores 0–1, so one click
+    /// turned every Match of ~70 into ~1.
+    /// </summary>
+    public void RescoreResults(IEnumerable<Track> tracks, string query, string preferredFormats, int minBitrate, int maxBitrate)
+    {
+        var target = _searchNormalization.BuildSearchPlan(query).Target;
+        var formatFilter = preferredFormats.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var track in tracks)
+            ScoreSingleTrack(track, target, query, formatFilter, minBitrate, maxBitrate);
+    }
+
     // Score a single track in-place so it can be yielded immediately in progressive mode.
     private void ScoreSingleTrack(Track track, TargetMetadata target, string normalizedQuery, string[] formatFilter, int minBitrate, int maxBitrate)
     {
@@ -787,7 +835,7 @@ public class SearchOrchestrationService
         if (minBitrate > 0 || maxBitrate > 0)
             evaluator.AddPreferred(new BitrateCondition { MinBitrate = minBitrate > 0 ? minBitrate : null, MaxBitrate = maxBitrate > 0 ? maxBitrate : null });
 
-        ResultSorter.CalculateRank(track, searchTrack, evaluator);
+        ResultSorter.CalculateRank(track, searchTrack, evaluator, RankingWeights);
 
         var fitScore = CalculateAccumulatorFitScore(track, target, formatFilter, minBitrate);
         var baseMatchScore = SearchCandidateRankingPolicy.MatchScoreFromRank(track.CurrentRank);
@@ -906,7 +954,7 @@ public class SearchOrchestrationService
         _logger.LogDebug("[SEARCH_AUDIT] Candidates {Payload}", JsonSerializer.Serialize(audit.Candidates));
         _logger.LogDebug("[SEARCH_AUDIT] Winners {Payload}", JsonSerializer.Serialize(audit.Winners));
 
-        var summary = $"{audit.CandidateCount} candidate(s), {audit.WinnerCount} winner(s)" + (audit.WinnerCount == 0 ? " — no match" : "");
+        var summary = $"{Singularity.Utils.CountFormat.Of(audit.CandidateCount, "candidate")}, {Singularity.Utils.CountFormat.Of(audit.WinnerCount, "winner")}" + (audit.WinnerCount == 0 ? " — no match" : "");
         var fireAndForget = _diagnostics.LogSearchResolvedAsync(
             trackHash: null, audit.Query, summary,
             details: new { audit.NetworkQuery, audit.CandidateCount, audit.WinnerCount, audit.BufferSeconds, audit.Candidates, audit.Winners });

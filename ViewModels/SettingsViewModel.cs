@@ -145,6 +145,150 @@ public class SettingsViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    /// <summary>How many people Singularity uploads to at once; each person gets one upload at a time.</summary>
+    public int UploadSlots
+    {
+        get => _config.UploadSlots;
+        set => SetSharingLimit(value, _config.UploadSlots, v => _config.UploadSlots = v);
+    }
+
+    /// <summary>How many files one person may have waiting or uploading before Singularity answers "Too many files".</summary>
+    public int UploadFilesPerPerson
+    {
+        get => _config.UploadFilesPerPerson;
+        set => SetSharingLimit(value, _config.UploadFilesPerPerson, v => _config.UploadFilesPerPerson = v);
+    }
+
+    /// <summary>Total upload speed limit in KB/s; 0 is no limit.</summary>
+    public int UploadSpeedLimitKiBps
+    {
+        get => _config.UploadSpeedLimitKiBps;
+        set => SetSharingLimit(Math.Max(0, value), _config.UploadSpeedLimitKiBps, v => _config.UploadSpeedLimitKiBps = v);
+    }
+
+    /// <summary>Blocked people, one Soulseek name per line.</summary>
+    public string BlockedUsersText
+    {
+        get => string.Join(Environment.NewLine, _config.BlacklistedUsers);
+        set => SetNameList(value, _config.BlacklistedUsers, names => _config.BlacklistedUsers = names);
+    }
+
+    /// <summary>Ask for a word in chat before someone downloads (the download gate).</summary>
+    public bool DownloadGateEnabled
+    {
+        get => _config.DownloadGateEnabled;
+        set
+        {
+            if (_config.DownloadGateEnabled == value)
+                return;
+
+            _config.DownloadGateEnabled = value;
+            OnPropertyChanged();
+            SaveSettings();
+            // Turned off: held files start now.
+            _ = Task.Run(() => _soulseek.ApplySharingLimitsAsync());
+        }
+    }
+
+    /// <summary>The user's own message with the word; empty for the standard one.</summary>
+    public string DownloadGateMessage
+    {
+        get => _config.DownloadGateMessage;
+        set
+        {
+            var text = Singularity.Services.Sharing.DownloadGate.NormaliseMessage(value);
+            if (text == _config.DownloadGateMessage)
+                return;
+
+            _config.DownloadGateMessage = text;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(DownloadGateMessagePreview));
+            SaveSettings();
+        }
+    }
+
+    /// <summary>The message as someone would get it, with an example word.</summary>
+    public string DownloadGateMessagePreview
+        => Singularity.Services.Sharing.DownloadGate.WordMessage("4821", _config.DownloadGateMessage);
+
+    /// <summary>People who skip the download word check, one Soulseek name per line.</summary>
+    public string TrustedUsersText
+    {
+        get => string.Join(Environment.NewLine, _config.TrustedUsers);
+        set => SetNameList(value, _config.TrustedUsers, names => _config.TrustedUsers = names);
+    }
+
+    private void SetNameList(string? text, List<string> current, Action<List<string>> store, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
+    {
+        var names = (text ?? string.Empty)
+            .Split(new[] { '\r', '\n', ',' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (names.SequenceEqual(current, StringComparer.OrdinalIgnoreCase))
+            return;
+
+        store(names);
+        OnPropertyChanged(name);
+        SaveSettings();
+        _ = Task.Run(() => _soulseek.ApplySharingLimitsAsync());
+    }
+
+    private void SetSharingLimit(int value, int current, Action<int> store, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
+    {
+        if (value == current)
+            return;
+
+        store(value);
+        OnPropertyChanged(name);
+        SaveSettings();
+        _ = Task.Run(() => _soulseek.ApplySharingLimitsAsync());
+    }
+
+    /// <summary>Ask the router to open the Soulseek port (UPnP).</summary>
+    public bool SoulseekOpensRouterPort
+    {
+        get => _config.UseUPnP;
+        set
+        {
+            if (_config.UseUPnP == value) return;
+            _config.UseUPnP = value;
+            OnPropertyChanged();
+            SaveSettings();
+        }
+    }
+
+    public int SoulseekListenPort
+    {
+        get => _config.ListenPort;
+        set
+        {
+            if (_config.ListenPort == value) return;
+            if (!Services.Setup.PortProbe.IsFree(value))
+            {
+                _eventBus.Publish(new ToastRequestedEvent("Port in use",
+                    $"Another program uses port {value}. Singularity stays on {_config.ListenPort}.", NotificationType.Warning, TimeSpan.FromSeconds(6)));
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => OnPropertyChanged()); // after the field is done writing
+                return;
+            }
+            _config.ListenPort = value;
+            OnPropertyChanged();
+            SaveSettings();
+        }
+    }
+
+    public string SoulseekReachText => _soulseek.Reachability?.Explain(SoulseekIsConnected) ?? "";
+    public string SoulseekRouterText => _soulseek.Reachability?.RouterText ?? "";
+    public bool SoulseekIsReachable => SoulseekIsConnected && _soulseek.Reachability?.Reach == Services.Network.PeerReach.Yes;
+    public bool SoulseekIsUnreachable => SoulseekIsConnected && _soulseek.Reachability?.Reach == Services.Network.PeerReach.No;
+
+    private void OnReachabilityChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(RaiseReachability);
+
+    private void RaiseReachability()
+    {
+        foreach (var name in new[] { nameof(SoulseekReachText), nameof(SoulseekRouterText), nameof(SoulseekIsReachable), nameof(SoulseekIsUnreachable) })
+            OnPropertyChanged(name);
+    }
+
     /// <summary>Toggle for the live network-activity feed (Soulseek + HTTP + socket/DNS). Local-only.</summary>
     public bool EnableNetworkActivityMonitor
     {
@@ -1705,7 +1849,10 @@ public class SettingsViewModel : INotifyPropertyChanged, IDisposable
         private set
         {
             if (SetProperty(ref _soulseekIsConnected, value))
+            {
                 OnPropertyChanged(nameof(SoulseekIsDisconnected));
+                RaiseReachability();
+            }
         }
     }
     public bool SoulseekIsDisconnected => !_soulseekIsConnected;
@@ -1837,6 +1984,7 @@ public class SettingsViewModel : INotifyPropertyChanged, IDisposable
 
         // Initialize connected state and subscribe to lifecycle events
         SoulseekIsConnected = _soulseek.IsConnected;
+        if (_soulseek.Reachability is { } reachability) reachability.Changed += OnReachabilityChanged;
         _soulseekLifecycleSubscription = _eventBus
             .GetEvent<ConnectionLifecycleStateChangedEvent>()
             .Subscribe(OnSoulseekLifecycleChanged);
@@ -2722,6 +2870,7 @@ public class SettingsViewModel : INotifyPropertyChanged, IDisposable
         _shareHealthSubscription = null;
 
         _soulseekLifecycleSubscription?.Dispose();
+        if (_soulseek.Reachability is { } reachability) reachability.Changed -= OnReachabilityChanged;
         _soulseekLifecycleSubscription = null;
         
         _authWatchdogCts?.Cancel();

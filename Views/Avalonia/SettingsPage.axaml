@@ -103,7 +103,7 @@
             <!-- Soulseek Connection (first-run: credentials live here) -->
             <Border Background="#0D1117" CornerRadius="8" Padding="20" BorderBrush="{DynamicResource BrushAccent}" BorderThickness="1"
                     Tag="Soulseek Connection||Enter your Soulseek username and password here. These credentials are used to connect to the Soulseek P2P network for searching and downloading music. Your password is stored locally and never sent anywhere except the Soulseek server."
-                    IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Soulseek Connection username auto-connect startup remember password connect disconnect reconnect'}">
+                    IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Soulseek Connection username auto-connect startup remember password connect disconnect reconnect router port UPnP reachable forwarding'}">
                 <StackPanel Spacing="16">
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Grid.Column="0" Spacing="4">
@@ -172,6 +172,28 @@
                                FontSize="12"
                                TextWrapping="Wrap"
                                IsVisible="{Binding SoulseekConnectionStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Can others reach you?" Foreground="{DynamicResource BrushText1}" FontSize="13"/>
+                            <TextBlock Text="{Binding SoulseekReachText}" Foreground="{DynamicResource BrushText2}" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Open the port on my router" Foreground="{DynamicResource BrushText1}" FontSize="13"/>
+                            <TextBlock Text="{Binding SoulseekRouterText}" Foreground="{DynamicResource BrushText2}" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding SoulseekOpensRouterPort, Mode=TwoWay}" OnContent="On" OffContent="Off" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Port" Foreground="{DynamicResource BrushText1}" FontSize="13"/>
+                            <TextBlock Text="TCP. Forwarding it by hand? Use this number." Foreground="{DynamicResource BrushText2}" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <NumericUpDown Grid.Column="1" Width="140" Value="{Binding SoulseekListenPort, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" Minimum="1024" Maximum="65535" Increment="1" FormatString="0" VerticalAlignment="Center"/>
+                    </Grid>
                 </StackPanel>
             </Border>
 
@@ -626,7 +648,7 @@
             <!-- Library Sharing -->
             <Border Background="#0D1117" CornerRadius="8" Padding="20" BorderBrush="#1DB954" BorderThickness="1"
                     Tag="Library Sharing||When enabled, Singularity shares every folder in your Library Sources (Library tab) with other Soulseek users, plus any additional folder you add below. Set upload speed limits to avoid saturating your connection."
-                    IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Library Sharing share folders reputation upload additional folder'}">
+                    IsVisible="{Binding SettingsSearchText, Converter={StaticResource SettingsSearchMatchConverter}, ConverterParameter='Library Sharing share folders reputation upload additional folder slots speed limit files per person blocked people trusted word check scrapers'}">
                 <StackPanel Spacing="16">
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Grid.Column="0" Spacing="4">
@@ -689,6 +711,58 @@
                             </Button>
                         </Grid>
                     </Border>
+
+                    <!-- Upload limits, blocked people and the word check -->
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24" IsEnabled="{Binding EnableLibrarySharing}">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Upload slots" Foreground="{DynamicResource BrushText1}" FontSize="13"/>
+                            <TextBlock Text="How many people download from you at once. Each person gets one file at a time; the rest wait their turn." Foreground="{DynamicResource BrushText2}" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <NumericUpDown Grid.Column="1" Width="140" Value="{Binding UploadSlots, Mode=TwoWay}" Minimum="1" Maximum="20" Increment="1" FormatString="0" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24" IsEnabled="{Binding EnableLibrarySharing}">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Files per person" Foreground="{DynamicResource BrushText1}" FontSize="13"/>
+                            <TextBlock Text="How many files one person can have waiting. Past this they are told &quot;Too many files&quot;." Foreground="{DynamicResource BrushText2}" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <NumericUpDown Grid.Column="1" Width="140" Value="{Binding UploadFilesPerPerson, Mode=TwoWay}" Minimum="1" Maximum="1000" Increment="10" FormatString="0" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24" IsEnabled="{Binding EnableLibrarySharing}">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Upload speed limit (KB/s)" Foreground="{DynamicResource BrushText1}" FontSize="13"/>
+                            <TextBlock Text="Shared by all uploads. 0 means no limit." Foreground="{DynamicResource BrushText2}" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <NumericUpDown Grid.Column="1" Width="140" Value="{Binding UploadSpeedLimitKiBps, Mode=TwoWay}" Minimum="0" Maximum="1000000" Increment="100" FormatString="0" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Blocked people" Foreground="{DynamicResource BrushText1}" FontSize="13"/>
+                            <TextBlock Text="One Soulseek name per line. They can't search, browse or download your files, and Singularity doesn't download from them." Foreground="{DynamicResource BrushText2}" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <TextBox Grid.Column="1" Width="240" MinHeight="64" MaxHeight="160" AcceptsReturn="True" TextWrapping="NoWrap" Text="{Binding BlockedUsersText, UpdateSourceTrigger=LostFocus}" Watermark="No one"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24" IsEnabled="{Binding EnableLibrarySharing}">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Ask for a word before downloads" Foreground="{DynamicResource BrushText1}" FontSize="13"/>
+                            <TextBlock Text="The first time someone asks for a file, Singularity sends them a word in chat and holds their files until they reply with it. A reply lets them download for 7 days; no reply within an hour drops their files. Stops scrapers that never read chat." Foreground="{DynamicResource BrushText2}" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding DownloadGateEnabled, Mode=TwoWay}" OnContent="On" OffContent="Off" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24" IsVisible="{Binding DownloadGateEnabled}" IsEnabled="{Binding EnableLibrarySharing}">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Message with the word" Foreground="{DynamicResource BrushText1}" FontSize="13"/>
+                            <TextBlock Text="{}{word} becomes the word and {days} the days it unlocks. Leave empty for the standard message." Foreground="{DynamicResource BrushText2}" FontSize="12" TextWrapping="Wrap"/>
+                            <TextBlock Foreground="{DynamicResource BrushText2}" FontSize="12" TextWrapping="Wrap" Text="{Binding DownloadGateMessagePreview, StringFormat='They get: {0}'}"/>
+                        </StackPanel>
+                        <TextBox Grid.Column="1" Width="240" MinHeight="64" MaxHeight="160" TextWrapping="Wrap" MaxLength="400" Text="{Binding DownloadGateMessage, UpdateSourceTrigger=LostFocus}" Watermark="Standard message"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24" IsVisible="{Binding DownloadGateEnabled}" IsEnabled="{Binding EnableLibrarySharing}">
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Trusted people" Foreground="{DynamicResource BrushText1}" FontSize="13"/>
+                            <TextBlock Text="One Soulseek name per line. They skip the word check." Foreground="{DynamicResource BrushText2}" FontSize="12" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <TextBox Grid.Column="1" Width="240" MinHeight="64" MaxHeight="160" AcceptsReturn="True" TextWrapping="NoWrap" Text="{Binding TrustedUsersText, UpdateSourceTrigger=LostFocus}" Watermark="No one"/>
+                    </Grid>
                 </StackPanel>
             </Border>
 

@@ -50,3 +50,6 @@ public record RecoveryCompletedEvent(
     int FailureCount,
     int DeadLetterCount,
     TimeSpan RecoveryDuration);
+
+/// <summary>The order of waiting downloads changed (moved to top, playlist priority, playlists dragged).</summary>
+public record DownloadQueueReorderedEvent;

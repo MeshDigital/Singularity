@@ -120,9 +120,6 @@ public class CsvInputSource : IInputSource
             if (string.IsNullOrEmpty(title) && string.IsNullOrEmpty(album))
                 return null;
 
-            // Rows without title are album downloads
-            var mode = string.IsNullOrEmpty(title) ? DownloadMode.Album : DownloadMode.Normal;
-
             return new SearchQuery
             {
                 Title = title,
@@ -130,7 +127,6 @@ public class CsvInputSource : IInputSource
                 Album = album,
                 Length = length,
                 AlbumTrackCount = trackCount,
-                DownloadMode = mode,
                 IsEnriched = false
             };
         }

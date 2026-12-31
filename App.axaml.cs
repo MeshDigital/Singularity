@@ -324,6 +324,8 @@ public partial class App : Application
                         _ = Services.GetRequiredService<RoomChatService>();
                         _ = Services.GetRequiredService<NotificationCenterService>();
                         _ = Services.GetRequiredService<PeerVerificationChallengeService>();
+                        _ = Services.GetRequiredService<Singularity.Services.Sharing.DownloadGateService>();
+                        _ = Services.GetRequiredService<Singularity.Services.Sharing.UploadHistoryService>();
 
                         // Start IHostedService background workers (like BackgroundJobWorker)
                         try
@@ -820,6 +822,9 @@ public partial class App : Application
         services.AddSingleton<SearchOrchestrationService>();
         services.AddSingleton<DownloadOrchestrationService>();
         services.AddSingleton<IBulkOperationCoordinator, BulkOperationCoordinator>(); // Phase 10.5: Refined Workflow
+        services.AddSingleton<BlockedNameMonitor>();
+        services.AddSingleton<Singularity.Services.Sharing.DownloadGateService>();
+        services.AddSingleton<Singularity.Services.Sharing.UploadHistoryService>();
         services.AddSingleton<DownloadDiscoveryService>();
 
         

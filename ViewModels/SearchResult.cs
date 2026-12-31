@@ -38,9 +38,11 @@ public class SearchResult : INotifyPropertyChanged
     public int QueueLength => Model.QueueLength;
     
     // Rank is updated on the Model by ResultSorter, we just expose it
-    public double CurrentRank => Model.CurrentRank;
+    public double CurrentRank => Model.CurrentRank * Model.RelevanceFactor;
     public string ScoreBreakdown => Model.ScoreBreakdown ?? $"Rank: {CurrentRank:F1}";
-    public string PreferredReason => !string.IsNullOrWhiteSpace(Model.MatchReason)
+    public string PreferredReason => !string.IsNullOrWhiteSpace(Model.RelevanceNote)
+        ? Model.RelevanceNote!
+        : !string.IsNullOrWhiteSpace(Model.MatchReason)
         ? Model.MatchReason!
         : ScoreBreakdown;
     public bool HasPreferredReason => !string.IsNullOrWhiteSpace(PreferredReason);

@@ -10,11 +10,24 @@ public interface ISoulseekAdapter
     bool IsConnected { get; }
     bool IsLoggedIn { get; }
     int SharedFileCount { get; }
+
+    /// <summary>Whether others can connect to us, and the state of the port on the router.</summary>
+    Network.SoulseekReachability Reachability { get; }
+
     Task ConnectAsync(string? password = null, CancellationToken ct = default);
     Task<bool> ApplyRuntimeNetworkConfigurationAsync(CancellationToken ct = default);
     Task DisconnectAsync();
     void Disconnect();
     Task RefreshShareStateAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// The sharing limits or the block list changed: start uploads that now fit, stop those to blocked
+    /// people, and apply the upload speed limit.
+    /// </summary>
+    Task ApplySharingLimitsAsync(CancellationToken ct = default);
+
+    /// <summary>Every file uploading or waiting right now, for the Users page.</summary>
+    IReadOnlyList<Sharing.UploadQueueEntry> CurrentUploads();
     IAsyncEnumerable<Track> StreamResultsAsync(
         string query,
         IEnumerable<string>? formatFilter,
@@ -125,7 +138,16 @@ public sealed record RoomMemberSnapshot(
     int AverageSpeed,
     int FileCount,
     int DirectoryCount,
-    int? SlotsFree);
+    int? SlotsFree,
+    double? ReliabilityScore = null)
+{
+    /// <summary>True once <see cref="ReliabilityScore"/> is populated — only peers you've actually
+    /// downloaded from get a badge; unknown or never-interacted room members stay unbadged.</summary>
+    public bool HasReliabilityScore => ReliabilityScore is not null;
+
+    /// <summary>The reliability score as a whole percent (e.g. "94%"), for a compact mono badge.</summary>
+    public string ReliabilityScoreDisplay => ReliabilityScore is double s ? $"{s:P0}" : string.Empty;
+}
 
 public sealed record RoomSnapshot(string Name, bool IsPrivate, string? Owner, IReadOnlyList<RoomMemberSnapshot> Members);
 
@@ -228,6 +250,15 @@ public class DownloadProgressEventArgs : EventArgs
 
 public class DownloadCompletedEventArgs : EventArgs
 {
+    /// <summary>The download was stopped on our side (a cancel, a pause, closing the app).</summary>
+    public const string CancelledError = "Cancelled";
+
+    /// <summary>Singularity left the peer's queue on purpose (the longest wait, a free copy elsewhere, "Try another source").</summary>
+    public const string LeftQueueError = "Left the queue";
+
+    /// <summary>True when the peer didn't cause the failure, so it must not count against them.</summary>
+    public bool EndedByUs => Error is CancelledError or LeftQueueError;
+
     public string Filename { get; }
     public string Username { get; }
     public bool Success { get; }

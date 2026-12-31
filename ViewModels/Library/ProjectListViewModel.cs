@@ -871,16 +871,24 @@ public class ProjectListViewModel : INotifyPropertyChanged, IDisposable
 
     private bool TryOpenSourceUrl(string url)
     {
-        try
+        // The address came from an imported list: a web page may open, but a file is only shown in its
+        // folder and never started.
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.IsFile)
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
-            return true;
+            if (!System.IO.File.Exists(uri.LocalPath)) return false;
+            try
+            {
+                System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{uri.LocalPath}\"");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not show {Path} in its folder", uri.LocalPath);
+                return false;
+            }
         }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to open source URL {Url}", url);
-            return false;
-        }
+
+        return Singularity.Utils.ExternalUrlHelper.TryOpen(url);
     }
 
     private async Task ExecuteExportProjectAsync(PlaylistJob? job)
