@@ -1,0 +1,114 @@
+# Builds the Windows installer and zip, and tries the installer over the previous release. Runs by itself when something
+# about the release changes. To publish: run it by hand on master with "publish" ticked. It then makes the tag and a
+# pre-release from DOCS/releases/v<version>.md, with the very files that were tried.
+name: Release
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - '.github/workflows/release.yml'
+      - 'Tools/Singularity.iss'
+      - 'Tools/release-alpha.ps1'
+      - 'Tools/test-installer.ps1'
+      - 'DOCS/releases/**'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the release (makes the tag)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+jobs:
+  build:
+    name: Build and try the installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Read the version
+        id: version
+        run: |
+          $version = ([xml](Get-Content Singularity.csproj)).SelectSingleNode('//Version').InnerText.Trim()
+          if (-not (Test-Path "DOCS/releases/v$version.md")) { throw "Write DOCS/releases/v$version.md first." }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build the zip and the installer
+        run: ./Tools/release-alpha.ps1
+
+      - name: Get the previous release
+        run: gh release download v0.2.2-alpha --pattern 'Singularity-Setup-*.exe' --dir previous
+
+      - name: Try the installer
+        run: |
+          ./Tools/test-installer.ps1 -Version '${{ steps.version.outputs.version }}' `
+            -OldInstaller (Get-Item previous/*.exe).FullName `
+            -NewInstaller 'artifacts/Singularity-Setup-${{ steps.version.outputs.version }}-win-x64.exe'
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots
+          path: screenshots
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            artifacts/Singularity-${{ steps.version.outputs.version }}-win-x64.zip
+            artifacts/Singularity-Setup-${{ steps.version.outputs.version }}-win-x64.exe
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: build
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: v${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The tests passed on this commit
+        run: |
+          result=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=Build%20and%20test" \
+            --jq '[.check_runs[].conclusion] | if length > 0 and all(. == "success") then "passed" else "not passed" end')
+          echo "Tests: $result"
+          test "$result" = passed
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: release
+          path: files
+
+      - name: Publish the pre-release
+        run: |
+          { cat "DOCS/releases/$TAG.md"; printf '\n## Checksums (SHA-256)\n\n```\n'; (cd files && sha256sum -- *); printf '```\n'; } > notes.md
+          gh release create "$TAG" files/* --target "$GITHUB_SHA" --prerelease --title "Singularity ${TAG#v}" --notes-file notes.md
