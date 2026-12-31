@@ -252,6 +252,7 @@ public sealed class SongSelectViewModel : ReactiveObject
     private string _statusText = "";
     private bool _isLoading;
     private bool _loaded;
+    private Task _firstLoad = Task.CompletedTask;
 
     public SongSelectViewModel(KaraokeLibrary library, SingViewModel sing, SongPreviewPlayer preview, StageScreenService stage,
         StemStore stems, StemSeparationService separation, StemBatchQueue batch, INavigationService navigation, ILogger<SongSelectViewModel> logger,
@@ -562,8 +563,8 @@ public sealed class SongSelectViewModel : ReactiveObject
         return playable.Count == 0 ? null : playable[Random.Shared.Next(playable.Count)].Entry;
     }
 
-    /// <summary>Scans once, the first time the page is shown.</summary>
-    public Task EnsureLoadedAsync() => _loaded ? Task.CompletedTask : LoadAsync();
+    /// <summary>Scans once, the first time the page is shown or phones are let in; waits for that scan when it is still running.</summary>
+    public Task EnsureLoadedAsync() => _loaded ? _firstLoad : _firstLoad = LoadAsync();
 
     public async Task LoadAsync()
     {
