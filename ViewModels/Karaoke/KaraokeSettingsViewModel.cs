@@ -247,7 +247,11 @@ public sealed class KaraokeSettingsViewModel : ReactiveObject
 
     // ── System ─────────────────────────────────────────────────────────────
 
-    public string AiStatus => InferenceWorkerOptions.Discover() is not null
+    private static bool AiMissesGraphicsCard => InferenceWorkerOptions.Discover() is { MissesTheGraphicsCard: true };
+
+    public string AiStatus => AiMissesGraphicsCard
+        ? "Installed without graphics card support, so each song takes minutes longer. Set it up again to use your NVIDIA card."
+        : InferenceWorkerOptions.Discover() is not null
         ? "Installed: makes charts and removes vocals"
         : "Not found: no AI charts or vocal removal. Set up inference/ (see its README), then choose its folder.";
 
@@ -267,7 +271,7 @@ public sealed class KaraokeSettingsViewModel : ReactiveObject
         }
     }
 
-    public bool CanSetUpAi => !AiInstalled && SetupScript is not null;
+    public bool CanSetUpAi => (!AiInstalled || AiMissesGraphicsCard) && SetupScript is not null;
 
     /// <summary>Runs the worker setup in its own console window: it downloads several GB and shows its progress.</summary>
     public void SetUpAi()
