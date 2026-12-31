@@ -178,7 +178,7 @@ public sealed class UnidentifiedTrackCleanupService
 
         try
         {
-            File.Delete(path);
+            Singularity.Utils.RemovedSongFile.Remove(path);
             return true;
         }
         catch (Exception ex)

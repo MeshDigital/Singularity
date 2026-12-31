@@ -2195,7 +2195,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
                 ctx.DiscardPartFile = true; // by the next run, once this one has let go of it
                 if (!string.IsNullOrEmpty(ctx.Model.ResolvedFilePath) && File.Exists(ctx.Model.ResolvedFilePath))
                 {
-                    File.Delete(ctx.Model.ResolvedFilePath);
+                    Singularity.Utils.RemovedSongFile.Remove(ctx.Model.ResolvedFilePath);
                     ctx.Model.ResolvedFilePath = string.Empty;
                 }
             }
@@ -5147,7 +5147,7 @@ public class DownloadManager : INotifyPropertyChanged, IDisposable
             if (!string.IsNullOrEmpty(ctx.Model.ResolvedFilePath) && File.Exists(ctx.Model.ResolvedFilePath))
             {
                  // Check if it's actually valid? No, hard retry = force redownload.
-                 File.Delete(ctx.Model.ResolvedFilePath);
+                 Singularity.Utils.RemovedSongFile.Remove(ctx.Model.ResolvedFilePath);
                  ctx.Model.ResolvedFilePath = string.Empty;
             }
         }

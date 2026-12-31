@@ -73,7 +73,7 @@ public sealed class SingAudioEngine : IDisposable
             if (vocals.WaveFormat.Channels != source.WaveFormat.Channels)
                 vocals = vocals.WaveFormat.Channels == 1 ? new MonoToStereoSampleProvider(vocals) : new StereoToMonoSampleProvider(vocals);
             if (vocals.WaveFormat.SampleRate != source.WaveFormat.SampleRate)
-                vocals = new WdlResamplingSampleProvider(vocals, source.WaveFormat.SampleRate);
+                vocals = Singularity.Services.Audio.OffsetSafeResampler.Create(vocals, source.WaveFormat.SampleRate);
             _vocals = new VolumeSampleProvider(vocals) { Volume = _vocalsVolume };
             var mixer = new MixingSampleProvider(new[] { source, _vocals }) { ReadFully = false };
             source = mixer;

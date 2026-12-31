@@ -49,7 +49,11 @@ public class MusicBrainzService : IMusicBrainzService
         _logger = logger;
         _databaseService = databaseService;
         _trackRepository = trackRepository;
-        _httpClient = new HttpClient();
+        _httpClient = new HttpClient(new SocketsHttpHandler
+        {
+            // Look addresses up again now and then: this client lives as long as the app.
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        });
         _httpClient.DefaultRequestHeaders.Add("User-Agent", UserAgent);
         _httpClient.DefaultRequestHeaders.Add("Accept", "application/json");
     }

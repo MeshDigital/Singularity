@@ -1174,6 +1174,18 @@ public class MainViewModel : INotifyPropertyChanged, IDisposable
     /// </summary>
     private async void HandleOpenConversationRequested(OpenConversationRequestedEvent evt)
     {
+        try
+        {
+            await HandleOpenConversationRequestedCoreAsync(evt);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Unhandled error opening conversation (Username={Username}, RoomName={RoomName})", evt.Username, evt.RoomName);
+        }
+    }
+
+    private async Task HandleOpenConversationRequestedCoreAsync(OpenConversationRequestedEvent evt)
+    {
         NavigateToUsers();
 
         if (_navigationService.CurrentPage is Control { DataContext: UsersViewModel usersVm })
