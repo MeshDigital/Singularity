@@ -8,6 +8,9 @@ The working list, in the order it will be done. Ticked items stay for a release 
 - [x] **Release 0.2.2-alpha.** The download queue no longer stalls after a stalled download; "Separating the vocals" and
   "Placing the community chart" instead of "Generating AI chart"; Downloads filters (the counts are filters, a search,
   songs still moving first). Done: installed, smoke-tested, a screenshot of the Downloads page, released on GitHub.
+- [ ] **The next alpha.** Everything since 0.2.2-alpha: scoring against the original singer, timing credit, chart checks,
+  the chart editor, the party queue, phones, watched playlists. Done: the phone page tried on a real phone over Wi-Fi, a
+  watched playlist run against Spotify, tests pass, installed and smoke-tested, released on GitHub.
 
 ## Singing feel
 
