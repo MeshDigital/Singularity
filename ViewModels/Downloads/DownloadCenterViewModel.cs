@@ -13,6 +13,7 @@ using DynamicData.Binding;
 using ReactiveUI;
 using Microsoft.EntityFrameworkCore;
 using Singularity.Data;
+using Singularity.Events;
 using Singularity.Models;
 using Singularity.Services;
 using Singularity.Configuration;
@@ -61,7 +62,6 @@ public class DownloadCenterViewModel : ReactiveObject, IDisposable
     public int EngineLogCount => EngineLogs.Count;
     private DispatcherTimer? _uiBatchTimer;
     private DispatcherTimer? _statusBannerTimer;
-    private bool _hasPendingUiRefresh;
     private bool _isApplyingDownloadProfile;
     private string? _globalStatusContext;
     
@@ -164,7 +164,13 @@ public class DownloadCenterViewModel : ReactiveObject, IDisposable
         }
 
         for (var i = 0; i < ordered.Count; i++)
-            ordered[i].ManualOrder = i;
+            ordered[i].ManualOrder = i - ordered.Count;
+
+        // The list is only worth arranging if the engine follows it.
+        _downloadManager.SetQueueOrder(ordered.Where(g => g.GroupKey.HasValue).Select(g => g.GroupKey!.Value).ToList());
+
+        if (dragged.JobPriority != dropTarget.JobPriority)
+            _notificationService.Show("Queue order", $"{dragged.Title} has {dragged.PriorityLabel.ToLowerInvariant()} priority, so it stays with the other playlists of that priority. Change the priority from the … menu.", NotificationType.Information);
     }
 
     // Beta 2026: Peer Lane Dashboard — group active tracks by source peer
@@ -517,6 +523,19 @@ public class DownloadCenterViewModel : ReactiveObject, IDisposable
     public int TotalWorkerSlots => _downloadManager.TotalWorkerSlots;
     public string WorkerSlotsDisplay => $"{ActiveWorkerSlots}/{TotalWorkerSlots}";
 
+    public string SearchLimitMessage => DescribeSearchLimit(_downloadManager.SearchLimit, _downloadManager.CurrentDownloadLimit);
+    public bool HasSearchLimit => SearchLimitMessage.Length > 0;
+
+    internal static string DescribeSearchLimit(SearchLimitChangedEvent? limit, int tracksAtOnce) => limit?.Status switch
+    {
+        ThrottleStatus.Confirmed => "Soulseek isn't answering our searches, which usually means it is limiting this account for a while. "
+            + $"New searches wait and at most {Singularity.Utils.CountFormat.Of(tracksAtOnce, "track")} run at once. Downloads that already run continue. "
+            + "Singularity tests regularly and goes back to normal by itself.",
+        ThrottleStatus.Suspected => "Many searches in a row got no reply. Soulseek may be limiting this account, so Singularity searches slower "
+            + $"and runs at most {Singularity.Utils.CountFormat.Of(tracksAtOnce, "track")} at once until a search is answered.",
+        _ => string.Empty
+    };
+
     public int MaxConcurrentDownloads
     {
         get => _downloadManager.MaxActiveDownloads;
@@ -743,6 +762,11 @@ public class DownloadCenterViewModel : ReactiveObject, IDisposable
                     this.RaisePropertyChanged(nameof(ActiveWorkerSlots));
                     this.RaisePropertyChanged(nameof(WorkerSlotsDisplay));
                 }
+                else if (e.PropertyName == nameof(DownloadManager.SearchLimit))
+                {
+                    this.RaisePropertyChanged(nameof(SearchLimitMessage));
+                    this.RaisePropertyChanged(nameof(HasSearchLimit));
+                }
                 else if (e.PropertyName == nameof(DownloadManager.SoulseekConnected))
                 {
                     this.RaisePropertyChanged(nameof(IsSoulseekConnected));
@@ -903,10 +927,9 @@ public class DownloadCenterViewModel : ReactiveObject, IDisposable
         sharedSource
             .Filter(x => x.IsActive) // strictly downloading/searching
             .SortAndBind(out _activeDownloads, activeComparer)
-            .DisposeMany() // Dispose VMs when removed from Active? No, they might move to Completed.
-            // CAREFUL: DisposeMany() here would dispose items when filtered out.
-            // Since items move between collections, we should ONLY dispose when removed from Source.
-            // DynamicData's DisposeMany() on the SourceCache connects does that.
+            // No DisposeMany() here: a row leaves this list whenever its search or download ends, and a
+            // disposed row hears no more events, so a second search never showed. The connection
+            // above disposes rows when they leave the source.
             .Subscribe()
             .DisposeWith(_subscriptions);
 
@@ -1074,14 +1097,17 @@ public class DownloadCenterViewModel : ReactiveObject, IDisposable
             .Group(x => x.Model.SourcePlaylistId ?? x.Model.PlaylistId)
             .Transform((IGroup<UnifiedTrackViewModel, string, Guid> group) => new DownloadGroupViewModel(group, _downloadManager, _libraryService, _notificationService, row => SelectedHubRow = row))
             .DisposeMany()
-            // AutoRefresh(ManualOrder): a drag-reorder (ReorderActiveGroup) only changes this one
-            // property on already-present VMs, not the underlying track changeset, so without this
-            // the resort would never actually fire — same "re-sort when this specific field changes"
-            // pattern already used for Priority below.
+            // The same order the engine uses (DownloadQueueOrder): priority tier, then the order set
+            // by dragging, then first come first served. These change on VMs already in the list, so
+            // each needs an AutoRefresh to re-sort.
+            .AutoRefresh(x => x.JobPriority)
+            .AutoRefresh(x => x.IsFocused)
             .AutoRefresh(x => x.ManualOrder)
+            .AutoRefresh(x => x.FirstAdded)
             .SortAndBind(out _activeGroups, SortExpressionComparer<DownloadGroupViewModel>
-                .Ascending(x => x.ManualOrder ?? int.MaxValue)
-                .ThenByDescending(x => x.LastActivity))
+                .Ascending(x => x.IsFocused ? 0 : (int)x.JobPriority)
+                .ThenByAscending(x => x.QueueOrder)
+                .ThenByAscending(x => x.FirstAdded))
             .Subscribe()
             .DisposeWith(_subscriptions);
 
@@ -1240,14 +1266,6 @@ public class DownloadCenterViewModel : ReactiveObject, IDisposable
             })
             .DisposeWith(_subscriptions);
 
-        // UI Batcher: coalesce high-frequency progress events to 200ms UI pushes.
-        _eventBus.GetEvent<TrackProgressChangedEvent>()
-            .Buffer(TimeSpan.FromMilliseconds(200))
-            .Where(batch => batch.Count > 0)
-            .ObserveOn(RxApp.MainThreadScheduler)
-            .Subscribe(_ => _hasPendingUiRefresh = true)
-            .DisposeWith(_subscriptions);
-        
         // Start global speed calculator
         StartGlobalSpeedTimer();
 
@@ -1815,28 +1833,21 @@ public class DownloadCenterViewModel : ReactiveObject, IDisposable
     
     private void StartGlobalSpeedTimer()
     {
+        // A plain clock rather than "after a progress event": when the last download ends there are
+        // no more progress events, and the total stayed at its last value.
         _uiBatchTimer?.Stop();
-        _uiBatchTimer = new DispatcherTimer
-        {
-            Interval = TimeSpan.FromMilliseconds(200)
-        };
-
+        _uiBatchTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _uiBatchTimer.Tick += (_, _) =>
         {
-            if (_hasPendingUiRefresh)
-            {
-                _hasPendingUiRefresh = false;
-                RefreshGlobalSpeed();
-            }
-
-            // Phase 12.3: Slot Health Check (Piggyback on 1s timer)
-            CheckSlotHealth();
+            RefreshGlobalSpeed();
+            foreach (var row in _hubRows)
+                row.RefreshActivityClock();
         };
 
         _uiBatchTimer.Start();
     }
 
-    private void RefreshGlobalSpeed()
+    internal void RefreshGlobalSpeed()
     {
         try
         {
@@ -1850,7 +1861,7 @@ public class DownloadCenterViewModel : ReactiveObject, IDisposable
         }
         catch (Exception ex)
         {
-            // Runs every 200ms on the shared UI batch timer — a transient race over
+            // Runs every second on the UI thread — a transient race over
             // _activeDownloads during add/remove must not crash the whole app.
             Serilog.Log.Warning(ex, "DownloadCenterViewModel: RefreshGlobalSpeed failed — skipping tick");
         }
@@ -1986,43 +1997,5 @@ public class DownloadCenterViewModel : ReactiveObject, IDisposable
         _statusBannerTimer?.Stop();
         _subscriptions.Dispose();
         _downloadsSource.Dispose();
-    }
-
-    // Phase 12.3: Slot Health Logic
-    private void CheckSlotHealth()
-    {
-        try
-        {
-            var activeItems = _activeDownloads.Where(d => d.State == PlaylistTrackState.Downloading).ToList();
-            foreach (var item in activeItems)
-            {
-                // Logic: If item says Downloading but has 0 speed for > 30 seconds, mark stalled?
-                // Or better: Check if the DownloadManager considers it stalled.
-                // Since we don't have direct access to internal tasks, we use heuristics.
-                
-                // For now, we trust the DownloadManager to set Stalled state via events.
-                // But we can detect "Ghosts" - e.g. state is Downloading but speed is 0 for a long time.
-                
-                if (item.CurrentSpeedBytes < 100 && (DateTime.UtcNow - item.LastActivity).TotalSeconds > 30)
-                {
-                    // This track thinks it's downloading but hasn't moved in 30s.
-                    // We won't force change state here to avoid fighting the Manager,
-                    // but we could trigger a "Soft Stall" check in the View.
-                    
-                    // Actually, let's just log it or maybe update the StalledReason if it's empty
-                    if (!item.IsStalled)
-                    {
-                         // Potential ghost.
-                         // System.Diagnostics.Debug.WriteLine($"[Health] Potential Ghost: {item.TrackTitle}");
-                    }
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            // Was a bare catch — one exception here permanently and silently disabled stall
-            // detection for the rest of the session, with no trace of why.
-            Serilog.Log.Warning(ex, "CheckSlotHealth failed — stall detection may be degraded this session");
-        }
     }
 }

@@ -99,6 +99,7 @@ public sealed class DownloadRowViewModel : ReactiveObject, IDisposable, IHubRowD
         switch (e.PropertyName)
         {
             case nameof(UnifiedTrackViewModel.State):
+                RetrySummary = BuildRetrySummary(Track);
                 var newStatus = MapStatus(Track.State);
                 if (newStatus != Status)
                 {
@@ -110,14 +111,17 @@ public sealed class DownloadRowViewModel : ReactiveObject, IDisposable, IHubRowD
                 Progress = NormalizeProgress(Track.Progress);
                 break;
             case nameof(UnifiedTrackViewModel.StatusText):
-                StatusText = Track.StatusText;
+            case nameof(UnifiedTrackViewModel.SearchSent):
+            case nameof(UnifiedTrackViewModel.FailureEnum):
+                RefreshActivity();
                 break;
             case nameof(UnifiedTrackViewModel.DownloadSpeed):
             case nameof(UnifiedTrackViewModel.SpeedDisplay):
                 SpeedSummary = Track.SpeedDisplay;
                 break;
             case nameof(UnifiedTrackViewModel.PeerName):
-                PeerSummary = string.IsNullOrWhiteSpace(Track.PeerName) ? "Unknown peer" : Track.PeerName;
+                PeerSummary = Track.PeerName ?? string.Empty;
+                RefreshActivity();
                 break;
             case nameof(UnifiedTrackViewModel.SearchAttemptCount):
                 RetrySummary = BuildRetrySummary(Track);
@@ -133,14 +137,64 @@ public sealed class DownloadRowViewModel : ReactiveObject, IDisposable, IHubRowD
         Title = BuildTitle(Track);
         ApplyStatus(MapStatus(Track.State));
         Progress = NormalizeProgress(Track.Progress);
-        StatusText = Track.StatusText;
         SpeedSummary = Track.SpeedDisplay;
-        PeerSummary = string.IsNullOrWhiteSpace(Track.PeerName) ? "Unknown peer" : Track.PeerName;
+        PeerSummary = Track.PeerName ?? string.Empty;
         RetrySummary = BuildRetrySummary(Track);
         DiagnosticsSummary = BuildDiagnosticsSummary(Track);
         FilePathSummary = string.IsNullOrWhiteSpace(Track.Model.ResolvedFilePath)
             ? "Not resolved yet"
             : Track.Model.ResolvedFilePath;
+    }
+
+    /// <summary>Once a second: the time left, the wait in someone's queue and the search clock move on without an event.</summary>
+    internal void RefreshActivityClock()
+    {
+        if (Priority == DownloadRowPriority.Active) RefreshActivity();
+    }
+
+    private void RefreshActivity()
+    {
+        StatusText = Track.State == PlaylistTrackState.Queued
+            ? WaitingLabel(Track, Track.PeerName, DateTime.UtcNow)
+            : DownloadRowInfo.Activity(Track, Status, DateTime.Now);
+        CanGetMp3 = Track.CanGetMp3;
+        CanTryAnotherSource = Track.State == PlaylistTrackState.Queued;
+        SearchHistory = BuildSearchHistory(Track);
+    }
+
+    private bool _canGetMp3;
+    /// <summary>Only MP3s were found while the settings ask for lossless: offer the MP3 of this track.</summary>
+    public bool CanGetMp3 { get => _canGetMp3; private set => this.RaiseAndSetIfChanged(ref _canGetMp3, value); }
+
+    private bool _canTryAnotherSource;
+    public bool CanTryAnotherSource { get => _canTryAnotherSource; private set => this.RaiseAndSetIfChanged(ref _canTryAnotherSource, value); }
+
+    private string? _searchHistory;
+    /// <summary>What the last search heard and when the next one runs, shown when pointing at the row.</summary>
+    public string? SearchHistory { get => _searchHistory; private set => this.RaiseAndSetIfChanged(ref _searchHistory, value); }
+
+    private static string? BuildSearchHistory(UnifiedTrackViewModel track)
+    {
+        if (track.State is not (PlaylistTrackState.Failed or PlaylistTrackState.Pending)) return null;
+        var lines = new System.Collections.Generic.List<string>();
+        if (!string.IsNullOrWhiteSpace(track.Model.LastSearchSummary))
+            lines.Add($"Last search: {track.Model.LastSearchSummary}");
+        if (track.Model.NextSearchAt is { } next && next > DateTime.UtcNow)
+            lines.Add($"Next search: {Singularity.Services.SearchRetrySchedule.Describe(DateTime.SpecifyKind(next, DateTimeKind.Utc), DateTime.UtcNow)}");
+        return lines.Count == 0 ? null : string.Join(Environment.NewLine, lines);
+    }
+
+    /// <summary>
+    /// "Waiting · place 415 · 6 min" for a track in someone's upload queue. They report a place, not a
+    /// time, so no estimate is shown.
+    /// </summary>
+    public static string WaitingLabel(UnifiedTrackViewModel track, string? peer, DateTime utcNow)
+    {
+        if (track.RemoteQueuePosition <= 0)
+            return !string.IsNullOrWhiteSpace(peer) ? $"Waiting for {peer}" : "Waiting in someone's queue";
+        var label = $"Waiting · place {Singularity.Utils.CountFormat.N(track.RemoteQueuePosition)}";
+        var minutes = track.QueuedSince is { } since ? (int)(utcNow - since).TotalMinutes : 0;
+        return minutes >= 1 ? $"{label} · {Singularity.Utils.CountFormat.N(minutes)} min" : label;
     }
 
     private void ApplyStatus(DownloadRowStatus status)
@@ -149,6 +203,7 @@ public sealed class DownloadRowViewModel : ReactiveObject, IDisposable, IHubRowD
         Priority = MapPriority(status);
         StatusBadgeText = BuildStatusBadgeText(status);
         StatusAccent = BuildStatusAccent(status);
+        RefreshActivity();
         PrimaryActionLabel = ResolvePrimaryActionLabel(status);
         PrimaryAction = ResolvePrimaryAction(Track, status);
         IsProgressVisible = status is DownloadRowStatus.Queued or DownloadRowStatus.Downloading or DownloadRowStatus.Verifying;
@@ -160,7 +215,7 @@ public sealed class DownloadRowViewModel : ReactiveObject, IDisposable, IHubRowD
     }
 
     private static string BuildRetrySummary(UnifiedTrackViewModel track)
-        => track.SearchAttemptCount <= 0 ? "No retries yet" : $"{track.SearchAttemptCount} attempt(s)";
+        => track.Model.SearchRetryCount <= 0 ? "No retries yet" : Singularity.Utils.CountFormat.Of(track.Model.SearchRetryCount, "retry", "retries");
 
     private static string BuildDiagnosticsSummary(UnifiedTrackViewModel track)
         => string.IsNullOrWhiteSpace(track.DetailedSearchStatus) ? track.TechnicalSummary : track.DetailedSearchStatus;

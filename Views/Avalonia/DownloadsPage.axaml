@@ -240,6 +240,8 @@
                             <MenuItem Header="Resume" Command="{Binding Track.ResumeCommand}"/>
                             <MenuItem Header="Force Start" Command="{Binding Track.ForceStartCommand}"/>
                             <MenuItem Header="Retry" Command="{Binding Track.RetryCommand}"/>
+                            <MenuItem Header="Try another source" Command="{Binding Track.TryAnotherSourceCommand}" IsVisible="{Binding CanTryAnotherSource}"/>
+                            <MenuItem Header="Get the MP3" Command="{Binding Track.GetMp3Command}" IsVisible="{Binding CanGetMp3}"/>
                             <MenuItem Header="Reveal" Command="{Binding Track.RevealFileCommand}"/>
                             <MenuItem Header="Cancel" Command="{Binding Track.CancelCommand}"/>
                             <Separator/>
