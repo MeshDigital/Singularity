@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Singularity.ViewModels.Karaoke"
+             xmlns:dance="clr-namespace:Singularity.Views.Avalonia.Karaoke.Dance"
              xmlns:controls="clr-namespace:Singularity.Views.Avalonia.Controls"
              x:Class="Singularity.Views.Avalonia.Karaoke.SongSelectPage"
              x:DataType="vm:SongSelectViewModel"
@@ -25,6 +26,7 @@
                     <TextBlock Text="Difficulty" VerticalAlignment="Center" Foreground="#AAB"/>
                     <ComboBox ItemsSource="{Binding Difficulties}" SelectedItem="{Binding Difficulty}" MinWidth="110"
                               ToolTip.Tip="Easy: within 2 semitones counts. Medium: within 1. Hard: the exact note."/>
+                    <dance:DancersButton DataContext="{Binding Dancers}"/>
                     <TextBlock Text="Sing on" VerticalAlignment="Center" Foreground="#AAB" Margin="12,0,0,0"/>
                     <ComboBox ItemsSource="{Binding StageScreens}" SelectedItem="{Binding SelectedStageScreen}" MinWidth="260"
                               ToolTip.Tip="Show the singing full screen on a projector or TV, and keep this window for the library"/>

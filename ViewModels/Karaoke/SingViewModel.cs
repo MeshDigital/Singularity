@@ -49,9 +49,11 @@ public sealed record StageSnapshot(double Beat, IReadOnlyList<PlayerSnapshot> Pl
 /// <summary>A singer's line on the results screen.</summary>
 /// <param name="HighScoreText">"New high score!", "3rd best on this song", or empty.</param>
 /// <param name="Player">1 to 3: picks the singer's lane colour.</param>
+/// <param name="Dance">The points from the singer's background dancers ("+640", part of the score), or empty.</param>
 public sealed record PlayerResult(string Name, int Score, string Title, string Notes, string Golden, string LineBonus, string Lines,
-    string HighScoreText = "", int Player = 1)
+    string HighScoreText = "", int Player = 1, string Dance = "")
 {
+    public bool HasDance => Dance.Length > 0;
     public bool HasHighScore => HighScoreText.Length > 0;
 
     /// <summary>The singer's colour on the stage, for the card's accent and score meter.</summary>
@@ -124,8 +126,10 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
 
     public SingViewModel(SingAudioEngine audio, StageScreenService stage, StemStore stems, StemBatchQueue batch, Services.Karaoke.Ingest.KaraokeIngestService ingest, ConfigManager configManager,
         ILoggerFactory loggers, INavigationService navigation, AppConfig config, ILogger<SingViewModel> logger,
-        HighScoreStore? highScores = null)
+        HighScoreStore? highScores = null, Services.Karaoke.Dance.DancerService? dancers = null, Dance.DancersViewModel? dancersMenu = null)
     {
+        _dancers = dancers;
+        Dancers = dancersMenu;
         _highScores = highScores;
         _batch = batch;
         _ingest = ingest;
@@ -147,6 +151,30 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
         BiggerTextCommand = new RelayCommand(() => TextScale += 0.1);
         SmallerTextCommand = new RelayCommand(() => TextScale -= 0.1);
     }
+
+    // ── Background dancers ─────────────────────────────────────────────────
+    private readonly Services.Karaoke.Dance.DancerService? _dancers;
+    private bool _hasDancers;
+
+    /// <summary>The dancer menu, for song select.</summary>
+    public Dance.DancersViewModel? Dancers { get; }
+
+    /// <summary>This song has background dancers: the stage shows their panel.</summary>
+    public bool HasDancers { get => _hasDancers; private set => this.RaiseAndSetIfChanged(ref _hasDancers, value); }
+
+    /// <summary>What the dancers' panel draws, renewed by <see cref="Tick"/>.</summary>
+    public Services.Karaoke.Dance.DanceFrame? DanceFrame { get; private set; }
+
+    private void StartDancers(SongEntry entry, UltraStarSong song, double startMs, PartyClip? party)
+    {
+        // The last pose comes before the results do, or the next song in party mode.
+        double endMs = Math.Min(song.BeatToMs(_lastNoteEndBeat + OutroBeats), party?.EndMs ?? double.MaxValue);
+        if (_audio.DurationMs > 0) endMs = Math.Min(endMs, _audio.DurationMs);
+        string audio = _stems.Find(entry)?.Instrumental ?? entry.AudioPath!;
+        HasDancers = _dancers?.Begin(song, _players.Select(p => p.Mic.Player).ToList(), audio, startMs, endMs - 500, () => _audio.PositionMs, () => IsPaused) ?? false;
+    }
+
+    private int DanceBonus(int player) => HasDancers ? _dancers?.BonusOf(player) ?? 0 : 0;
 
     // ── Projector ──────────────────────────────────────────────────────────
     private bool _isOnProjector;
@@ -438,6 +466,7 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
         ApplyVocals();
         ApplyMicMonitor();
         IsPaused = false;
+        if (!jukebox) StartDancers(entry, song, startMs ?? song.StartMs ?? 0, party);
         _audio.Play();
         this.RaisePropertyChanged(nameof(IsActive));
 
@@ -508,6 +537,8 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
             if (_song is not { } song) return null;
             double beat = song.MsToBeat(_audio.PositionMs);
 
+            DanceFrame = HasDancers ? _dancers?.Frame(_audio.PositionMs) : null;
+
             var players = new List<PlayerSnapshot>(_players.Count);
             foreach (var p in _players)
             {
@@ -519,7 +550,7 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
                     p.Hits.RemoveAll(h => h.Note.StartBeat < line.StartBeat);
                 }
                 players.Add(new PlayerSnapshot(p.Mic.Player, p.Voice, lyrics, p.Lane, p.Hits.ToArray(), p.Session?.LastReading,
-                    p.Session?.Scorer.Score.Total ?? 0, p.LastLine, beat - p.LastLineBeat));
+                    (p.Session?.Scorer.Score.Total ?? 0) + DanceBonus(p.Mic.Player), p.LastLine, beat - p.LastLineBeat));
             }
 
             LogDiagnostics(beat);
@@ -620,17 +651,22 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
         int great = lines.Count(l => l.Rating is LineRating.Awesome or LineRating.Great);
         _logger.LogInformation("Sing results P{Player}: {Notes} notes + {Golden} golden + {Bonus} line bonus = {Total}",
             p.Mic.Player, score.Notes, score.Golden, score.LineBonus, score.Total);
+        int dance = DanceBonus(p.Mic.Player);
+        if (HasDancers) _logger.LogInformation("Sing results P{Player}: dancers +{Dance}", p.Mic.Player, dance);
         return new PlayerResult(
             _players.Count > 1 || SingerName(p.Mic.Player) != $"Player {p.Mic.Player}" ? SingerName(p.Mic.Player) : "",
-            shown.Total, ScoreTitles.For(shown.Total),
+            shown.Total + dance, ScoreTitles.For(shown.Total),
             $"{shown.Notes:N0}", $"{shown.Golden:N0}", $"{shown.LineBonus:N0}",
             p.Session is null ? "No microphone" : lines.Count == 0 ? "" : $"{perfect} perfect, {great} great of {lines.Count} lines · {lines.Average(l => l.Timing):P0} on time",
-            RecordHighScore(p, shown.Total), p.Mic.Player);
+            // High scores compare singing, so they count without the dancers' points.
+            RecordHighScore(p, shown.Total), p.Mic.Player, HasDancers ? $"+{dance:N0}" : "");
     }
 
     private void PublishResults(IReadOnlyList<PlayerResult> results)
     {
         _audio.Stop();
+        _dancers?.End();
+        HasDancers = false;
         StopMicrophones();
         _batch.Release(); // nobody is singing on the results screen
         _ingest.Queue.Release();
@@ -842,6 +878,8 @@ public sealed class SingViewModel : ReactiveObject, IDisposable
         _stage.Close();
         IsOnProjector = false;
         StopMicrophones();
+        _dancers?.End();
+        HasDancers = false;
         _audio.Stop();
         _video?.Dispose();
         _video = null;

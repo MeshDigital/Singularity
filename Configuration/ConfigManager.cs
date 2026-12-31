@@ -213,6 +213,8 @@ public class ConfigManager
                 KaraokeVocals = config["Karaoke:Vocals"] ?? "Off",
                 KaraokeMicMonitor = config["Karaoke:MicMonitor"] is "Low" or "Mid" or "Loud" ? config["Karaoke:MicMonitor"]! : "Off",
                 KaraokeDifficulty = config["Karaoke:Difficulty"] is "Easy" or "Hard" ? config["Karaoke:Difficulty"]! : "Medium",
+                KaraokeDancers = int.TryParse(config["Karaoke:Dancers"], out var dancers) ? Math.Clamp(dancers, 0, 3) : 0,
+                KaraokeSingersOutOfView = bool.TryParse(config["Karaoke:SingersOutOfView"], out var outOfView) && outOfView,
                 KaraokePlayer1Name = string.IsNullOrWhiteSpace(config["Karaoke:Player1Name"]) ? "Player 1" : config["Karaoke:Player1Name"]!.Trim(),
                 KaraokePlayer2Name = string.IsNullOrWhiteSpace(config["Karaoke:Player2Name"]) ? "Player 2" : config["Karaoke:Player2Name"]!.Trim(),
                 KaraokePlayer3Name = string.IsNullOrWhiteSpace(config["Karaoke:Player3Name"]) ? "Player 3" : config["Karaoke:Player3Name"]!.Trim(),
@@ -438,6 +440,8 @@ public class ConfigManager
         iniContent.AppendLine($"Vocals = {config.KaraokeVocals}");
         iniContent.AppendLine($"MicMonitor = {config.KaraokeMicMonitor}");
         iniContent.AppendLine($"Difficulty = {config.KaraokeDifficulty}");
+        iniContent.AppendLine($"Dancers = {config.KaraokeDancers}");
+        iniContent.AppendLine($"SingersOutOfView = {config.KaraokeSingersOutOfView}");
         iniContent.AppendLine($"Player1Name = {config.KaraokePlayer1Name}");
         iniContent.AppendLine($"Player2Name = {config.KaraokePlayer2Name}");
         iniContent.AppendLine($"Player3Name = {config.KaraokePlayer3Name}");

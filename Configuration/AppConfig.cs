@@ -53,6 +53,12 @@ public class AppConfig
     /// <summary>How close to the note singing has to be: Easy (2 semitones), Medium (1) or Hard (exact).</summary>
     public string KaraokeDifficulty { get; set; } = "Medium";
 
+    /// <summary>Background dancers per singer, seen by a Kinect V2: 0 (off) to 3.</summary>
+    public int KaraokeDancers { get; set; }
+
+    /// <summary>The singers stand where the Kinect doesn't see them, so all six people it can follow may dance.</summary>
+    public bool KaraokeSingersOutOfView { get; set; }
+
     /// <summary>Singer names for the high scores (players 1 to 3).</summary>
     public string KaraokePlayer1Name { get; set; } = "Player 1";
     public string KaraokePlayer2Name { get; set; } = "Player 2";

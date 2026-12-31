@@ -51,6 +51,12 @@ public static class RuntimeOptions
     public static bool DemoSinger { get; private set; }
 
     /// <summary>
+    /// Development shortcut: <c>--demo-dancers 2</c> gives every singer that many pretend dancers for this run, without a
+    /// Kinect: they join and dance the routine, one well, one late, one roughly.
+    /// </summary>
+    public static int? DemoDancers { get; private set; }
+
+    /// <summary>
     /// Development shortcut: <c>--phones-local</c> starts the phone server on this computer only (127.0.0.1), whatever the
     /// setting: to test the phone page in a browser here without Windows asking about network access.
     /// </summary>
@@ -75,6 +81,7 @@ public static class RuntimeOptions
         StageScreen = ValueAfter("--stage");
         ImportLink = ValueAfter("--import");
         DemoSinger = list.Any(a => a.Equals("--demo-singer", StringComparison.OrdinalIgnoreCase));
+        DemoDancers = int.TryParse(ValueAfter("--demo-dancers"), out var dancers) ? Math.Clamp(dancers, 1, 3) : null;
         PhonesLocal = list.Any(a => a.Equals("--phones-local", StringComparison.OrdinalIgnoreCase));
         EditFolder = ValueAfter("--edit");
         Players = int.TryParse(ValueAfter("--players"), out var players) ? players : null;

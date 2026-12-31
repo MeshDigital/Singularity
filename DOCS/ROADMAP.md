@@ -117,6 +117,12 @@ Still open:
 - [x] Check charts against the singer: AI charts' steadily-wrong notes corrected at import, "lines may be off" and
   "chart doesn't match the recording" in song select and on the Sing page.
 
+### Background dancers (Singularity 2.0)
+
+- [x] 1-3 dancers per singer seen by a Kinect V2, a routine made for any song, up to 1,000 extra points for the singer.
+- [ ] Tune the strictness with real dancers (so far only tested with simulated ones).
+- [ ] Record your own routine for a song in front of the Kinect.
+
 ### Larger work
 
 - **Better AI charts**, measured with ChartBench: recall is about 70% at 100 ms and pitch within a semitone about 85%.

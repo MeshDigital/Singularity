@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Singularity.ViewModels.Karaoke.Dance"
+             x:Class="Singularity.Views.Avalonia.Karaoke.Dance.DancersButton"
+             x:DataType="vm:DancersViewModel"
+             x:CompileBindings="True">
+    <Button Name="Open" Content="{Binding ButtonText}" ToolTip.Tip="Background dancers, seen by a Kinect V2, earn extra points for their singer">
+        <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight">
+                <StackPanel Width="340" Spacing="10" Margin="6">
+                    <TextBlock Text="Background dancers" FontSize="16" FontWeight="Bold"/>
+                    <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" HorizontalAlignment="Stretch"/>
+                    <CheckBox Content="The singers stand out of the Kinect's view" IsChecked="{Binding SingersOutOfView}" IsVisible="{Binding IsOn}"/>
+                    <TextBlock Text="{Binding LimitText}" IsVisible="{Binding HasLimit}" Foreground="#FFB347" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding SensorText}" IsVisible="{Binding IsOn}" Foreground="#9BD" FontSize="12" TextWrapping="Wrap"/>
+                    <TextBlock Foreground="#889" FontSize="12" TextWrapping="Wrap"
+                               Text="Dancers join by holding both hands above their head for a second. Copy the coach on the beat, like in a mirror: a singer's dancers together earn them up to 1,000 extra points. Make room around you."/>
+                </StackPanel>
+            </Flyout>
+        </Button.Flyout>
+    </Button>
+</UserControl>

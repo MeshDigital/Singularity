@@ -199,6 +199,22 @@ accuracy against the human chart is 0.77 for A, 0.70 for B and 0.61 for "needs c
 - **Stems.** `StemStore` caches stems for the user's own songs, and `StemBatchQueue` separates a whole collection in
   the background (held while singing, resumable, keeps the PC awake). `SingAudioEngine` mixes instrumental and
   vocals at the chosen level.
+- **Background dancers.** `Singularity.Karaoke/Dance` is the game (no device code), `Services/Karaoke/Dance` the
+  sensor and the glue, `Views/Avalonia/Karaoke/Dance` the panel beside the stage. The sing screen only calls
+  `DancerService.Begin`, `Frame`, `BonusOf` and `End`.
+  - *Sensor.* `KinectBodySource` calls the installed Kinect runtime (`Kinect20.dll`) through COM interfaces declared in
+    that file: nothing of Microsoft's is shipped or needed to build. Joints only, no pictures. It runs while a song with
+    dancers plays (or the menu is open) and for 90 s after. Waking it took 7.5 s; then 29.5 frames a second.
+  - *Who dances.* `DancerLineup`: a place is taken by holding both hands up for 0.8 s, so singers in view are never
+    mistaken for dancers. A lost dancer keeps the place for 4 s and is recognised by where they stood.
+  - *Moves.* `BeatTracker` finds the beats in the instrumental (tempo from onset autocorrelation at 85-170 a minute, beats
+    by dynamic programming), because a chart's #BPM is only a note grid. `DanceRoutine` lays eight-count moves of
+    `DanceMoves` on them: seeded by artist and title, the same words get the same move, livelier where the music is
+    fuller. The moves are Singularity's own; none come from a dance game.
+  - *Scoring.* `DancerScorer` compares limb directions (independent of height and distance): full within 25 degrees, none
+    from 75; half for the best moment within 250 ms, half for being there on the beat; multiplied by how much of the
+    movement was really made. `DanceSession` turns it into at most 1,000 points per singer. The thresholds were set with
+    simulated bodies, not yet with real dancers.
 - **Projector.** `StageScreenService` opens a borderless full-screen window on the chosen display, identified by its
   desktop position. Between songs it shows `StageBrowseView`; while singing, the stage.
 

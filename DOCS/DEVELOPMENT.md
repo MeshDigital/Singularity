@@ -36,6 +36,7 @@ cd inference
 | `--players 1` / `--players 2` | One singer, or a second on player 1's microphone, for this run only |
 | `--edit "<song folder>"` | Opens the chart editor on a song Singularity made |
 | `--demo-singer` | The song's separated original vocals sing instead of the microphones: player 1 whole, player 2 dropping out for 2.5 s of every 7, so the scores differ. Try the stage, scoring and results without singing (no high scores are saved) |
+| `--demo-dancers 2` | Two pretend background dancers per singer, without a Kinect: they join and dance the routine, one well, one a little late, one roughly |
 | `--players 2` | Adds a second singer on player 1's microphone, for this run |
 | `--stage "x,y"` | Shows the stage on the display at that desktop position, for this run |
 | `--stage window` | Shows the stage in an ordinary window that doesn't take the focus (preview the projector on one screen) |

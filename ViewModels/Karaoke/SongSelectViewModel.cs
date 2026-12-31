@@ -451,6 +451,9 @@ public sealed class SongSelectViewModel : ReactiveObject
         }
     }
 
+    /// <summary>The background dancers menu.</summary>
+    public Dance.DancersViewModel? Dancers => _sing.Dancers;
+
     public string[] Difficulties { get; } = { "Easy", "Medium", "Hard" };
 
     /// <summary>How close singing must be to count: Easy 2 semitones, Medium 1, Hard exact.</summary>

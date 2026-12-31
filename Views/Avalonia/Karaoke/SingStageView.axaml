@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Singularity.ViewModels.Karaoke"
+             xmlns:dance="clr-namespace:Singularity.Views.Avalonia.Karaoke.Dance"
              xmlns:k="clr-namespace:Singularity.Views.Avalonia.Karaoke"
              x:Class="Singularity.Views.Avalonia.Karaoke.SingStageView"
              x:DataType="vm:SingViewModel"
@@ -25,7 +26,11 @@
             </Image>
         </Grid>
 
-        <k:SingStage/>
+        <!-- With background dancers, their coach and scores stand beside the stage. -->
+        <Grid ColumnDefinitions="*,Auto">
+            <k:SingStage ClipToBounds="True"/>
+            <dance:DancePanel Name="Dance" Grid.Column="1" IsVisible="{Binding HasDancers}"/>
+        </Grid>
 
         <StackPanel Margin="24,16" VerticalAlignment="Top" HorizontalAlignment="Left" IsVisible="{Binding IsOnProjector}">
             <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="Bold"/>
@@ -102,6 +107,10 @@
                                         <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Golden}" Foreground="#FFD23C" FontWeight="SemiBold" Margin="0,4,0,0"/>
                                         <TextBlock Grid.Row="2" Text="Line bonus" Foreground="#AAB" Margin="0,4,0,0"/>
                                         <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding LineBonus}" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasDance}" Margin="0,-4,0,0">
+                                        <TextBlock Text="Dancers" Foreground="#AAB"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Dance}" Foreground="#FF963C" FontWeight="SemiBold"/>
                                     </Grid>
                                     <TextBlock Text="{Binding Lines}" Foreground="#889" HorizontalAlignment="Center"/>
                                     <Border Classes="badge" Background="#33FFD23C" CornerRadius="12" Padding="14,5" HorizontalAlignment="Center"
