@@ -64,8 +64,9 @@
                         <Button Classes="quiet" Content="Back (Esc)" Command="{Binding BackCommand}"/>
                         <Button Classes="quiet" Content="Pause (Space)" Command="{Binding PauseCommand}"/>
                         <Button Classes="quiet" Content="Skip intro (S)" Command="{Binding SkipIntroCommand}" IsVisible="{Binding CanSkipIntro}"/>
-                        <Button Classes="quiet" Content="Next song (N)" Command="{Binding NextJukeboxCommand}" IsVisible="{Binding IsJukebox}"/>
+                        <Button Classes="quiet" Content="Next song (N)" Command="{Binding NextSongCommand}" IsVisible="{Binding HasNextSong}"/>
                         <Button Classes="quiet" Content="{Binding VocalsText}" Command="{Binding CycleVocalsCommand}" ToolTip.Tip="Original vocals: off, quiet guide, or full (V)"/>
+                        <Button Classes="quiet" Content="{Binding MicMonitorText}" Command="{Binding CycleMicMonitorCommand}" ToolTip.Tip="Your microphone through the speakers: off, low, mid or loud (M)"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" IsVisible="{Binding !IsOnProjector}">
                         <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="Bold" HorizontalAlignment="Right"/>

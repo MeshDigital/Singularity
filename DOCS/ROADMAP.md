@@ -36,6 +36,9 @@ Sources: UltraStar Deluxe and UltraStar Play.
 - [ ] Group by edition, genre, folder
 - [ ] Playlists (reuse ORBIT playlists)
 - [x] Jukebox mode (play with lyrics, no singing; random next song, N skips)
+- [x] Three singers: a mic row per player (device, channel, live meter, two-mic adapter button); singers of one part share a lane, one coloured stripe each
+- [x] Microphones through the speakers over the song (Off/Low/Mid/Loud; M while singing)
+- [x] Party (90 s) mode: sing ~90 s of each random song, starting 5 s before the lyrics, finishing the line in progress; N skips
 
 **Singing**
 - [ ] 1–6 players: 2 work (two microphones, or a two-mic adapter split left and right)
@@ -114,6 +117,13 @@ Still open:
 - [x] Timing credit: a quarter of each line bonus depends on starting its notes on time (120-400 ms).
 - [x] Check charts against the singer: AI charts' steadily-wrong notes corrected at import, "lines may be off" and
   "chart doesn't match the recording" in song select and on the Sing page.
+
+### Background dancers (Singularity 2.0)
+
+- [x] 1-3 dancers per singer seen by a Kinect V2, a routine made for any song, up to 1,000 extra points for the singer.
+- [ ] Tune the strictness with real dancers (so far only tested with simulated ones).
+- [x] Costumed dancers left and right over the video, behind the notes or in a panel; gold moves.
+- [x] Record your own routine for a song in front of the Kinect.
 
 ### Larger work
 

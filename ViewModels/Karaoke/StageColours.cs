@@ -144,7 +144,7 @@ public sealed class StageColours : ReactiveObject
     /// <summary>Keeps the video's colours for the results screen.</summary>
     public void EndSong()
     {
-        if (_video is { } v) SetAfterVideo(Gradient(v.Top, v.Bottom));
+        if (_video is { } v) SetAfterVideo(Gradient(Below(v.Top, 0.6), Below(v.Bottom, 0.6)));
     }
 
     private void SetAfterVideo(IBrush? brush)
@@ -196,8 +196,14 @@ public sealed class StageColours : ReactiveObject
     /// <summary>A colour as dark as a band behind white text has to be, whatever it started as.</summary>
     public static Color Deep(Color colour)
     {
+        var hsv = Below(colour, 0.26).ToHsv();
+        return new HsvColor(1, hsv.H, Math.Min(hsv.S, 0.85), hsv.V).ToRgb();
+    }
+
+    private static Color Below(Color colour, double value)
+    {
         var hsv = colour.ToHsv();
-        return new HsvColor(1, hsv.H, Math.Min(hsv.S, 0.85), Math.Min(hsv.V, 0.26)).ToRgb();
+        return new HsvColor(1, hsv.H, hsv.S, Math.Min(hsv.V, value)).ToRgb();
     }
 
     private static Color OfHue(double hue) => new HsvColor(1, hue % 360, 0.82, 0.68).ToRgb();

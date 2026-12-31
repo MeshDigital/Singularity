@@ -181,6 +181,36 @@ choose **Remove the original vocals** in a song's menu, or **Remove the vocals f
 song on the GPU, in the background. It pauses while someone sings, can be stopped and resumed, and keeps the PC
 awake while it runs.
 
+### Background dancers
+
+With a **Kinect V2** (the Xbox One Kinect with its PC adapter, on a USB 3 port, and Microsoft's Kinect for Windows 2.0
+runtime), each singer can have 1, 2 or 3 background dancers who earn them extra points. Choose how many under
+**Dancers** on the Sing page; it is off until you do. The menu says whether the Kinect works and how many people it sees.
+
+- **Join:** stand 2 to 4 metres in front of the Kinect and hold both hands above your head for a second. With several
+  singers, player 1's dancers stand on the left as you face the screen, the last player's on the right.
+- **Dance:** copy the dancers on screen as if they were your mirror image; both do the same. The coming poses slide
+  towards the ring; be in the pose when it gets there. Your right glove is orange, your left one blue. The light around
+  the dancers flares up when you hit a pose, in the singer's colour when there are one or two singers.
+- **Gold moves:** up to four times in a song a pose comes up in gold. It counts four times as much.
+- **Your own dance:** tick *Record my own dance in the next song*, start the song, hold both hands up and dance. From
+  then on that is the song's routine, for as much of it as you danced (at least 15 seconds); the dancers on screen move
+  the way you did. Recording again replaces it. Only the angles of your arms, legs and body are kept, in
+  `%APPDATA%\Singularity\dances`; delete the song's file there to get Singularity's own moves back.
+- **On screen:** choose where the dancers are: left and right over the video (the notes and words move in to make room),
+  large behind the notes, or in a panel on the right. And how they look: in costume, neon or shadow. Every song has its
+  own pair out of five crews.
+- **Points:** a singer's dancers together earn up to 1,000 points on top of the 10,000 for singing, shared equally
+  between the places, so an empty place earns nothing. Standing still earns next to nothing. The score includes the
+  dancers' points; high scores are kept for the singing alone.
+- **How many:** the Kinect follows six people at most, singers in its view included. So one singer can have 3 dancers,
+  two singers 2 each and three singers 1 each. When the singers stand out of its view (tick that in the menu), two can
+  have 3 each and three 2 each. Six people side by side need a wide room.
+
+Singularity makes the moves itself for every song, on the song's own beat, and always the same ones for the same song, so
+you can learn a routine. Repeated lines get the same moves, kept for them; fuller music gets livelier moves; and words
+like *heart*, *fly*, *you* or *hands* (also in Dutch, German, French and Spanish) are acted out when they are sung. The Kinect's pictures are never read, only where people's joints are, and nothing is stored unless you record a dance.
+
 ## 4. The projector
 
 Connect the projector or TV as a second display (Windows: *Extend*), then choose it under **Sing on** (the screen button on the Sing page). From then on:
@@ -234,6 +264,8 @@ profiles).
 | A song fails at *Couldn't be downloaded* | Nobody on Soulseek shared it at that moment; **Retry failed** later |
 | No AI charts, no vocal removal | Settings → System shows whether the AI worker is installed; **Set up AI worker…** there installs it (several GB) |
 | No music videos | Settings → System shows whether yt-dlp is installed; *Find the music video* must be on |
+| "No Kinect found" | The Kinect needs its own power supply and a USB 3 port, and takes up to 10 seconds to wake up. Check it with Microsoft's Kinect Studio or Configuration Verifier |
+| A dancer keeps losing their place | Stand further back and apart: someone hidden behind another dancer isn't seen |
 | The video is dimmed | It's a different version of the song (another edit, a long intro), so it plays as a backdrop instead of in sync |
 | A Spotify link isn't recognised | Connect Spotify in Settings, or paste the songs as `Artist - Title` |
 | The window closed but Singularity still runs | Closing hides it to the tray (downloads carry on); use the tray icon's **Exit** to quit |

@@ -192,11 +192,14 @@ public sealed class KaraokeSettingsViewModel : ReactiveObject
 
     public string[] VocalsOptions { get; } = { "Off", "Guide", "Full" };
 
+    public string[] MicMonitorOptions { get; } = Enum.GetNames<Singularity.Karaoke.Audio.MicMonitorLevel>();
+
     public string[] Difficulties { get; } = { "Easy", "Medium", "Hard" };
 
     /// <summary>Names on the high scores.</summary>
     public string Player1Name { get => _config.KaraokePlayer1Name; set => Set(v => _config.KaraokePlayer1Name = string.IsNullOrWhiteSpace(v) ? "Player 1" : v.Trim(), value); }
     public string Player2Name { get => _config.KaraokePlayer2Name; set => Set(v => _config.KaraokePlayer2Name = string.IsNullOrWhiteSpace(v) ? "Player 2" : v.Trim(), value); }
+    public string Player3Name { get => _config.KaraokePlayer3Name; set => Set(v => _config.KaraokePlayer3Name = string.IsNullOrWhiteSpace(v) ? "Player 3" : v.Trim(), value); }
 
     /// <summary>How close singing must be to count (also on the Sing page).</summary>
     public string Difficulty
@@ -214,6 +217,17 @@ public sealed class KaraokeSettingsViewModel : ReactiveObject
     {
         get => _config.KaraokeVocals is "Guide" or "Full" ? _config.KaraokeVocals : "Off";
         set => Set(v => _config.KaraokeVocals = v, value ?? "Off");
+    }
+
+    /// <summary>The microphones through the speakers, over the song (also M on the Sing page).</summary>
+    public string MicMonitor
+    {
+        get => _sing.MicMonitor.ToString();
+        set
+        {
+            if (Enum.TryParse<Singularity.Karaoke.Audio.MicMonitorLevel>(value, out var level)) _sing.MicMonitor = level;
+            this.RaisePropertyChanged();
+        }
     }
 
     public double TextScale

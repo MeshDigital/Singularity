@@ -45,6 +45,7 @@
       <!-- The game's own colours: a singer keeps theirs on every screen, gold is only for golden notes and best scores -->
       <Color x:Key="ColorSinger1">#3CAAFF</Color>
       <Color x:Key="ColorSinger2">#FF5A64</Color>
+      <Color x:Key="ColorSinger3">#6EDC64</Color>
       <Color x:Key="ColorGold">#FFD23C</Color>
 
       <!-- Stem accent colours (reusable token names) -->
@@ -89,6 +90,7 @@
 
       <SolidColorBrush x:Key="BrushSinger1"     Color="{StaticResource ColorSinger1}"/>
       <SolidColorBrush x:Key="BrushSinger2"     Color="{StaticResource ColorSinger2}"/>
+      <SolidColorBrush x:Key="BrushSinger3"     Color="{StaticResource ColorSinger3}"/>
       <SolidColorBrush x:Key="BrushGold"        Color="{StaticResource ColorGold}"/>
 
       <!-- Text -->

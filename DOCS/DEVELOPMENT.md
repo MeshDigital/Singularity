@@ -41,6 +41,7 @@ cd inference
 | `--players 1` / `--players 2` | One singer, or a second on player 1's microphone, for this run only |
 | `--edit "<song folder>"` | Opens the chart editor on a song Singularity made |
 | `--demo-singer` | The song's separated original vocals sing instead of the microphones: player 1 whole, player 2 dropping out for 2.5 s of every 7, so the scores differ. Try the stage, scoring and results without singing (no high scores are saved) |
+| `--demo-dancers 2` | Two pretend background dancers per singer, without a Kinect: they join and dance the routine, one well, one a little late, one roughly |
 | `--stage "x,y"` | Shows the stage on the display at that desktop position, for this run |
 | `--stage window` | Shows the stage in an ordinary window that doesn't take the focus (preview the projector on one screen) |
 | `--import "<link or list>"` | Opens Add songs and adds the link, as pasting it would |
@@ -67,7 +68,7 @@ Quote paths with spaces. In PowerShell, pass the whole argument string to `Start
   To change the accent, change `ColorAccent` (text, lines and icons on dark) and `ColorAccentFill` (behind white text).
 - `Themes/Icons.axaml` holds the icons, `Themes/Controls.axaml` the shared styles: `Button` primary, accent, quiet and
   icon; `Border.panel`; `ListBox.segments`; and the text classes poster, page-title, lead and hint.
-- Player 1 is blue and player 2 red everywhere, and gold is only for golden notes, records and the winner.
+- Player 1 is blue, player 2 red and player 3 green everywhere (`PlayerColours`), and gold is only for golden notes, records and the winner.
 - Titles, scores and lyrics use Barlow Condensed (`assets/fonts`, SIL Open Font License), everything else Inter.
 - `StageColours` holds the colours behind song select, the stage and the results: the song's, or the gradient the user
   picked. `StageColours.Deep` keeps a band dark enough for white text.

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Singularity.ViewModels.Karaoke"
+             xmlns:dance="clr-namespace:Singularity.Views.Avalonia.Karaoke.Dance"
              xmlns:k="clr-namespace:Singularity.Views.Avalonia.Karaoke"
              xmlns:controls="clr-namespace:Singularity.Views.Avalonia.Controls"
              x:Class="Singularity.Views.Avalonia.Karaoke.SongSelectPage"
@@ -139,6 +140,12 @@
                             <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
                         </ListBox.ItemsPanel>
                     </ListBox>
+
+                    <Grid ColumnDefinitions="*,8,*">
+                        <dance:DancersButton DataContext="{Binding Dancers}" HorizontalAlignment="Stretch"/>
+                        <Button Grid.Column="2" Classes="quiet" Content="Party, 90 s each" Command="{Binding PartyCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                ToolTip.Tip="Party mode: sing about 90 seconds of each random song from the list, starting just before the lyrics, then on to the next. N skips ahead."/>
+                    </Grid>
                 </StackPanel>
             </ScrollViewer>
 

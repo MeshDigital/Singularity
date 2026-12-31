@@ -38,7 +38,9 @@ ORBIT's search, download, library and playlist engine and builds the karaoke gam
 - UltraStar scoring out of 10,000 (notes, golden notes, line bonus) with ratings per line; Easy, Medium or Hard;
   singing an octave off is fine. High scores per song, difficulty and singer.
 - Sort and filter song select (new, video, duets, community or AI chart, language, year, best score); skip intros;
-  a jukebox that plays songs with lyrics and video between singers.
+  a jukebox that plays songs with lyrics and video between singers; a 90-second party mode that sings a stretch of
+  each random song, from just before the lyrics, and moves on.
+- Up to three singers (for example a SingStar USB dongle for two plus a USB mic), sharing one lane in three colours.
 - The music video behind the notes and lyrics, in sync; or the cover, blurred into a glow of its own colour. The
   colours follow the song and its video, or you pick a gradient.
 - Real karaoke: remove the original vocals with one click, or for the whole collection overnight, then sing with

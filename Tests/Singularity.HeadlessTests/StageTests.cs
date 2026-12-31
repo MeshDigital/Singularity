@@ -3,10 +3,12 @@ using Avalonia.VisualTree;
 using Microsoft.Extensions.DependencyInjection;
 using Singularity.Contracts.UltraStar;
 using Singularity.Karaoke;
+using Singularity.Karaoke.Dance;
 using Singularity.Karaoke.Display;
 using Singularity.Karaoke.Library;
 using Singularity.Karaoke.Pitch;
 using Singularity.Karaoke.Scoring;
+using Singularity.Services.Karaoke.Dance;
 using Singularity.ViewModels.Karaoke;
 using Singularity.Views.Avalonia.Karaoke;
 using Xunit;
@@ -43,7 +45,7 @@ public class StageTests
                 .Where(h => h.Beat < beat && (player == 1 || h.Beat % 9 < 6)).ToList();
             double midi = (lane.TargetAt(beat)?.MidiTone ?? 60) + (player == 1 ? 0 : 1);
             var reading = new PitchReading(beat, new PitchEstimate(440 * Math.Pow(2, (midi - 69) / 12), 0.98, -18));
-            return new PlayerSnapshot(player, 0, frame, lane, hits, reading, player == 1 ? 8730 : 5210,
+            return new PlayerSnapshot(player, 0, frame, lane, hits, reading, player switch { 1 => 8730, 2 => 5210, _ => 7340 },
                 new LineResult(0, 0.95, player == 1 ? LineRating.Perfect : LineRating.Good, 90), 3);
         }
         var map = SongMap.For(song, song.MillisecondsPerBeat * lyrics.LineCount * 56);
@@ -54,6 +56,7 @@ public class StageTests
     [Theory]
     [InlineData(1, 0)]
     [InlineData(2, 9)]
+    [InlineData(3, 4)]
     public void Stage(int players, int song) => HeadlessUi.Run(ui =>
     {
         var (vm, entry) = StartSong(ui, song);
@@ -100,6 +103,42 @@ public class StageTests
         Assert.Equal(StageColours.FromSong, vm.Colours.Selected.Key);
     });
 
+    /// <summary>Background dancers around the song, in each of the places the user can pick.</summary>
+    [Theory]
+    [InlineData(DancerPlace.Sides, 1)]
+    [InlineData(DancerPlace.Sides, 3)]
+    [InlineData(DancerPlace.Behind, 1)]
+    [InlineData(DancerPlace.Behind, 2)]
+    [InlineData(DancerPlace.Panel, 2)]
+    public void Dancers_FitAroundTheSong(DancerPlace place, int players) => HeadlessUi.Run(ui =>
+    {
+        var (vm, entry) = StartSong(ui, 9);
+        var pixels = ColourTests.Frame();
+        vm.Colours.Follow(pixels, 640, 360);
+        var song = entry.Song;
+        var routine = DanceRoutine.Create(song, BeatTracker.FromChart(song.Bpm, song.GapMs, 60_000));
+        var hit = routine.Hits[routine.Hits.Count / 2];
+        var ratings = new[] { DanceRating.Perfect, DanceRating.Good, DanceRating.Miss };
+        var teams = Enumerable.Range(1, players).Select(p => new DanceTeamView(p, 640 - p * 90,
+            Enumerable.Range(0, 2).Select(d => new DancerView(p < 3 || d == 0, ratings[(p + d) % 3], 420, 0.86 - 0.1 * d)).ToList())).ToList();
+        vm.DanceFrame = new DanceFrame(new DanceView(hit.Pose, hit.From, 0.2, routine.Style,
+            routine.Hits.Where(h => h.TimeMs >= hit.TimeMs - 200 && h.TimeMs < hit.TimeMs + 4000).ToList(), hit.TimeMs, teams), BodySourceState.Watching, 2 * players, place, DancerLook.Costumes);
+        vm.HasDancers = true;
+        vm.Status = "";
+        var stage = StageOf(ui);
+        stage.Still = Moment(entry, players) with { Video = ColourTests.Picture(pixels) };
+        ui.Settle();
+        Assert.Equal(place == DancerPlace.Sides, stage.SideRoom > 0);
+        Assert.Equal(place == DancerPlace.Panel, stage.Margin.Right > 0);
+        Assert.Equal(players == 2, stage.HasTwoLanes);
+        ui.Photo($"dancers-{place.ToString().ToLowerInvariant()}-{players}");
+        vm.HasDancers = false;
+        ui.Settle();
+        Assert.Equal(0, stage.SideRoom); // the notes take the room back
+        vm.BackCommand.Execute(null);
+        ui.Settle();
+    });
+
     [Fact]
     public void Results_NameTheWinner_AndADrawHasNone() => HeadlessUi.Run(ui =>
     {
@@ -119,6 +158,12 @@ public class StageTests
         Assert.False(vm.Results.Single().Won); // nobody to beat
         ui.Settle(2200);
         ui.Photo("results-1");
+
+        vm.PublishResults(new[] { Of("Sam", 8730, 1) with { Dance = "+640" }, Of("Robin", 5210, 2) with { Dance = "+210" }, Of("Alex", 7340, 3) with { Dance = "+0" } });
+        Assert.Equal(new[] { true, false, false }, vm.Results.Select(r => r.Won));
+        Assert.Contains(vm.Results[0].Rows, r => r is { Label: "Dancers", Value: "+640" });
+        ui.Settle(2200);
+        ui.Photo("results-3");
         vm.BackCommand.Execute(null);
         ui.Settle();
     });

@@ -16,6 +16,11 @@ namespace Singularity
         [STAThread]
         public static void Main(string[] args)
         {
+            // IPv4 only. .NET tries a site's IPv6 address first and, on a network that hands out IPv6 addresses but
+            // doesn't route them, waits the full 21 s connect timeout before trying IPv4: every Spotify link, chart
+            // lookup and download took 21 s longer. Nothing here needs IPv6 (Soulseek and the phone server are IPv4).
+            AppContext.SetSwitch("System.Net.DisableIPv6", true);
+
             Singularity.Configuration.RuntimeOptions.Initialize(args);
 
             // Build configuration for Serilog
