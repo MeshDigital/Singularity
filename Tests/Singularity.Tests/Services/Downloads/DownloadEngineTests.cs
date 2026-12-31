@@ -47,6 +47,18 @@ public class DownloadEngineTests
     }
 
     [Fact]
+    public void ATrackReadByTwoRefillsAtOnce_IsInTheQueueOnce()
+    {
+        using var env = new DownloadTestEnv((_, _, _, _, _) => Task.FromResult(true));
+        var row = new Singularity.Data.PlaylistTrackEntity { Id = Guid.NewGuid(), Artist = "Artist", Title = "Song", TrackUniqueHash = "artist-song", Status = TrackStatus.Missing };
+
+        env.Manager.HydrateAndAddEntities([row]);
+        env.Manager.HydrateAndAddEntities([row]);
+
+        Assert.Single(env.Manager.ActiveDownloads, d => d.Model.Id == row.Id);
+    }
+
+    [Fact]
     public async Task TheSameSongQueuedTwice_NeverHasTwoTransfersInOneFile()
     {
         var transfers = new Transfers();
