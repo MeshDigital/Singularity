@@ -154,9 +154,8 @@ public class SchemaMigratorService
     {
         try
         {
-            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
             var dbPath = Singularity.Data.SingularityPaths.LibraryDbPath;
-            var backupDir = System.IO.Path.Combine(appData, "Singularity", "Backups");
+            var backupDir = LibraryDatabaseMaintenance.GetBackupDirectory(dbPath);
 
             if (!System.IO.File.Exists(dbPath))
             {
@@ -190,9 +189,11 @@ public class SchemaMigratorService
 
             // Use Copy to allow decent backup even if file checks fail later,
             // but wrap in Task.Run to not block startup significantly if large
-            await Task.Run(() =>
+            await Task.Run(async () =>
             {
-                System.IO.File.Copy(dbPath, backupPath, overwrite: true);
+                // SQLite's own online backup, not a file copy: after a crash the last saved changes
+                // can still be in library.db-wal, and a plain copy of library.db would miss them.
+                await LibraryDatabaseMaintenance.CreateBackupAsync(dbPath, backupPath).ConfigureAwait(false);
                 _logger.LogInformation("Database backed up to: {Path}", backupPath);
 
                 // Rotate backups: Keep last 5
@@ -225,36 +226,61 @@ public class SchemaMigratorService
         }
     }
 
+    /// <summary>The marker the Settings "Update Schema" action leaves to ask for a reset at the next start. It sits next to the database.</summary>
+    public static string ForceResetMarkerPath(string? dbPath = null)
+    {
+        dbPath ??= Singularity.Data.SingularityPaths.LibraryDbPath;
+        return System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(dbPath)) ?? ".", ".force_schema_reset");
+    }
+
+    /// <summary>
+    /// Moves a damaged database out of the way instead of deleting it, so its songs and ratings
+    /// can still be rescued by hand. Only the newest one is kept.
+    /// </summary>
+    private void SetDamagedDatabaseAside(string dbPath)
+    {
+        try
+        {
+            var dir = LibraryDatabaseMaintenance.GetBackupDirectory(dbPath);
+            System.IO.Directory.CreateDirectory(dir);
+            SqliteConnection.ClearAllPools();
+            foreach (var suffix in new[] { "", "-wal", "-shm" })
+            {
+                if (System.IO.File.Exists(dbPath + suffix))
+                    System.IO.File.Copy(dbPath + suffix, System.IO.Path.Combine(dir, "library.damaged.db" + suffix), overwrite: true);
+                else
+                    System.IO.File.Delete(System.IO.Path.Combine(dir, "library.damaged.db" + suffix));
+            }
+            _logger.LogWarning("The damaged database was kept as {Path}", System.IO.Path.Combine(dir, "library.damaged.db"));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not keep a copy of the damaged database");
+        }
+    }
+
     private async Task CheckForForceResetAsync()
     {
         try
         {
-            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            var markerPath = System.IO.Path.Combine(appData, "Singularity", ".force_schema_reset");
             var dbPath = Singularity.Data.SingularityPaths.LibraryDbPath;
+            var markerPath = ForceResetMarkerPath(dbPath);
 
             if (System.IO.File.Exists(markerPath))
             {
                 _logger.LogWarning("⚠️ FORCE RESET MARKER FOUND! Deleting database to force schema rebuild...");
 
-                // Try to delete the database
+                // The restore that follows uses the newest backup, so take one now: the last one is
+                // from the previous start, and everything done since then would be lost. If this
+                // fails, the catch below leaves the library as it is.
                 if (System.IO.File.Exists(dbPath))
                 {
-                    // Basic retry loop in case of lingering locks
-                    for (int i = 0; i < 3; i++)
-                    {
-                        try
-                        {
-                            System.IO.File.Delete(dbPath);
-                            _logger.LogInformation("✅ Database deleted via force reset.");
-                            break;
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.LogWarning("Attempt {Retry} to delete database failed: {Message}", i + 1, ex.Message);
-                            await Task.Delay(500);
-                        }
-                    }
+                    var backupPath = System.IO.Path.Combine(
+                        LibraryDatabaseMaintenance.GetBackupDirectory(dbPath),
+                        $"library.backup.{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.db");
+                    await LibraryDatabaseMaintenance.CreateBackupAsync(dbPath, backupPath).ConfigureAwait(false);
+                    DeleteDatabaseFiles(dbPath);
+                    _logger.LogInformation("Database deleted via force reset; backed up first to {Path}", backupPath);
                 }
 
                 // Clean up marker
@@ -274,7 +300,6 @@ public class SchemaMigratorService
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
         _logger.LogInformation("[{Ms}ms] Database Init: Starting", sw.ElapsedMilliseconds);
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         var dbPath = Singularity.Data.SingularityPaths.LibraryDbPath;
 
         // Phase 24: Automatic Database Backup & Recovery
@@ -290,7 +315,8 @@ public class SchemaMigratorService
             {
                 _logger.LogWarning("Active database is malformed. Attempting recovery from healthy backup before migrations.");
 
-                var backupDir = System.IO.Path.Combine(appData, "Singularity", "Backups");
+                var backupDir = LibraryDatabaseMaintenance.GetBackupDirectory(dbPath);
+                SetDamagedDatabaseAside(dbPath);
                 var restored = await TryRestoreLatestHealthyBackupAsync(backupDir, dbPath).ConfigureAwait(false);
 
                 if (!restored)
@@ -511,6 +537,10 @@ public class SchemaMigratorService
             {
                 context.ConfigureSqliteOptimizations(connection);
                 await ApplySchemaPatchesAsync(context, connection);
+
+                // Whatever the app's data model has and the database still lacks is added here.
+                SchemaReconciler.Reconcile(context, connection, _logger);
+                _logger.LogInformation("[{Ms}ms] Database Init: schema reconciliation finished", sw.ElapsedMilliseconds);
             }
         }
 
@@ -661,13 +691,59 @@ public class SchemaMigratorService
         }
     }
 
+    /// <summary>
+    /// Applies every schema patch as one transaction: a statement that fails part-way undoes them
+    /// all, instead of leaving the library half updated. They are tried again at the next start,
+    /// and <see cref="SchemaReconciler"/> still runs afterwards as a safety net.
+    /// </summary>
     private async Task ApplySchemaPatchesAsync(AppDbContext context, System.Data.Common.DbConnection connection)
+    {
+        if (connection.State != System.Data.ConnectionState.Open)
+            await connection.OpenAsync();
+        await RunAtomicallyAsync(connection, () => ApplySchemaPatchesCoreAsync(context, connection), _logger);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="patches"/> between BEGIN IMMEDIATE and COMMIT, and rolls back on any
+    /// failure. Plain SQL instead of <c>BeginTransaction()</c> on purpose: Microsoft.Data.Sqlite
+    /// refuses every command without its <c>Transaction</c> set while one is open, and the patches
+    /// create commands in many places. Returns false (logged) when the patches were rolled back.
+    /// </summary>
+    internal static async Task<bool> RunAtomicallyAsync(System.Data.Common.DbConnection connection, Func<Task> patches, ILogger logger)
+    {
+        async Task Exec(string sql)
+        {
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = sql;
+            await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+        }
+
+        await Exec("BEGIN IMMEDIATE;").ConfigureAwait(false);
+        try
+        {
+            await patches().ConfigureAwait(false);
+            await Exec("COMMIT;").ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            try
+            {
+                await Exec("ROLLBACK;").ConfigureAwait(false);
+                logger.LogError(ex, "Schema patching failed and was rolled back; the database schema is unchanged and the patches are tried again at the next start.");
+            }
+            catch (Exception rollbackEx)
+            {
+                logger.LogCritical(rollbackEx, "Schema patching failed ({Error}) and so did undoing it; the database may be partly patched.", ex.Message);
+            }
+            return false;
+        }
+    }
+
+    private async Task ApplySchemaPatchesCoreAsync(AppDbContext context, System.Data.Common.DbConnection connection)
     {
         try
         {
-            if (connection.State != System.Data.ConnectionState.Open)
-                await connection.OpenAsync();
-
             using var command = connection.CreateCommand();
 
             // Helper to check if column exists
@@ -2673,7 +2749,8 @@ public class SchemaMigratorService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to apply schema patches. Application may be unstable.");
+            _logger.LogError(ex, "Failed to apply schema patches; rolling back.");
+            throw;
         }
     }
 
