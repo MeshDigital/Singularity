@@ -82,4 +82,15 @@ public class SpotifyImportProviderTests
         Assert.Contains("internet connection", offline.Message);
         Assert.DoesNotContain("log", empty.Message + offline.Message, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Theory]
+    [InlineData(System.Net.HttpStatusCode.Forbidden, true)]
+    [InlineData(System.Net.HttpStatusCode.InternalServerError, false)]
+    public void OnlyA403_MeansTheAccountIsRefused(System.Net.HttpStatusCode status, bool refused)
+    {
+        var response = new Mock<SpotifyAPI.Web.Http.IResponse>();
+        response.SetupGet(r => r.StatusCode).Returns(status);
+        response.SetupGet(r => r.Body).Returns("{}");
+        Assert.Equal(refused, SpotifyAuthService.IsAccountRefused(new SpotifyAPI.Web.APIException(response.Object)));
+    }
 }

@@ -23,8 +23,11 @@ Then open **Settings** and work through the cards from the top.
 | Account | What it's for | Without it |
 |---|---|---|
 | **Soulseek** | Downloading songs | You can only use songs you already have, or audio files on your PC |
-| **Spotify** (optional) | Your private playlists | Public Spotify songs, albums and playlists work from their link, no login needed |
+| **Spotify** (optional) | Playlists of more than 100 songs, and your private ones | Public Spotify songs, albums and playlists work from their link, no login needed |
 | **USDB** ([usdb.animux.de](https://usdb.animux.de)) | Charts made by people, used before the AI makes one | Every new song gets an AI chart |
+
+**Sign in with Spotify** opens Spotify in your browser, and that is all there is to it. Spotify allows only 5 people to sign
+in to Singularity. Anyone else is told so and can keep using public links.
 
 Enter the Soulseek username and press **Connect**; it asks for the password the first time. Tick *Connect when
 Singularity starts* so downloads resume by themselves. The USDB password is stored encrypted for your Windows

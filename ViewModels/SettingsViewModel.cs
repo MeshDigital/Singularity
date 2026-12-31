@@ -90,10 +90,6 @@ public class SettingsViewModel : INotifyPropertyChanged, IDisposable
     private readonly ILibraryService? _libraryService;
     private readonly IDialogService? _dialogService;
 
-    // Hardcoded public client ID provided by user/project
-    // Ideally this would be in a secured config, but for this desktop app scenario it's acceptable as a default.
-    private const string DefaultSpotifyClientId = "67842a599c6f45edbf3de3d84231deb4";
-
     public event PropertyChangedEventHandler? PropertyChanged;
 
     // Settings Properties
@@ -1111,18 +1107,6 @@ public class SettingsViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public string SpotifyClientId
-    {
-        get => _config.SpotifyClientId ?? "";
-        set { _config.SpotifyClientId = value; OnPropertyChanged(); SaveSettings(); }
-    }
-    
-    public string SpotifyClientSecret
-    {
-        get => _config.SpotifyClientSecret ?? "";
-        set { _config.SpotifyClientSecret = value; OnPropertyChanged(); SaveSettings(); }
-    }
-
     public bool ClearSpotifyOnExit
     {
         get => _config.ClearSpotifyOnExit;
@@ -1425,6 +1409,15 @@ public class SettingsViewModel : INotifyPropertyChanged, IDisposable
         (RestartSpotifyAuthCommand as AsyncRelayCommand)?.RaiseCanExecuteChanged();
     }
 
+
+    private string _spotifyProblem = "";
+
+    /// <summary>Why the last sign-in with Spotify didn't work; empty when there is nothing to say.</summary>
+    public string SpotifyProblem
+    {
+        get => _spotifyProblem;
+        private set => SetProperty(ref _spotifyProblem, value);
+    }
 
     // Helper properties for cleaner XAML bindings
     // We use explicit backing fields to ensure binding systems have concrete values to latch onto
@@ -1934,14 +1927,6 @@ public class SettingsViewModel : INotifyPropertyChanged, IDisposable
         _libraryService = libraryService;
         _dialogService = dialogService;
 
-        // Ensure default Client ID is set if empty
-        if (string.IsNullOrEmpty(_config.SpotifyClientId))
-        {
-            _config.SpotifyClientId = DefaultSpotifyClientId;
-            // Clear secret if we are setting the public ID, as PKCE doesn't use it
-            _config.SpotifyClientSecret = ""; 
-        }
-
         SaveSettingsCommand = new RelayCommand(SaveSettingsWithConfirmation);
         BrowseDownloadPathCommand = new AsyncRelayCommand(BrowseDownloadPathAsync);
         BrowseSharedFolderCommand = new AsyncRelayCommand(BrowseSharedFolderAsync);
@@ -2233,6 +2218,7 @@ public class SettingsViewModel : INotifyPropertyChanged, IDisposable
         try
         {
             IsAuthenticating = true;
+            SpotifyProblem = "";
             
             // Ensure config is saved first so the service uses the correct Client ID
             _configManager.Save(_config);
@@ -2259,18 +2245,27 @@ public class SettingsViewModel : INotifyPropertyChanged, IDisposable
         catch (TimeoutException ex)
         {
             _logger.LogError(ex, "Spotify connection timed out");
+            SpotifyProblem = "The sign-in wasn't finished in the browser within 2 minutes. Try again.";
             SpotifyDisplayName = "Timeout - Try again";
             SpotifyState = SpotifyAuthStatus.Disconnected;
         }
         catch (InvalidOperationException ex) when (ex.Message.Contains("Port") || ex.Message.Contains("port"))
         {
             _logger.LogError(ex, "Port conflict during Spotify connection");
+            SpotifyProblem = "Another program is in the way of the sign-in. Restart Singularity and try again.";
             SpotifyDisplayName = "Port conflict - Restart app";
+            SpotifyState = SpotifyAuthStatus.Disconnected;
+        }
+        catch (SpotifyAccountRefusedException ex)
+        {
+            SpotifyProblem = ex.Message;
+            SpotifyDisplayName = "Not Connected";
             SpotifyState = SpotifyAuthStatus.Disconnected;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Spotify connection failed");
+            SpotifyProblem = "The sign-in with Spotify failed: " + ex.Message;
             SpotifyDisplayName = $"Error: {ex.Message.Substring(0, Math.Min(30, ex.Message.Length))}...";
             SpotifyState = SpotifyAuthStatus.Disconnected;
         }
