@@ -2898,12 +2898,17 @@ public class SettingsViewModel : INotifyPropertyChanged, IDisposable
     }
     private async Task ResetDatabaseAsync()
     {
+        // It used to restart and rebuild the library on a single click.
+        if (_dialogService != null && !await _dialogService.ConfirmAsync(
+                "Update the library's structure",
+                "Singularity restarts, backs up your library and rebuilds it from that backup. Continue?",
+                confirmLabel: "Restart and rebuild",
+                cancelLabel: "Cancel"))
+            return;
+
         try 
         {
-            // Create marker file
-            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            var markerPath = System.IO.Path.Combine(appData, "Singularity", ".force_schema_reset");
-            
+            var markerPath = SchemaMigratorService.ForceResetMarkerPath();
             await System.IO.File.WriteAllTextAsync(markerPath, DateTime.Now.ToString());
             _logger.LogWarning("Force Reset Marker created at {Path}", markerPath);
             

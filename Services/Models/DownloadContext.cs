@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using Singularity.Models;
+using Singularity.Services.Downloads;
 
 namespace Singularity.Services.Models;
 
@@ -27,6 +28,36 @@ public class DownloadContext
     // Phase 3B: Peer Blacklisting for Health Monitor
     public HashSet<string> BlacklistedUsers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public string? CurrentUsername { get; set; } // Track active peer for Health Monitor
+    public ActiveTransferRegistry.TransferKey? ActiveTransferKey { get; set; }
+
+    /// <summary>This run's active place; given back while the track waits in a peer's queue.</summary>
+    public ActivePlace? Place { get; set; }
+
+    /// <summary>Waiting in a peer's queue without holding an active place.</summary>
+    public bool IsWaitingForPeer => State == PlaylistTrackState.Queued && Place is { IsHeld: false };
+
+    /// <summary>Where this track's .part file is, once a download has started.</summary>
+    public string? PartFilePath { get; set; }
+
+    /// <summary>The next run deletes the .part and starts from 0. Deleting it here could hit a file still being written.</summary>
+    public bool DiscardPartFile { get; set; }
+
+    /// <summary>Ends the running transfer as stalled, so the track can go on with another peer.</summary>
+    internal Action<string>? DropCurrentPeer { get; set; }
+
+    /// <summary>A worker is searching or downloading this track right now: nothing else may start or repair it.</summary>
+    public bool IsInProgress => Volatile.Read(ref _runs) > 0;
+    private int _runs;
+    internal void EnterRun() => Interlocked.Increment(ref _runs);
+    internal void LeaveRun() => Interlocked.Decrement(ref _runs);
+
+    /// <summary>
+    /// Set before a run is cancelled to start the track over (retry, another source). The run then ends without
+    /// touching the new state; it used to overwrite it with Cancelled, and the track was never tried again.
+    /// </summary>
+    public bool RequeueRequested { get => _requeueRequested; set => _requeueRequested = value; }
+    private volatile bool _requeueRequested;
+
     public Track? HedgeMatch { get; set; }
     public Track? OverrideCandidate { get; set; }
     public bool HedgeAttempted { get; set; }
@@ -84,11 +115,8 @@ public class DownloadContext
     // Issue #9: State lifecycle tracking for stale queue sweeper
     public DateTime LastStateChangeTime { get; set; } = DateTime.UtcNow; // Tracks when current state was entered
 
-    // Queue Velocity Tracking (zombie peer detection)
-    // -1 = unknown (peer never reported a position)
+    /// <summary>Our place in the queue of the peer we wait for (RemoteQueueWatch); -1 when it never told us.</summary>
     public int CurrentQueuePosition { get; set; } = -1;
-    public DateTime? QueuePositionLastUpdated { get; set; }   // When peer last reported a position change
-    public DateTime? QueueEnteredAt { get; set; }             // When we first entered the queued state
 
     public DownloadContext(PlaylistTrack model)
     {

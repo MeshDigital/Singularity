@@ -1,5 +1,9 @@
+using System;
 using System.Net;
+using Microsoft.Extensions.Logging.Abstractions;
+using Singularity.Karaoke.Party;
 using Singularity.Services.Karaoke.Party;
+using Singularity.ViewModels.Karaoke;
 using Xunit;
 
 namespace Singularity.Tests.Services;
@@ -22,6 +26,19 @@ public class PhoneRemoteServerTests
     [InlineData("2001:db8::1", false)]
     public void OnlyTheLocalNetwork_IsAnswered(string address, bool local) =>
         Assert.Equal(local, PhoneRemoteServer.IsLocal(IPAddress.Parse(address)));
+
+    [Fact]
+    public void Starting_LoadsTheSongs_WithoutTheSingPage()
+    {
+        int loads = 0;
+        using var server = new PhoneRemoteServer(new PartyQueue(), () => Array.Empty<SongCardViewModel>(),
+            NullLogger<PhoneRemoteServer>.Instance, () => loads++);
+        Assert.Equal(0, loads);
+
+        server.Start(localOnly: true);
+
+        Assert.Equal(1, loads);
+    }
 
     [Fact]
     public void ASongsId_IsStableAndShort()

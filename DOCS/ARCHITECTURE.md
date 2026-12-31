@@ -22,13 +22,16 @@ Singularity.Karaoke        the game core, no UI
   ├─ Scoring/              UltraStar scoring, difficulty, line ratings
   ├─ Library/              song scanner, version grouping (SongClusters), medley finder
   ├─ Display/              note lane layout, lyrics timeline
-  └─ Sync/                 video sync, chart sync
+  ├─ Editing/              the chart editor's operations
+  ├─ Party/                the party queue
+  └─ Sync/                 video sync, chart sync, chart checks against the singer
 
 Singularity (app)          Avalonia UI + ORBIT's services
   ├─ Services/Karaoke/     audio engine, microphones, stems, stage window, library, worker
   │   ├─ Ingest/           the song pipeline (queue, packager, adapters, ORBIT glue)
+  │   ├─ Party/            the phones' web server, page and QR code
   │   └─ Usdb/             USDB client and community charts
-  ├─ ViewModels/Karaoke/   song select, sing, add songs, downloads, settings, projector browse
+  ├─ ViewModels/Karaoke/   song select, sing, chart editor, add songs, downloads, settings, projector browse
   └─ Views/Avalonia/Karaoke/
 
 inference/                 Python AI worker: Demucs, faster-whisper, MMS forced aligner, SwiftF0, librosa
@@ -170,9 +173,9 @@ accuracy against the human chart is 0.77 for A, 0.70 for B and 0.61 for "needs c
   120 ms late, 0 from 400 ms. A line's bonus keeps `1 - 0.25 x (1 - timing)` of its share; note points don't change.
   On the singers' own vocals timing is 97-100%; 150 ms late costs about 20-30 points.
 - **Chart note check.** `ChartNoteCheck` compares each note with the singer's median pitch over it: agreeing within
-  half a semitone, steadily elsewhere (corrected in AI charts at import), lines where most notes disagree, and a
-  mismatch below 40% agreement. The result is `metadata.json`'s `check`; song select shows it, and the Sing page runs
-  it again from the reference curve for every song with separated vocals.
+  half a semitone, steadily elsewhere (AI charts are corrected at import by `ChartMelody`, below), lines where
+  most notes disagree, and a mismatch below 40% agreement. The result is `metadata.json`'s `check`; song select
+  shows it, and the Sing page runs it again from the reference curve for every song with separated vocals.
 - **Note lane.** `NoteLaneLayout` keeps one pitch scale per song (its widest line plus a margin) and gives each line
   a centre the stage glides to. The singer's pitch is folded to the octave of the note being sung and steadied by
   `PitchSmoother` (3-reading median, EMA) for display only.
@@ -181,6 +184,10 @@ accuracy against the human chart is 0.77 for A, 0.70 for B and 0.61 for "needs c
   (no URL reservations or admin rights): only while switched on, only to private/loopback addresses, and every API
   call needs the key from the QR code (new per start; constant-time compare; 4 KB bodies). The page puts song text in
   with `textContent` only.
+- **Song requests.** `SongRequests` (Singularity.Karaoke) holds what guests asked for (3 open per phone or name, 20 in
+  all, kept a day in `song-requests.json`). `SongRequestService` hands each to `KaraokeIngestService.RequestAsync` and
+  follows it in the `IngestQueue`; a request is ready for the phone once the song is in the scanned list. A phone knows
+  its own requests by a random id it makes. The page polls: system notifications need https.
 - **AI chart notes from the singer.** At import an AI chart's notes are set by `ChartMelody`: the median of the
   singer's pitch over the middle 60% of each note, in the note's octave; a reading between two semitones (over 0.35
   from the nearer) takes the in-key one, the key estimated from the notes (Krumhansl-Kessler). ChartBench, 89 songs:

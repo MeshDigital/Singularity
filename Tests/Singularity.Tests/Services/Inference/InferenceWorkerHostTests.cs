@@ -185,7 +185,7 @@ public sealed class InferenceWorkerHostTests : IDisposable
         var python = Path.Combine(_temp.FullName, "inference", ".venv", "Scripts", "python.exe");
         Directory.CreateDirectory(Path.GetDirectoryName(python)!);
         File.WriteAllBytes(python, Array.Empty<byte>());
-        var nested = Directory.CreateDirectory(Path.Combine(_temp.FullName, "bin", "Debug", "net9.0"));
+        var nested = Directory.CreateDirectory(Path.Combine(_temp.FullName, "bin", "Debug", "net10.0"));
 
         var options = InferenceWorkerOptions.Discover(nested.FullName);
 

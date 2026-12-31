@@ -63,7 +63,8 @@ Each song then goes through these steps, which you can follow on **Add songs** a
 | Searching Soulseek | ORBIT's search finds the best file, lossless where possible | seconds |
 | Downloading audio | The file downloads | seconds to minutes |
 | Looking for a community chart | USDB is checked for a chart with 3 stars or more | a few seconds |
-| Generating AI chart | Vocals are separated; the community chart is fitted to your recording, or the AI makes one | 30–45 s on the GPU |
+| Separating the vocals, Placing the community chart | With a community chart: it is fitted to your recording | 30–45 s on the GPU |
+| Generating AI chart | Without one: the AI separates the vocals and makes a chart | 30–45 s on the GPU |
 | Downloading video | The music video is found on YouTube (alongside the previous step) | 10–20 s |
 | Ready | The song appears on the Sing page with a **NEW** badge | |
 
@@ -120,6 +121,8 @@ At the top of the page:
   artist did still counts. Starting notes on time matters a little too: a note first sung more than 0.12 s late
   costs part of its line's bonus (at most a quarter of it, from 0.4 s late), and the results say how much of your
   singing was on time.
+- **Sing on**: this window, or a projector or TV (see below).
+- **Text size**: the size of lyrics, notes and scores on the stage.
 
 **Charts that may be wrong.** Each song Singularity makes is checked against the original singer: an AI chart's notes
 the singer clearly sings elsewhere are moved there, and a card says "7 lines may be off" or "Chart doesn't match the
@@ -129,15 +132,15 @@ again when you sing it, and the Sing page says so if the chart doesn't fit. Righ
 **Fixing a chart.** Right-click a song Singularity made and choose **Fix the chart…**. The lines are listed on the
 left (*check* marks those that don't match the original singer) and the selected line is drawn with the singer as
 blue dots: the notes should sit on them. **Play** plays the line. Fixes:
+
 - **Fit to the singer** finds where (and in which key) the whole chart matches the singer best, up to 10 s either way.
 - **−100 / −20 / +20 / +100 ms** move the whole chart a little.
 - For the selected line: **Use the singer's pitch** (moves the notes the singer clearly sings elsewhere), **Earlier /
   Later** by a beat, **Up / Down** a semitone.
 - Click a note, then **Higher / Lower** to change just that one.
+
 Every change can be undone. **Save** writes the chart and keeps the first version next to it as `song.txt.orig`.
 Songs in your own folders aren't edited.
-- **Sing on**: this window, or a projector or TV (see below).
-- **Text size**: the size of lyrics, notes and scores on the stage.
 
 **While singing**
 
@@ -200,6 +203,14 @@ the projector: guests on the same Wi-Fi scan it, type their name once, search th
 to install. Only phones on your network with the code's key get in, and the key changes every time Singularity starts.
 The first time, Windows asks whether Singularity may use the network: allow it for private networks.
 
+**Song requests.** A guest who can't find a song asks for it on the same page, by artist and title. Singularity
+downloads it and makes the karaoke song by itself, as on *Add songs*, where you can follow it. When it's ready the
+guest's phone says **Your song is ready** with a **Sing this** button (and a sound, and a buzz on Android), and the
+projector shows it as *New* between songs for ten minutes. The phone can only say so while the page is open: a locked
+phone shows it when it's unlocked. New songs are made between songs, not while someone sings, so on a busy night a
+request can take a while. Each guest can have three requests on their way, and the room twenty. To switch requests
+off, untick *Guests may request songs that aren't here* under Settings → Phones.
+
 ## 5. Downloads
 
 **Downloads** lists every song on its way, with one status from *Searching Soulseek* to *Ready to sing*, and counts
@@ -215,7 +226,7 @@ profiles).
 | The score stays low though you sing well | Run the click test on the Microphone page; try Easy; check that the level passes the gate line |
 | Songs stay at *Searching Soulseek* | Check that Soulseek is connected (Settings → Accounts) |
 | A song fails at *Couldn't be downloaded* | Nobody on Soulseek shared it at that moment; **Retry failed** later |
-| No AI charts, no vocal removal | Settings → System shows whether the AI worker is installed; **Set up the AI worker** there installs it (several GB) |
+| No AI charts, no vocal removal | Settings → System shows whether the AI worker is installed; **Set up AI worker…** there installs it (several GB) |
 | No music videos | Settings → System shows whether yt-dlp is installed; *Find the music video* must be on |
 | The video is dimmed | It's a different version of the song (another edit, a long intro), so it plays as a backdrop instead of in sync |
 | A Spotify link isn't recognised | Connect Spotify in Settings, or paste the songs as `Artist - Title` |

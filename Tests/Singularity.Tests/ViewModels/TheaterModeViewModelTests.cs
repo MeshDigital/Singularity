@@ -12,7 +12,6 @@ using Xunit;
 
 using Singularity.Services.Audio;
 using Singularity.Services.Tagging; // For IUniversalCueService
-using Singularity.Models.Stem;
 
 namespace Singularity.Tests.ViewModels;
 

@@ -11,6 +11,9 @@ public class ConfigManager
 {
     private readonly string _configPath;
     private AppConfig _config = null!;
+    // Many callers fire-and-forget SaveAsync; two saves at once collided on config.ini
+    // ("being used by another process") and one was lost.
+    private readonly object _saveLock = new();
 
     public ConfigManager(string? configPath = null)
     {
@@ -221,6 +224,7 @@ public class ConfigManager
                 KaraokeIngestAllDownloads = !bool.TryParse(config["Karaoke:IngestAllDownloads"], out var ingestAll) || ingestAll,
                 KaraokeUseCommunityCharts = !bool.TryParse(config["Karaoke:UseCommunityCharts"], out var community) || community,
                 KaraokePhoneRemote = bool.TryParse(config["Karaoke:PhoneRemote"], out var phones) && phones,
+                KaraokePhoneRequests = !bool.TryParse(config["Karaoke:PhoneRequests"], out var phoneRequests) || phoneRequests,
                 KaraokeWatchedPlaylists = config["Karaoke:WatchedPlaylists"] ?? "",
                 KaraokeDownloadVideos = !bool.TryParse(config["Karaoke:DownloadVideos"], out var videos) || videos,
                 KaraokeInferenceFolder = config["Karaoke:InferenceFolder"] ?? "",
@@ -258,6 +262,11 @@ public class ConfigManager
     /// Saves configuration to file.
     /// </summary>
     public void Save(AppConfig config)
+    {
+        lock (_saveLock) SaveLocked(config);
+    }
+
+    private void SaveLocked(AppConfig config)
     {
         var directory = Path.GetDirectoryName(_configPath);
         if (directory != null)
@@ -446,6 +455,7 @@ public class ConfigManager
         iniContent.AppendLine($"IngestAllDownloads = {config.KaraokeIngestAllDownloads}");
         iniContent.AppendLine($"UseCommunityCharts = {config.KaraokeUseCommunityCharts}");
         iniContent.AppendLine($"PhoneRemote = {config.KaraokePhoneRemote}");
+        iniContent.AppendLine($"PhoneRequests = {config.KaraokePhoneRequests}");
         iniContent.AppendLine($"WatchedPlaylists = {config.KaraokeWatchedPlaylists}");
         iniContent.AppendLine($"DownloadVideos = {config.KaraokeDownloadVideos}");
         iniContent.AppendLine($"InferenceFolder = {config.KaraokeInferenceFolder}");
@@ -456,15 +466,48 @@ public class ConfigManager
         iniContent.AppendLine("[Advanced]");
         iniContent.AppendLine($"EnableNetworkActivityMonitor = {config.EnableNetworkActivityMonitor}");
 
-        File.WriteAllText(_configPath, iniContent.ToString());
+        WriteAtomically(_configPath, iniContent.ToString());
         _config = config;
+    }
+
+    /// <summary>
+    /// Writes to a temporary file and swaps it in, so a crash halfway can't leave a cut-off config.ini. Tries again
+    /// for a moment when another program (a sync client, a virus scanner) holds the file.
+    /// </summary>
+    private static void WriteAtomically(string path, string contents)
+    {
+        var tempPath = path + ".tmp";
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.WriteAllText(tempPath, contents);
+                File.Move(tempPath, path, overwrite: true);
+                return;
+            }
+            catch (IOException) when (attempt < 5)
+            {
+                Thread.Sleep(50 * attempt);
+            }
+        }
     }
 
     public AppConfig GetCurrent() => _config;
 
+    /// <summary>
+    /// Saves on a background thread. Doesn't throw when the file can't be written: most callers don't wait for it.
+    /// The change stays in memory and goes out with the next save.
+    /// </summary>
     public async Task SaveAsync(AppConfig config)
     {
-        await Task.Run(() => Save(config));
+        try
+        {
+            await Task.Run(() => Save(config));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Serilog.Log.Warning(ex, "[ConfigManager] Saving {Path} failed; the change is written with the next save", _configPath);
+        }
     }
 
     private static List<string> ParseImportWebShortcuts(string? json)
